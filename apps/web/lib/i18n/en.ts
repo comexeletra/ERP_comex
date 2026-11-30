@@ -3378,8 +3378,47 @@ export const en: Messages = {
     },
     process: {
       heading: "The import process, stage by stage",
-      lead: "An import goes through six stages. T0 to T2 are the information and purchasing flow, from Brazil to China; T3 to T5, the physical flow of the cargo, from China to Brazil. Follow the steps: each one shows, on homologation prints, where the stage is recorded and followed.",
+      lead: "An import goes through six stages. T0 to T2 are the information and purchasing flow, from Brazil to China; T3 to T5, the physical flow of the cargo, from China to Brazil. Choose a stage and follow the steps: each one shows, on homologation prints, where the stage is recorded and followed.",
       name: "import flow",
+      listLabel: "Process stages",
+      owner: "Owner",
+      deadline: "Deadline",
+      sections: {
+        overview: {
+          name: "Overview",
+          summary: "The six stages of an import, from the sales plan to delivery at the company, with the owner and deadline of each one.",
+          when: "To understand the flow before recording or following an import.",
+        },
+        T0: {
+          summary: "Sales delivers the plan with the need date (D-0), the target of the whole flow.",
+          when: "To check when the sales plan arrived and the need date of a PO.",
+        },
+        T1: {
+          summary: "PCM approves the purchase request (SC) that gives rise to the PO.",
+          when: "To see the SC linked to the PO and when it was approved.",
+        },
+        T2: {
+          summary: "Foreign trade creates, approves and sends the PO to HQ in China; sending it starts production.",
+          when: "To check whether and when the PO was sent to HQ.",
+        },
+        T3: {
+          summary: "HQ produces and ships the cargo. The deadline follows the PO demand type, MTS or Non-MTS.",
+          when: "To follow production and confirm the shipment date of the IP.",
+        },
+        T4: {
+          summary: "The cargo travels to Brazil, by sea or by air, until it reaches the port or the airport.",
+          when: "To follow the forecast and the actual arrival of the IP.",
+        },
+        T5: {
+          summary: "Customs clearance and delivery at the company, which closes the flow.",
+          when: "To record the channel, clearance and delivery of an IP.",
+        },
+        tracking: {
+          name: "Tracking",
+          summary: "From the recorded dates, End to End compares each stage with its target and shows the delays.",
+          when: "To find which lines are late and at which stage.",
+        },
+      },
       steps: [
         "End to End shows the six stages of each import, with the owner and deadline of each one.",
         "T0 · Sales plan: Sales delivers the plan with the need date (D-0). In the PO, the date the sales plan was received marks the start of the flow.",

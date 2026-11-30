@@ -98,7 +98,6 @@
 .onboarding-steps-title { color: var(--color-text-muted); font-size: var(--fs-xs); letter-spacing: .06em; margin: 4px 0 0; text-transform: uppercase; }
 .onboarding-step-controls { align-items: center; display: flex; gap: 8px; }
 .onboarding-step-controls .button { align-items: center; display: inline-flex; gap: 6px; }
-.onboarding-step-action { margin-left: auto; }
 .onboarding-steps { display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); list-style: none; margin: 0; padding: 0; }
 .onboarding-step {
   align-items: flex-start; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); color: var(--color-text);

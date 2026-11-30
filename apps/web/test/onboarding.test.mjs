@@ -4,10 +4,10 @@ import test from "node:test";
 import { en } from "../lib/i18n/en.ts";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
 import { zhCN } from "../lib/i18n/zh-CN.ts";
-import { focusBadgePlacement, isAllowedVideoUrl, ONBOARDING_CATALOG_STEPS, ONBOARDING_CHAPTERS, ONBOARDING_HELP_TOPICS,
-  ONBOARDING_NCM_STEPS, ONBOARDING_PROCESS_STEPS, ONBOARDING_SCREEN_KEYS, ONBOARDING_SCREENS, ONBOARDING_SHOT_SIZES,
+import { focusBadgePlacement, isAllowedVideoUrl, isOnboardingStage, ONBOARDING_CATALOG_STEPS, ONBOARDING_CHAPTERS,
+  ONBOARDING_HELP_TOPICS, ONBOARDING_NCM_STEPS, ONBOARDING_PROCESS_SECTIONS, ONBOARDING_PROCESS_STEPS, ONBOARDING_SCREEN_KEYS, ONBOARDING_SCREENS, ONBOARDING_SHOT_SIZES,
   ONBOARDING_STAGES, ONBOARDING_STEP_TARGETS, ONBOARDING_TOPIC_STEPS, ONBOARDING_TOPICS, ONBOARDING_VIDEO_URLS, onboardingShotSrc, onboardingHelpForPath, onboardingHelpHref,
-  onboardingStorageKey, onboardingTopicScreens, onboardingVideoUrl, parseOnboardingHelp, parseOnboardingProgress, visitChapter,
+  onboardingProcessSections, onboardingStorageKey, onboardingTopicScreens, onboardingVideoUrl, parseOnboardingHelp, parseOnboardingProgress, visitChapter,
   writeOnboardingProgress } from "../lib/onboarding.ts";
 
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -165,7 +165,7 @@ test("the NCM chapter says that a reference rate is not the tax due", () => {
 });
 
 test("the process walkthrough goes through T0 to T5 in order, opening a screen of the menu at each step", () => {
-  const stages = ONBOARDING_PROCESS_STEPS.map(step => step.stage).filter(stage => stage !== null);
+  const stages = ONBOARDING_PROCESS_STEPS.map(step => step.section).filter(isOnboardingStage);
   assert.deepEqual([...new Set(stages)], [...ONBOARDING_STAGES]);
   assert.deepEqual(stages, [...stages].sort());
   for (const step of ONBOARDING_PROCESS_STEPS) assert.ok(ONBOARDING_SCREEN_KEYS.includes(step.screen), step.screen);
@@ -174,13 +174,44 @@ test("the process walkthrough goes through T0 to T5 in order, opening a screen o
     assert.equal(texts.length, ONBOARDING_PROCESS_STEPS.length, `${name}: texts × prints`);
     // The first step of each stage starts with its code, so texts and highlighted prints stay in the same order.
     ONBOARDING_PROCESS_STEPS.forEach((step, k) => {
-      if (step.stage !== null && ONBOARDING_PROCESS_STEPS[k - 1]?.stage !== step.stage) {
-        assert.ok(texts[k].startsWith(step.stage), `${name} ${k + 1}`);
+      if (isOnboardingStage(step.section) && ONBOARDING_PROCESS_STEPS[k - 1]?.section !== step.section) {
+        assert.ok(texts[k].startsWith(step.section), `${name} ${k + 1}`);
       }
     });
   }
   for (const screen of ONBOARDING_SCREENS) {
     for (const stage of screen.stages) assert.ok(ONBOARDING_STAGES.includes(stage), `${screen.key}: ${stage}`);
+  }
+});
+
+test("the process chapter lists its sections beside the walkthrough, like the screens chapters", () => {
+  const sections = onboardingProcessSections();
+  assert.deepEqual(sections.map(item => item.section), [...ONBOARDING_PROCESS_SECTIONS]);
+  assert.deepEqual([...ONBOARDING_PROCESS_SECTIONS], ["overview", ...ONBOARDING_STAGES, "tracking"]);
+  // Each section is one run of steps on one screen, and the runs cover every step once, in order.
+  let next = 0;
+  for (const item of sections) {
+    assert.equal(item.first, next, item.section);
+    assert.deepEqual(item.steps, ONBOARDING_PROCESS_STEPS.slice(item.first, item.first + item.steps.length));
+    for (const step of item.steps) assert.equal(step.screen, item.screen, item.section);
+    next += item.steps.length;
+  }
+  assert.equal(next, ONBOARDING_PROCESS_STEPS.length);
+  for (const [name, m] of Object.entries(dictionaries)) {
+    assert.ok(m.onboarding.process.listLabel && m.onboarding.process.owner && m.onboarding.process.deadline, name);
+    for (const section of ONBOARDING_PROCESS_SECTIONS) {
+      const item = m.onboarding.process.sections[section];
+      assert.ok(item.summary && item.when, `${name}.${section}`);
+      // Stages take their name from the End to End model; only the overview sections are named in the guide.
+      assert.equal(Boolean(item.name), !isOnboardingStage(section), `${name}.${section}.name`);
+    }
+  }
+  // Same layout as chapters 3 to 5: the list on the side and the chosen section in a card beside it.
+  for (const chapter of [process, screens, topic]) {
+    assert.match(chapter, /<div className="onboarding-screens"/u);
+    assert.match(chapter, /<ul className="onboarding-screen-list" aria-label=/u);
+    assert.match(chapter, /<article className="card onboarding-screen" aria-labelledby=\{titleId\}>/u);
+    assert.match(chapter, /<p><strong>\{t\.screens\.when\}:<\/strong> \{item\.when\}<\/p>/u);
   }
 });
 
@@ -228,9 +259,11 @@ test("every print exists with the declared size and every print in the folder is
 
 test("the process chapter takes the stages and deadlines from the End to End model", () => {
   assert.match(process, /buildE2eFlow\(DEFAULT_E2E_FLOW_CONFIG, \{ mts: false, air: false \}, m\)/u);
-  assert.match(process, /\{phase\.code\} · \{phase\.owner\} · \{phase\.lt\}/u);
-  // Both chapters use the same walkthrough over HML prints.
-  assert.match(process, /<OnboardingWalkthrough steps=\{ONBOARDING_PROCESS_STEPS\} texts=\{t\.process\.steps\}/u);
+  assert.match(process, /`\$\{phase\.code\} · \$\{phase\.name\}`/u);
+  assert.match(process, /\{phase\.owner\}<\/span>/u);
+  assert.match(process, /\{phase\.lt\}<\/span>/u);
+  // All chapters use the same walkthrough over HML prints.
+  assert.match(process, /<OnboardingWalkthrough steps=\{group\.steps\} texts=\{steps\} name=\{name\} \/>/u);
   assert.match(screens, /<OnboardingWalkthrough steps=\{screen\.steps\} texts=\{item\.steps\} name=\{name\} \/>/u);
   // No deadline is written in the guide texts: a change of target in e2e-flow.ts reaches the guide by itself.
   for (const [name, m] of Object.entries(dictionaries)) {

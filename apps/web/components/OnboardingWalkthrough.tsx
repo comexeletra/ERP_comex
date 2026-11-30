@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import type { ReactNode } from "react";
 import { focusBadgePlacement, ONBOARDING_SHOT_SIZES, onboardingShotSrc, type OnboardingStep } from "../lib/onboarding";
 import { Icon, useE2eStepper } from "./E2eFlowParts";
 import { useI18n } from "./I18nProvider";
@@ -14,14 +13,12 @@ const badgeClass = {
 } as const;
 
 /**
- * Step-by-step over HML prints, shared by the process and the screens chapters. The area of the current step stays
+ * Step-by-step over HML prints, shared by the process, screens, Cadastros and NCM chapters. The area of the current step stays
  * lit while the rest dims; the frame slides between areas of the same print and a new print fades in.
- * `name` describes the prints for screen readers, `tag` labels a step in the list (the stage, for instance) and
- * `action` adds a button beside the controls for the current step.
+ * `name` describes the prints for screen readers.
  */
-export default function OnboardingWalkthrough({ steps, texts, name, tag, action }: {
+export default function OnboardingWalkthrough({ steps, texts, name }: {
   steps: readonly OnboardingStep[]; texts: readonly string[]; name: string;
-  tag?: (index: number) => ReactNode; action?: (index: number) => ReactNode;
 }) {
   const { m } = useI18n();
   const t = m.onboarding.screens;
@@ -59,7 +56,6 @@ export default function OnboardingWalkthrough({ steps, texts, name, tag, action 
       </button>
       <button type="button" className="e2e-icon-button" aria-label={t.nextStep}
         onClick={() => stepper.goTo((current + 1) % count)}><Icon name="next" size={18} /></button>
-      {action?.(current)}
     </div>
 
     <h4 className="onboarding-steps-title">{t.steps}</h4>
@@ -68,7 +64,7 @@ export default function OnboardingWalkthrough({ steps, texts, name, tag, action 
         <button type="button" aria-pressed={k === current} onClick={() => stepper.goTo(k)}
           className={k === current ? "onboarding-step is-current" : "onboarding-step"}>
           <span className="onboarding-step-number">{k + 1}</span>
-          <span className="onboarding-step-text">{tag?.(k)}<span>{text}</span></span>
+          <span className="onboarding-step-text">{text}</span>
         </button>
       </li>)}
     </ol>

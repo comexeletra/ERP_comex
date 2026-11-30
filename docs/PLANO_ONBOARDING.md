@@ -11,11 +11,13 @@ cadastros e o que a plataforma faz com a NCM.
 1. Rota `/onboarding`, no grupo "Comece aqui", no topo do menu, visível a todos os papéis.
 2. Capítulo 1 – Para que serve: entradas → plataforma → áreas, benefícios e glossário (SC, PO,
    produto, IP, invoice e packing list, DUIMP, MTS/Não MTS, data de necessidade).
-3. Capítulo 2 – O processo: no mesmo padrão do capítulo 3 (pedido do usuário em 2026-11-25), um
-   passo a passo sobre os prints do HML que percorre T0 a T5 e mostra onde cada etapa é registrada
-   (`ONBOARDING_PROCESS_STEPS`). Responsável e prazo de cada etapa vêm do modelo do End to End
-   (`lib/e2e-flow.ts`), e cada passo abre a tela do print. Os dois capítulos usam o mesmo
-   componente, `OnboardingWalkthrough`.
+3. Capítulo 2 – O processo: no mesmo layout dos capítulos 3 a 5 (pedidos do usuário em 2026-11-25
+   e 2026-11-30). À esquerda, as seções do processo: Visão geral, T0 a T5 e Acompanhamento
+   (`ONBOARDING_PROCESS_SECTIONS`); ao lado, o cartão da seção escolhida com o botão que abre a
+   tela, resumo, "Quando usar" e a parte do passo a passo sobre os prints do HML que mostra onde a
+   etapa é registrada (`ONBOARDING_PROCESS_STEPS`, agrupados por `onboardingProcessSections`).
+   Nome, responsável e prazo de cada etapa vêm do modelo do End to End (`lib/e2e-flow.ts`). Todos
+   os capítulos usam o mesmo componente, `OnboardingWalkthrough`.
 4. Capítulo 3 – As telas: uma tela por vez, com resumo, "quando usar" e o passo a passo sobre prints
    do HML. Em cada passo a área do controle fica iluminada, o resto escurece, um contorno pulsa e o
    número do passo fica ao lado; o destaque desliza entre áreas do mesmo print, e o print troca com

@@ -3381,8 +3381,47 @@ export const ptBR = {
     },
     process: {
       heading: "O processo de importação, etapa por etapa",
-      lead: "Uma importação passa por seis etapas. T0 a T2 formam o fluxo de informação e compra, do Brasil para a China; T3 a T5, o fluxo físico da carga, da China para o Brasil. Siga o passo a passo: cada passo mostra, nos prints da homologação, onde a etapa é registrada e acompanhada.",
+      lead: "Uma importação passa por seis etapas. T0 a T2 formam o fluxo de informação e compra, do Brasil para a China; T3 a T5, o fluxo físico da carga, da China para o Brasil. Escolha uma etapa e siga o passo a passo: cada passo mostra, nos prints da homologação, onde a etapa é registrada e acompanhada.",
       name: "fluxo de importação",
+      listLabel: "Etapas do processo",
+      owner: "Responsável",
+      deadline: "Prazo",
+      sections: {
+        overview: {
+          name: "Visão geral",
+          summary: "As seis etapas de uma importação, do plano comercial à entrega na empresa, com o responsável e o prazo de cada uma.",
+          when: "Para entender o fluxo antes de registrar ou acompanhar uma importação.",
+        },
+        T0: {
+          summary: "O Comercial entrega o plano com a data de necessidade (D-0), a meta de todo o fluxo.",
+          when: "Para conferir quando o plano comercial chegou e qual é a data de necessidade de uma PO.",
+        },
+        T1: {
+          summary: "O PCM aprova a Solicitação de Compra (SC) que dá origem à PO.",
+          when: "Para ver a SC ligada à PO e quando ela foi aprovada.",
+        },
+        T2: {
+          summary: "O Comex cria, aprova e envia a PO à HQ na China; o envio inicia a produção.",
+          when: "Para conferir se e quando a PO foi enviada à HQ.",
+        },
+        T3: {
+          summary: "A HQ produz e embarca a carga. O prazo segue o tipo de demanda da PO, MTS ou Não MTS.",
+          when: "Para acompanhar a produção e confirmar a data de embarque do IP.",
+        },
+        T4: {
+          summary: "A carga viaja até o Brasil, por mar ou por avião, até chegar ao porto ou ao aeroporto.",
+          when: "Para acompanhar a previsão e a chegada efetiva do IP.",
+        },
+        T5: {
+          summary: "O desembaraço aduaneiro e a entrega na empresa, que fecha o fluxo.",
+          when: "Para registrar canal, desembaraço e entrega de um IP.",
+        },
+        tracking: {
+          name: "Acompanhamento",
+          summary: "Com as datas registradas, o End to End compara cada etapa com a meta e mostra os atrasos.",
+          when: "Para saber quais linhas estão atrasadas e em qual etapa.",
+        },
+      },
       steps: [
         "O End to End mostra as seis etapas de cada importação, com o responsável e o prazo de cada uma.",
         "T0 · Plano comercial: o Comercial entrega o plano com a data de necessidade (D-0). Na PO, a data de recebimento do plano comercial marca o início do fluxo.",

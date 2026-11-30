@@ -231,22 +231,56 @@ export function onboardingHelpForPath(pathname: string): OnboardingHelpTopic | n
 }
 
 /**
- * Chapter 2 walkthrough: the T0–T5 flow over the same HML prints, one step per place where a stage is recorded
- * or followed. `stage` links the step to the End to End model (owner and deadline); null marks the overview steps.
- * `screen` is the sidebar screen that the step's button opens.
+ * Chapter 2, laid out like chapters 3 to 5: the sections of the process on the side, each with its part of the
+ * walkthrough over HML prints. The overview opens on End to End, each stage from T0 to T5 shows where it is
+ * recorded, and the tracking section ends where End to End measures the delays. A stage takes its name, owner and
+ * deadline from the End to End model (`lib/e2e-flow.ts`).
  */
-export type OnboardingProcessStep = OnboardingStep & { stage: OnboardingStage | null; screen: OnboardingScreenKey };
+export const ONBOARDING_PROCESS_OVERVIEWS = ["overview", "tracking"] as const;
+export type OnboardingProcessOverview = typeof ONBOARDING_PROCESS_OVERVIEWS[number];
+export type OnboardingProcessSection = OnboardingProcessOverview | OnboardingStage;
+export const ONBOARDING_PROCESS_SECTIONS: readonly OnboardingProcessSection[] = ["overview", ...ONBOARDING_STAGES,
+  "tracking"];
+
+/** One process step: its section and the sidebar screen that the section's button opens. */
+export type OnboardingProcessStep = OnboardingStep & { section: OnboardingProcessSection; screen: OnboardingScreenKey };
 export const ONBOARDING_PROCESS_STEPS: readonly OnboardingProcessStep[] = [
-  { stage: null, screen: "endToEnd", shot: "e2e-stages", box: { x: 1.5, y: 72.9, w: 98.3, h: 26.7 } },
-  { stage: "T0", screen: "preShipment", shot: "po-quantities", box: { x: 51, y: 8.4, w: 11.3, h: 9.5 } },
-  { stage: "T1", screen: "preShipment", shot: "po-quantities", box: { x: 15, y: 8.4, w: 35.4, h: 9.5 } },
-  { stage: "T2", screen: "preShipment", shot: "po-quantities", box: { x: 3, y: 19.3, w: 11.3, h: 7.3 } },
-  { stage: "T3", screen: "preShipment", shot: "po-data", box: { x: 2.7, y: 69.7, w: 95.4, h: 10.2 } },
-  { stage: "T3", screen: "preShipment", shot: "po-ip-data", box: { x: 15.8, y: 47.6, w: 34.5, h: 9.5 } },
-  { stage: "T4", screen: "preShipment", shot: "po-ip-data", box: { x: 51, y: 47.6, w: 22.8, h: 9.5 } },
-  { stage: "T5", screen: "preShipment", shot: "po-ip-data", box: { x: 4.1, y: 58.4, w: 58, h: 7.7 } },
-  { stage: null, screen: "endToEnd", shot: "e2e-table", box: { x: 3.1, y: 9.3, w: 95.4, h: 90.7 } },
+  { section: "overview", screen: "endToEnd", shot: "e2e-stages", box: { x: 1.5, y: 72.9, w: 98.3, h: 26.7 } },
+  { section: "T0", screen: "preShipment", shot: "po-quantities", box: { x: 51, y: 8.4, w: 11.3, h: 9.5 } },
+  { section: "T1", screen: "preShipment", shot: "po-quantities", box: { x: 15, y: 8.4, w: 35.4, h: 9.5 } },
+  { section: "T2", screen: "preShipment", shot: "po-quantities", box: { x: 3, y: 19.3, w: 11.3, h: 7.3 } },
+  { section: "T3", screen: "preShipment", shot: "po-data", box: { x: 2.7, y: 69.7, w: 95.4, h: 10.2 } },
+  { section: "T3", screen: "preShipment", shot: "po-ip-data", box: { x: 15.8, y: 47.6, w: 34.5, h: 9.5 } },
+  { section: "T4", screen: "preShipment", shot: "po-ip-data", box: { x: 51, y: 47.6, w: 22.8, h: 9.5 } },
+  { section: "T5", screen: "preShipment", shot: "po-ip-data", box: { x: 4.1, y: 58.4, w: 58, h: 7.7 } },
+  { section: "tracking", screen: "endToEnd", shot: "e2e-table", box: { x: 3.1, y: 9.3, w: 95.4, h: 90.7 } },
 ];
+
+export function isOnboardingStage(section: OnboardingProcessSection): section is OnboardingStage {
+  return (ONBOARDING_STAGES as readonly string[]).includes(section);
+}
+
+/**
+ * A section of chapter 2 as listed beside the walkthrough: the run of consecutive steps of the section, from
+ * `first` in the chapter's step texts, and the screen its button opens (the screen of its first step).
+ */
+export type OnboardingProcessSectionGroup = {
+  section: OnboardingProcessSection;
+  screen: OnboardingScreenKey;
+  first: number;
+  steps: readonly OnboardingProcessStep[];
+};
+
+export function onboardingProcessSections(): OnboardingProcessSectionGroup[] {
+  const sections: { section: OnboardingProcessSection; screen: OnboardingScreenKey; first: number;
+    steps: OnboardingProcessStep[] }[] = [];
+  ONBOARDING_PROCESS_STEPS.forEach((step, index) => {
+    const last = sections[sections.length - 1];
+    if (last?.section === step.section) { last.steps.push(step); return; }
+    sections.push({ section: step.section, screen: step.screen, first: index, steps: [step] });
+  });
+  return sections;
+}
 
 /** Screens that a step of the Cadastros and NCM chapters opens. */
 export const ONBOARDING_STEP_TARGETS = {
