@@ -3386,38 +3386,52 @@ export const ptBR = {
       listLabel: "Etapas do processo",
       owner: "Responsável",
       deadline: "Prazo",
+      transport: "Transporte",
+      owners: { T3: "HQ", T4: "Transportadora" },
+      scenario: { T3: "Não MTS", T4: "marítimo" },
+      scenarioNote: "Prazos do cenário padrão do End to End: PO Não MTS e transporte marítimo. Numa PO MTS muda o prazo do T3; no transporte aéreo, o do T4.",
+      start: "Início",
+      startValue: (days: number) => `${days} dias antes da necessidade`,
       sections: {
         overview: {
           name: "Visão geral",
+          hint: "As seis etapas, do plano à entrega",
           summary: "As seis etapas de uma importação, do plano comercial à entrega na empresa, com o responsável e o prazo de cada uma.",
           when: "Para entender o fluxo antes de registrar ou acompanhar uma importação.",
         },
         T0: {
+          hint: "Plano com a data de necessidade",
           summary: "O Comercial entrega o plano com a data de necessidade (D-0), a meta de todo o fluxo.",
           when: "Para conferir quando o plano comercial chegou e qual é a data de necessidade de uma PO.",
         },
         T1: {
+          hint: "Número, data e aprovação da SC",
           summary: "O PCM aprova a Solicitação de Compra (SC) que dá origem à PO.",
           when: "Para ver a SC ligada à PO e quando ela foi aprovada.",
         },
         T2: {
+          hint: "Envio da PO à HQ na China",
           summary: "O Comex cria, aprova e envia a PO à HQ na China; o envio inicia a produção.",
           when: "Para conferir se e quando a PO foi enviada à HQ.",
         },
         T3: {
+          hint: "Da produção ao embarque na China",
           summary: "A HQ produz e embarca a carga. O prazo segue o tipo de demanda da PO, MTS ou Não MTS.",
           when: "Para acompanhar a produção e confirmar a data de embarque do IP.",
         },
         T4: {
+          hint: "Do embarque à chegada ao Brasil",
           summary: "A carga viaja até o Brasil, por mar ou por avião, até chegar ao porto ou ao aeroporto.",
           when: "Para acompanhar a previsão e a chegada efetiva do IP.",
         },
         T5: {
+          hint: "Do desembaraço à entrega na empresa",
           summary: "O desembaraço aduaneiro e a entrega na empresa, que fecha o fluxo.",
           when: "Para registrar canal, desembaraço e entrega de um IP.",
         },
         tracking: {
           name: "Acompanhamento",
+          hint: "Prazo, meta e atraso de cada linha",
           summary: "Com as datas registradas, o End to End compara cada etapa com a meta e mostra os atrasos.",
           when: "Para saber quais linhas estão atrasadas e em qual etapa.",
         },
@@ -3439,7 +3453,8 @@ export const ptBR = {
       lead: "Escolha uma tela e siga o passo a passo. As imagens são prints da homologação; o destaque animado mostra onde agir em cada passo. Clique na imagem para vê-la em tamanho real.",
       listLabel: "Telas da plataforma",
       stages: "Etapas",
-      everyStage: "Todas as etapas",
+      everyStage: "Usada em todas as etapas",
+      stagesNote: "T0–T5 são as etapas do processo de importação, explicadas no capítulo 2. Passe o mouse sobre uma etapa para ver o nome.",
       when: "Quando usar",
       steps: "Passo a passo",
       play: "Ver passo a passo",
@@ -3451,6 +3466,7 @@ export const ptBR = {
       enlarge: "Abrir a imagem em tamanho real",
       items: {
         preShipment: {
+          hint: "Situação, itens e saldo de cada PO",
           summary: "A carteira de POs vindas do Protheus, com os produtos de cada PO, a SC ligada e quanto já foi distribuído em IPs.",
           when: "Para saber a situação de uma PO, conferir itens e saldo, ligar a PO à sua SC ou atualizar o pós-embarque dos seus IPs.",
           steps: [
@@ -3467,6 +3483,7 @@ export const ptBR = {
           ],
         },
         productPortfolio: {
+          hint: "Saldo de cada produto, com e sem IP",
           summary: "Uma linha por produto e IP: o saldo de cada produto, o que aguarda produção e o que já está num IP.",
           when: "Para acompanhar produtos, e não pedidos inteiros: saldo, status e prazos de cada item.",
           steps: [
@@ -3477,6 +3494,7 @@ export const ptBR = {
           ],
         },
         postShipment: {
+          hint: "Datas e documentos de cada embarque (IP)",
           summary: "Os processos de importação (IPs): cada embarque, com as POs e os produtos que leva, as datas e os documentos.",
           when: "Do embarque à entrega: distribuir itens, registrar datas, DUIMP, custos e documentos do IP.",
           steps: [
@@ -3491,6 +3509,7 @@ export const ptBR = {
           ],
         },
         invoiceAudit: {
+          hint: "Confere e corrige a invoice do fornecedor",
           summary: "Confere a invoice do fornecedor com as POs do Follow Up, a DATABASE e a lista de fabricantes e gera a invoice corrigida com a aba AUDITORIA. Nada é gravado no sistema.",
           when: "Quando a invoice chega, antes de gravá-la no IP.",
           steps: [
@@ -3505,6 +3524,7 @@ export const ptBR = {
           ],
         },
         endToEnd: {
+          hint: "Prazo, meta e atraso de cada etapa",
           summary: "O fluxo T0–T5 de cada produto e IP: prazo, data real, meta e atraso em cada etapa.",
           when: "Para ver em que etapa está cada importação e quais etapas estão atrasadas.",
           steps: [
@@ -3518,6 +3538,7 @@ export const ptBR = {
           ],
         },
         indicators: {
+          hint: "Painéis de pré e pós-embarque",
           summary: "Painéis de Pré e Pós Embarque, com cartões, gráficos e tabelas, no mesmo modelo do BI.",
           when: "Para acompanhar resultados: volumes, prazos, lead time e estimativas de desembaraço.",
           steps: [
@@ -3531,6 +3552,7 @@ export const ptBR = {
           ],
         },
         dataQuality: {
+          hint: "Pendências nos dados e como corrigir",
           summary: "Verificações automáticas sobre POs, itens, IPs e SCs: cada pendência explica o que foi encontrado, por que importa e como corrigir.",
           when: "Sempre que um número parecer errado ou ao revisar as pendências da sua área.",
           steps: [
@@ -3552,10 +3574,12 @@ export const ptBR = {
       name: "Cadastros",
       screens: {
         catalog: {
+          hint: "Produtos, NCMs e atalhos dos cadastros",
           summary: "Os produtos e as NCMs cadastrados, com histórico de alterações e preço de referência das POs, e os atalhos para os demais cadastros.",
           when: "Para conferir ou corrigir um produto, ver o preço de cada PO ou chegar aos outros cadastros.",
         },
         entityValues: {
+          hint: "Listas de opções de cada campo",
           summary: "As listas de opções de cada campo da PO, do IP e do produto: importadoras, Incoterms, modais, portos, moedas, analistas, despachantes, fornecedores e outros.",
           when: "Quando falta uma opção numa lista ou uma opção está escrita errado.",
         },
@@ -3585,18 +3609,22 @@ export const ptBR = {
       name: "ciclo da NCM",
       screens: {
         catalog: {
+          hint: "NCMs cadastradas e o histórico de cada uma",
           summary: "As NCMs cadastradas, com situação, vigência, versão e o histórico de cada alteração.",
           when: "Para conferir se uma NCM já está cadastrada e o que mudou nela.",
         },
         entityValues: {
+          hint: "Buscar, cadastrar e sincronizar a NCM",
           summary: "O cadastro da NCM: a busca no catálogo oficial do Siscomex, as informações exigidas para importar e a sincronização.",
           when: "Para trazer uma NCM nova, ver o que a importação exige dela ou conferir a última sincronização.",
         },
         ncmRates: {
+          hint: "Alíquotas de referência e simulador",
           summary: "II, IPI, PIS/COFINS e ICMS de referência de cada NCM vigente, com o simulador de tributos da importação.",
           when: "Para consultar as alíquotas de referência de uma NCM ou estimar os tributos de uma importação.",
         },
         invoiceAudit: {
+          hint: "Onde a DATABASE corrige a NCM da invoice",
           summary: "Onde a DATABASE de produtos corrige a NCM da invoice antes de ela ser gravada no IP.",
           when: "Quando a invoice chega, antes de gravá-la no IP.",
         },

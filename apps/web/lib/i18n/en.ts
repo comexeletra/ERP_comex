@@ -3383,38 +3383,52 @@ export const en: Messages = {
       listLabel: "Process stages",
       owner: "Owner",
       deadline: "Deadline",
+      transport: "Transport",
+      owners: { T3: "HQ", T4: "Carrier" },
+      scenario: { T3: "Non-MTS", T4: "sea" },
+      scenarioNote: "Deadlines of the default End to End scenario: Non-MTS PO and sea transport. An MTS PO changes the T3 deadline; air transport changes the T4 one.",
+      start: "Start",
+      startValue: (days: number) => `${days} days before the need date`,
       sections: {
         overview: {
           name: "Overview",
+          hint: "The six stages, from plan to delivery",
           summary: "The six stages of an import, from the sales plan to delivery at the company, with the owner and deadline of each one.",
           when: "To understand the flow before recording or following an import.",
         },
         T0: {
+          hint: "Plan with the need date",
           summary: "Sales delivers the plan with the need date (D-0), the target of the whole flow.",
           when: "To check when the sales plan arrived and the need date of a PO.",
         },
         T1: {
+          hint: "SC number, date and approval",
           summary: "PCM approves the purchase request (SC) that gives rise to the PO.",
           when: "To see the SC linked to the PO and when it was approved.",
         },
         T2: {
+          hint: "PO sent to HQ in China",
           summary: "Foreign trade creates, approves and sends the PO to HQ in China; sending it starts production.",
           when: "To check whether and when the PO was sent to HQ.",
         },
         T3: {
+          hint: "From production to shipment in China",
           summary: "HQ produces and ships the cargo. The deadline follows the PO demand type, MTS or Non-MTS.",
           when: "To follow production and confirm the shipment date of the IP.",
         },
         T4: {
+          hint: "From shipment to arrival in Brazil",
           summary: "The cargo travels to Brazil, by sea or by air, until it reaches the port or the airport.",
           when: "To follow the forecast and the actual arrival of the IP.",
         },
         T5: {
+          hint: "From clearance to delivery at the company",
           summary: "Customs clearance and delivery at the company, which closes the flow.",
           when: "To record the channel, clearance and delivery of an IP.",
         },
         tracking: {
           name: "Tracking",
+          hint: "Deadline, target and delay of each line",
           summary: "From the recorded dates, End to End compares each stage with its target and shows the delays.",
           when: "To find which lines are late and at which stage.",
         },
@@ -3436,7 +3450,8 @@ export const en: Messages = {
       lead: "Choose a screen and follow the step-by-step. The images are prints from the homologation environment; the animated highlight shows where to act at each step. Click the image to see it full size.",
       listLabel: "Platform screens",
       stages: "Stages",
-      everyStage: "Every stage",
+      everyStage: "Used in every stage",
+      stagesNote: "T0–T5 are the stages of the import process, explained in chapter 2. Hover over a stage to see its name.",
       when: "When to use",
       steps: "Step by step",
       play: "Play the steps",
@@ -3448,6 +3463,7 @@ export const en: Messages = {
       enlarge: "Open the image full size",
       items: {
         preShipment: {
+          hint: "Status, items and balance of each PO",
           summary: "The portfolio of POs coming from Protheus, with the products of each PO, the linked SC and how much has been distributed into IPs.",
           when: "To check the status of a PO, review items and balance, link the PO to its SC or update the post-shipment data of its IPs.",
           steps: [
@@ -3464,6 +3480,7 @@ export const en: Messages = {
           ],
         },
         productPortfolio: {
+          hint: "Balance of each product, with and without IP",
           summary: "One line per product and IP: the balance of each product, what is waiting for production and what is already in an IP.",
           when: "To follow products rather than whole orders: balance, status and deadlines of each item.",
           steps: [
@@ -3474,6 +3491,7 @@ export const en: Messages = {
           ],
         },
         postShipment: {
+          hint: "Dates and documents of each shipment (IP)",
           summary: "The import processes (IPs): each shipment, with the POs and products it carries, its dates and documents.",
           when: "From shipment to delivery: distribute items and record the dates, DUIMP, costs and documents of the IP.",
           steps: [
@@ -3488,6 +3506,7 @@ export const en: Messages = {
           ],
         },
         invoiceAudit: {
+          hint: "Checks and corrects the supplier invoice",
           summary: "Checks the supplier invoice against the Follow Up POs, the DATABASE and the manufacturer list, and produces the corrected invoice with the AUDITORIA sheet. Nothing is saved in the system.",
           when: "When the invoice arrives, before recording it in the IP.",
           steps: [
@@ -3502,6 +3521,7 @@ export const en: Messages = {
           ],
         },
         endToEnd: {
+          hint: "Deadline, target and delay of each stage",
           summary: "The T0–T5 flow of each product and IP: deadline, actual date, target and delay at every stage.",
           when: "To see which stage each import is at and which stages are late.",
           steps: [
@@ -3515,6 +3535,7 @@ export const en: Messages = {
           ],
         },
         indicators: {
+          hint: "Pre- and post-shipment dashboards",
           summary: "Pre- and post-shipment dashboards, with cards, charts and tables, following the BI model.",
           when: "To follow results: volumes, deadlines, lead time and clearance estimates.",
           steps: [
@@ -3528,6 +3549,7 @@ export const en: Messages = {
           ],
         },
         dataQuality: {
+          hint: "Data issues and how to fix them",
           summary: "Automatic checks on POs, items, IPs and SCs: each issue explains what was found, why it matters and how to fix it.",
           when: "Whenever a number looks wrong, or when reviewing your area's issues.",
           steps: [
@@ -3549,10 +3571,12 @@ export const en: Messages = {
       name: "Master data",
       screens: {
         catalog: {
+          hint: "Products, NCMs and catalog shortcuts",
           summary: "The registered products and NCMs, with the change history and the reference price from the POs, and the shortcuts to the other master data.",
           when: "To check or fix a product, see the price on each PO or reach the other master data.",
         },
         entityValues: {
+          hint: "Option lists of each field",
           summary: "The option lists of each field of the PO, the IP and the product: importers, Incoterms, modes, ports, currencies, analysts, customs brokers, suppliers and others.",
           when: "When a list is missing an option or an option is misspelled.",
         },
@@ -3582,18 +3606,22 @@ export const en: Messages = {
       name: "NCM cycle",
       screens: {
         catalog: {
+          hint: "Registered NCMs and the history of each one",
           summary: "The registered NCMs, with status, validity, version and the history of each change.",
           when: "To check whether an NCM is already registered and what changed in it.",
         },
         entityValues: {
+          hint: "Search, register and sync the NCM",
           summary: "NCM registration: the search in the official Siscomex catalog, the information required to import and the synchronisation.",
           when: "To bring in a new NCM, see what imports require of it or check the last synchronisation.",
         },
         ncmRates: {
+          hint: "Reference rates and simulator",
           summary: "Reference II, IPI, PIS/COFINS and ICMS for each NCM in force, with the import tax simulator.",
           when: "To look up the reference rates of an NCM or estimate the taxes of an import.",
         },
         invoiceAudit: {
+          hint: "Where the DATABASE corrects the invoice NCM",
           summary: "Where the product DATABASE corrects the invoice NCM before it is recorded in the IP.",
           when: "When the invoice arrives, before recording it in the IP.",
         },

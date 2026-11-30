@@ -13,13 +13,13 @@ import { focusBadgePlacement, isAllowedVideoUrl, isOnboardingStage, ONBOARDING_C
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const dictionaries = { ptBR, en, zhCN };
 const [header, help, sidebar, page, guide, process, screens, walkthrough, video, styles, layout, topic, catalogPage,
-  valuesPage] = await Promise.all([
+  valuesPage, stageChips] = await Promise.all([
   source("components/PageHeader.tsx"), source("components/ScreenHelpLink.tsx"),
   source("components/AppSidebar.tsx"), source("app/onboarding/page.tsx"), source("components/OnboardingGuide.tsx"),
   source("components/OnboardingProcess.tsx"), source("components/OnboardingScreens.tsx"),
   source("components/OnboardingWalkthrough.tsx"), source("components/OnboardingVideo.tsx"),
   source("app/styles/features/onboarding.css"), source("app/layout.tsx"), source("components/OnboardingTopic.tsx"),
-  source("app/catalog/page.tsx"), source("app/catalog/values/page.tsx"),
+  source("app/catalog/page.tsx"), source("app/catalog/values/page.tsx"), source("components/OnboardingStageChips.tsx"),
 ]);
 const shotsFolder = new URL("../public/onboarding/", import.meta.url);
 
@@ -149,7 +149,7 @@ test("the Cadastros and NCM chapters list their screens with stages beside the w
   }
   // Same pieces and classes as the list of chapter 3.
   for (const piece of [/<div className="onboarding-screens" ref=\{screensRef\}>/u, /<ul className="onboarding-screen-list"/u,
-    /"onboarding-screen-option is-current" : "onboarding-screen-option"/u, /<span className="onboarding-stage-chips">/u,
+    /"onboarding-screen-option is-current" : "onboarding-screen-option"/u, /<OnboardingStageChips stages=\{item\.stages\} \/>/u,
     /<article className="card onboarding-screen" aria-labelledby=\{titleId\}>/u,
     /<p><strong>\{t\.screens\.when\}:<\/strong> \{item\.when\}<\/p>/u]) {
     assert.match(topic, piece);
@@ -215,6 +215,44 @@ test("the process chapter lists its sections beside the walkthrough, like the sc
   }
 });
 
+// User decision (2026-11-30): each option of the side lists says what it is for, labels what its chips mean and
+// names the stages; the process chapter names the End to End scenario of its deadlines.
+test("each option of the side lists says what it is for and labels its stages, owner and deadline", () => {
+  for (const [name, m] of Object.entries(dictionaries)) {
+    const t = m.onboarding;
+    for (const key of ONBOARDING_SCREEN_KEYS) assert.ok(t.screens.items[key].hint, `${name}.screens.${key}`);
+    for (const section of ONBOARDING_PROCESS_SECTIONS) assert.ok(t.process.sections[section].hint, `${name}.${section}`);
+    for (const item of ONBOARDING_TOPICS) {
+      for (const screen of onboardingTopicScreens(item)) assert.ok(t[item].screens[screen.target].hint, `${name}.${item}`);
+    }
+    // The hint is a short line: the summary of the card says the rest.
+    const hints = [...ONBOARDING_SCREEN_KEYS.map(key => t.screens.items[key].hint),
+      ...ONBOARDING_PROCESS_SECTIONS.map(section => t.process.sections[section].hint),
+      ...ONBOARDING_TOPICS.flatMap(item => Object.values(t[item].screens).map(screen => screen.hint))];
+    for (const hint of hints) assert.ok(hint.length <= 48, `${name}: ${hint}`);
+    assert.ok(t.screens.stagesNote && t.process.scenarioNote && t.process.start && t.process.transport, name);
+    assert.ok(t.process.owners.T3 && t.process.owners.T4 && t.process.scenario.T3 && t.process.scenario.T4, name);
+    assert.match(t.process.startValue(120), /120/u, name);
+  }
+  // The note names the scenario the chapter computes: Não MTS, by sea.
+  assert.match(ptBR.onboarding.process.scenarioNote, /Não MTS/u);
+  assert.match(ptBR.onboarding.process.scenarioNote, /marítimo/u);
+  assert.equal(ptBR.onboarding.process.scenario.T3, "Não MTS");
+  assert.equal(ptBR.onboarding.process.scenario.T4, "marítimo");
+  // Labels are visible, every stage code names its stage on hover, and a screen of every stage says so in words.
+  assert.match(stageChips, /<span className="onboarding-option-label">\{t\.stages\}<\/span>/u);
+  assert.match(stageChips, /<Tooltip key=\{stage\} content=\{label\(stage\)\}>/u);
+  assert.match(stageChips, /return <span className="onboarding-option-every">\{t\.everyStage\}<\/span>;/u);
+  assert.doesNotMatch(stageChips, /title=/u);
+  assert.match(process, /<span className="onboarding-option-label">\{t\.owner\}<\/span>/u);
+  assert.match(process, /\{stage === "T0" \? t\.start : t\.deadline\}/u);
+  for (const chapter of [process, screens, topic]) assert.match(chapter, /className="onboarding-option-hint"/u);
+  assert.match(process, /<p className="onboarding-list-note">\{t\.scenarioNote\}<\/p>/u);
+  assert.match(screens, /<p className="onboarding-list-note">\{t\.stagesNote\}<\/p>/u);
+  // Hover only outlines an option: the background marks the chosen one alone.
+  assert.match(styles, /\.onboarding-screen-option:hover \{ border-color: var\(--color-primary-border\); \}/u);
+});
+
 test("each walkthrough step has a print and a highlighted area inside it, in all three languages", () => {
   for (const [chapter, steps] of Object.entries({ process: ONBOARDING_PROCESS_STEPS, ...ONBOARDING_TOPIC_STEPS })) {
     for (const [k, { shot, box }] of steps.entries()) {
@@ -258,10 +296,12 @@ test("every print exists with the declared size and every print in the folder is
 });
 
 test("the process chapter takes the stages and deadlines from the End to End model", () => {
-  assert.match(process, /buildE2eFlow\(DEFAULT_E2E_FLOW_CONFIG, \{ mts: false, air: false \}, m\)/u);
-  assert.match(process, /`\$\{phase\.code\} · \$\{phase\.name\}`/u);
-  assert.match(process, /\{phase\.owner\}<\/span>/u);
-  assert.match(process, /\{phase\.lt\}<\/span>/u);
+  assert.match(stageChips, /buildE2eFlow\(DEFAULT_E2E_FLOW_CONFIG, \{ mts: false, air: false \}, m\)/u);
+  assert.match(stageChips, /label: \(stage: OnboardingStage\) => `\$\{stage\} · \$\{name\(stage\)\}`/u);
+  assert.match(process, /const phase = useOnboardingStages\(\)\.phase\(stage\);/u);
+  assert.match(process, /\? t\.owners\[stage\] : phase\.owner;/u);
+  assert.match(process, /t\.startValue\(DEFAULT_E2E_FLOW_CONFIG\.horizonte\)/u);
+  assert.match(process, /`\$\{phase\.lt\} \(\$\{t\.scenario\[stage\]\}\)` : phase\.lt;/u);
   // All chapters use the same walkthrough over HML prints.
   assert.match(process, /<OnboardingWalkthrough steps=\{group\.steps\} texts=\{steps\} name=\{name\} \/>/u);
   assert.match(screens, /<OnboardingWalkthrough steps=\{screen\.steps\} texts=\{item\.steps\} name=\{name\} \/>/u);

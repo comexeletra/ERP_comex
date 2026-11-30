@@ -18,6 +18,15 @@ cadastros e o que a plataforma faz com a NCM.
    etapa é registrada (`ONBOARDING_PROCESS_STEPS`, agrupados por `onboardingProcessSections`).
    Nome, responsável e prazo de cada etapa vêm do modelo do End to End (`lib/e2e-flow.ts`). Todos
    os capítulos usam o mesmo componente, `OnboardingWalkthrough`.
+   Listas laterais (decisão do usuário em 2026-11-30): cada item diz em uma linha curta para que
+   serve (`hint`, até 48 caracteres, nos três idiomas). Os chips têm rótulo visível: "Etapas" nos
+   capítulos 3 a 5, "Responsável" e "Prazo" no capítulo 2. Cada código T0–T5 mostra o nome da
+   etapa ao passar o mouse (`OnboardingStageChips`, com `Tooltip`), e uma tela de todas as etapas
+   diz "Usada em todas as etapas" em texto, sem chip. No capítulo 2, uma nota informa o cenário
+   padrão dos prazos (PO Não MTS, transporte marítimo); o T0 mostra o início ("120 dias antes da
+   necessidade", calculado pelo horizonte do modelo); T3 e T4 trazem o cenário no prazo, e o T4 se
+   chama só "Transporte", com a "Transportadora" como responsável. Passar o mouse muda só a borda:
+   o fundo colorido marca apenas o item escolhido.
 4. Capítulo 3 – As telas: uma tela por vez, com resumo, "quando usar" e o passo a passo sobre prints
    do HML. Em cada passo a área do controle fica iluminada, o resto escurece, um contorno pulsa e o
    número do passo fica ao lado; o destaque desliza entre áreas do mesmo print, e o print troca com

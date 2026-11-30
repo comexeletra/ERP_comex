@@ -3378,38 +3378,52 @@ export const zhCN: Messages = {
       listLabel: "流程阶段",
       owner: "负责人",
       deadline: "期限",
+      transport: "运输",
+      owners: { T3: "HQ", T4: "承运商" },
+      scenario: { T3: "非 MTS", T4: "海运" },
+      scenarioNote: "端到端默认场景的期限：非 MTS 的 PO，海运。MTS 的 PO 会改变 T3 的期限；空运会改变 T4 的期限。",
+      start: "开始",
+      startValue: (days: number) => `需求日期前 ${days} 天`,
       sections: {
         overview: {
           name: "概览",
+          hint: "六个阶段，从计划到交付",
           summary: "一次进口的六个阶段，从销售计划到交付到公司，以及每个阶段的负责人和期限。",
           when: "在登记或跟踪进口之前了解整个流程。",
         },
         T0: {
+          hint: "带有需求日期的计划",
           summary: "销售部门提交带有需求日期（D-0）的计划，这是整个流程的目标。",
           when: "查看销售计划何时收到以及 PO 的需求日期。",
         },
         T1: {
+          hint: "SC 编号、日期和审批",
           summary: "PCM 审批产生 PO 的采购申请（SC）。",
           when: "查看与 PO 关联的 SC 及其审批时间。",
         },
         T2: {
+          hint: "将 PO 发送给中国总部",
           summary: "外贸部门创建、审批并将 PO 发送给中国总部；发送后开始生产。",
           when: "查看 PO 是否以及何时发送给总部。",
         },
         T3: {
+          hint: "从生产到在中国装运",
           summary: "总部生产并装运货物。期限取决于 PO 的需求类型（MTS 或非 MTS）。",
           when: "跟踪生产并确认 IP 的装运日期。",
         },
         T4: {
+          hint: "从装运到抵达巴西",
           summary: "货物经海运或空运运往巴西，直至到达港口或机场。",
           when: "跟踪 IP 的预计到达和实际到达。",
         },
         T5: {
+          hint: "从清关到交付到公司",
           summary: "清关并交付到公司，整个流程结束。",
           when: "登记 IP 的通道、清关和交付。",
         },
         tracking: {
           name: "跟踪",
+          hint: "每一行的期限、目标和延误",
           summary: "根据登记的日期，端到端页面将每个阶段与目标比较并显示延误。",
           when: "查看哪些行延误以及延误在哪个阶段。",
         },
@@ -3431,7 +3445,8 @@ export const zhCN: Messages = {
       lead: "选择一个页面并按步骤操作。图片为测试环境的截图；动画高亮显示每一步需要操作的位置。点击图片可查看原始大小。",
       listLabel: "平台页面",
       stages: "阶段",
-      everyStage: "所有阶段",
+      everyStage: "用于所有阶段",
+      stagesNote: "T0–T5 是进口流程的各个阶段，详见第 2 章。将鼠标悬停在阶段上可查看名称。",
       when: "使用时机",
       steps: "操作步骤",
       play: "播放步骤",
@@ -3443,6 +3458,7 @@ export const zhCN: Messages = {
       enlarge: "查看原始大小的图片",
       items: {
         preShipment: {
+          hint: "每个 PO 的状态、项目和余额",
           summary: "来自 Protheus 的 PO 清单，包括每个 PO 的产品、关联的 SC 以及已分配到 IP 的数量。",
           when: "用于了解 PO 的状态、核对明细和余量、将 PO 关联到 SC，或更新其 IP 的装运后数据。",
           steps: [
@@ -3459,6 +3475,7 @@ export const zhCN: Messages = {
           ],
         },
         productPortfolio: {
+          hint: "每个产品的余额，含有 IP 和无 IP",
           summary: "每个产品和 IP 一行：显示每个产品的余量、等待生产的数量以及已在 IP 中的数量。",
           when: "用于跟踪产品而非整个订单：每个明细的余量、状态和期限。",
           steps: [
@@ -3469,6 +3486,7 @@ export const zhCN: Messages = {
           ],
         },
         postShipment: {
+          hint: "每次装运（IP）的日期和单据",
           summary: "进口流程（IP）：每次发运及其包含的 PO 和产品、日期和单据。",
           when: "从发运到交付：分配明细，登记 IP 的日期、DUIMP、费用和单据。",
           steps: [
@@ -3483,6 +3501,7 @@ export const zhCN: Messages = {
           ],
         },
         invoiceAudit: {
+          hint: "核对并更正供应商发票",
           summary: "将供应商发票与 Follow Up 中的 PO、DATABASE 和制造商清单进行核对，并生成带有 AUDITORIA 工作表的更正发票。系统中不会保存任何内容。",
           when: "发票到达后、登记到 IP 之前。",
           steps: [
@@ -3497,6 +3516,7 @@ export const zhCN: Messages = {
           ],
         },
         endToEnd: {
+          hint: "每个阶段的期限、目标和延误",
           summary: "每个产品和 IP 的 T0–T5 流程：每个阶段的期限、实际日期、目标和延误。",
           when: "用于查看每次进口所处的阶段以及哪些阶段延误。",
           steps: [
@@ -3510,6 +3530,7 @@ export const zhCN: Messages = {
           ],
         },
         indicators: {
+          hint: "装运前和装运后看板",
           summary: "装运前和装运后看板，包含卡片、图表和表格，沿用 BI 的模型。",
           when: "用于跟踪结果：数量、期限、交付周期和清关预估。",
           steps: [
@@ -3523,6 +3544,7 @@ export const zhCN: Messages = {
           ],
         },
         dataQuality: {
+          hint: "数据问题及更正方法",
           summary: "对 PO、明细、IP 和 SC 的自动检查：每个问题都说明发现了什么、为什么重要以及如何更正。",
           when: "当数字看起来有误，或审查本部门的问题时。",
           steps: [
@@ -3544,10 +3566,12 @@ export const zhCN: Messages = {
       name: "基础数据",
       screens: {
         catalog: {
+          hint: "产品、NCM 和各登记入口",
           summary: "已登记的产品和 NCM，含变更历史和来自 PO 的参考价格，以及通往其他基础数据的快捷入口。",
           when: "需要核对或更正产品、查看每个 PO 的价格或进入其他基础数据时。",
         },
         entityValues: {
+          hint: "每个字段的选项列表",
           summary: "PO、IP 和产品各字段的选项列表：进口商、Incoterms、运输方式、港口、币种、分析员、报关行、供应商等。",
           when: "列表中缺少某个选项或选项写错时。",
         },
@@ -3577,18 +3601,22 @@ export const zhCN: Messages = {
       name: "NCM 流程",
       screens: {
         catalog: {
+          hint: "已登记的 NCM 及其历史",
           summary: "已登记的 NCM，含状态、有效期、版本和每次变更的历史。",
           when: "需要确认某个 NCM 是否已登记及其变更内容时。",
         },
         entityValues: {
+          hint: "搜索、登记和同步 NCM",
           summary: "NCM 登记：在 Siscomex 官方目录中搜索、进口所需信息和同步。",
           when: "需要引入新的 NCM、查看进口对它的要求或核对最近一次同步时。",
         },
         ncmRates: {
+          hint: "参考税率和模拟器",
           summary: "每个有效 NCM 的 II、IPI、PIS/COFINS 和 ICMS 参考税率，以及进口税费模拟器。",
           when: "需要查询某个 NCM 的参考税率或估算一次进口的税费时。",
         },
         invoiceAudit: {
+          hint: "DATABASE 在此更正发票的 NCM",
           summary: "产品 DATABASE 在发票登记到 IP 之前更正发票 NCM 的地方。",
           when: "发票到达后、登记到 IP 之前。",
         },

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { ONBOARDING_SCREENS, type OnboardingScreen, type OnboardingScreenKey } from "../lib/onboarding";
 import { useI18n } from "./I18nProvider";
+import OnboardingStageChips from "./OnboardingStageChips";
 import OnboardingVideo from "./OnboardingVideo";
 import OnboardingWalkthrough from "./OnboardingWalkthrough";
 
@@ -21,18 +22,15 @@ export default function OnboardingScreens({ initialScreen = null }: { initialScr
   return <>
     <h2 id="onboarding-screens">{t.heading}</h2>
     <p className="onboarding-lead">{t.lead}</p>
+    <p className="onboarding-list-note">{t.stagesNote}</p>
     <div className="onboarding-screens" ref={screensRef}>
       <ul className="onboarding-screen-list" aria-label={t.listLabel}>
         {ONBOARDING_SCREENS.map(item => <li key={item.key}>
           <button type="button" aria-pressed={item.key === selected} onClick={() => setSelected(item.key)}
             className={item.key === selected ? "onboarding-screen-option is-current" : "onboarding-screen-option"}>
             <strong>{m.sidebar.items[item.key]}</strong>
-            <span className="onboarding-stage-chips">
-              <span className="sr-only">{t.stages}: </span>
-              {item.stages.length > 0
-                ? item.stages.map(stage => <span key={stage} className="badge badge-info badge-sm">{stage}</span>)
-                : <span className="badge badge-info badge-sm">{t.everyStage}</span>}
-            </span>
+            <span className="onboarding-option-hint">{t.items[item.key].hint}</span>
+            <OnboardingStageChips stages={item.stages} />
           </button>
         </li>)}
       </ul>

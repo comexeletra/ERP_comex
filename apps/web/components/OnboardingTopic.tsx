@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ONBOARDING_STEP_TARGETS, onboardingTopicScreens, type OnboardingStepTarget,
   type OnboardingTopic as Topic, type OnboardingTopicScreen } from "../lib/onboarding";
 import { useI18n } from "./I18nProvider";
+import OnboardingStageChips from "./OnboardingStageChips";
 import OnboardingVideo from "./OnboardingVideo";
 import OnboardingWalkthrough from "./OnboardingWalkthrough";
 
@@ -32,6 +33,7 @@ export default function OnboardingTopic({ topic, fromHelp = false }: { topic: To
     invoiceAudit: m.sidebar.items.invoiceAudit,
   };
   const screen = screens.find(item => item.target === selected) ?? screens[0];
+  const hints = texts.screens as Partial<Record<OnboardingStepTarget, { hint: string }>>;
 
   return <>
     <h2 id={`onboarding-${topic}`}>{texts.heading}</h2>
@@ -43,12 +45,8 @@ export default function OnboardingTopic({ topic, fromHelp = false }: { topic: To
           <button type="button" aria-pressed={item.target === selected} onClick={() => setSelected(item.target)}
             className={item.target === selected ? "onboarding-screen-option is-current" : "onboarding-screen-option"}>
             <strong>{names[item.target]}</strong>
-            <span className="onboarding-stage-chips">
-              <span className="sr-only">{t.screens.stages}: </span>
-              {item.stages.length > 0
-                ? item.stages.map(stage => <span key={stage} className="badge badge-info badge-sm">{stage}</span>)
-                : <span className="badge badge-info badge-sm">{t.screens.everyStage}</span>}
-            </span>
+            {hints[item.target] && <span className="onboarding-option-hint">{hints[item.target]?.hint}</span>}
+            <OnboardingStageChips stages={item.stages} />
           </button>
         </li>)}
       </ul>
