@@ -252,6 +252,26 @@ test("invoices of several currencies keep each total with its currency", async t
   assert.equal(ip.cells.J, "20.5 CNY / 10 USD");
 });
 
+test("historical invoices keep their total without a currency", async t => {
+  // The historical load wrote the Total Amount of the Post sheet without the currency.
+  const historical = [
+    { id: "a", process_id: processId, kind: "INVOICE", status: "ACTIVE", number: "INV-H", purchase_order_item_id: null,
+      amount: "1234.50000000", currency_code: null },
+    { id: "b", process_id: processId, kind: "INVOICE", status: "ACTIVE", number: "INV-H2", purchase_order_item_id: null,
+      amount: "0.50000000", currency_code: null },
+  ];
+  const { app } = await followUpApp(t, { post: [postRows[0]], docs: historical });
+  const [ip] = (await app.inject({ method: "GET", url: rowsUrl({ sheet: "post" }) })).json().items;
+  assert.equal(ip.cells.I, null);
+  assert.equal(ip.cells.J, "1235");
+  const mixed = [...historical, { id: "c", process_id: processId, kind: "INVOICE", status: "ACTIVE", number: "INV-1",
+    purchase_order_item_id: null, amount: "10.00000000", currency_code: "USD" }];
+  const { app: mixedApp } = await followUpApp(t, { post: [postRows[0]], docs: mixed });
+  const [mixedIp] = (await mixedApp.inject({ method: "GET", url: rowsUrl({ sheet: "post" }) })).json().items;
+  assert.equal(mixedIp.cells.I, "USD");
+  assert.equal(mixedIp.cells.J, "10 USD / 1235");
+});
+
 test("the queries of the web screen are accepted by the routes", async t => {
   const { followUpRowsQuery, followUpValuesQuery } = await import("../../web/lib/follow-up.ts");
   const { app } = await followUpApp(t);

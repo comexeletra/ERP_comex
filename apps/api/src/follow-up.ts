@@ -19,7 +19,8 @@ type Cell = string | null;
 type CellType = "text" | "date" | "number";
 export const FOLLOW_UP_SHEETS = ["pre", "post"] as const;
 export type FollowUpSheet = typeof FOLLOW_UP_SHEETS[number];
-type PostIp = { process: Row; calculated: Row; invoices: { currency: string; amount: string }[]; cancelled: boolean };
+type PostIp = { process: Row; calculated: Row; invoices: { currency: string; amount: string }[]; withoutCurrency: string | null;
+  cancelled: boolean };
 type Column<R> = { key: string; header: string; type: CellType; calculated: boolean; value: (row: R) => Cell };
 
 const text = (value: unknown): Cell => {
@@ -118,8 +119,12 @@ const postColumns: Column<PostIp>[] = [
   column("G", "Supplier", "text", row => text(field(row, "supplier"))),
   column("H", "Invoice", "text", row => list(row.calculated.invoiceNumbers)),
   column("I", "Currency", "text", row => list(row.invoices.map(total => total.currency))),
-  column("J", "Total Amount", "number", row => row.invoices.length === 1 ? decimal(row.invoices[0].amount)
-    : row.invoices.length ? row.invoices.map(total => `${decimal(total.amount)} ${total.currency}`).join(" / ") : null),
+  column("J", "Total Amount", "number", row => {
+    const parts = [...row.invoices.map(total => `${decimal(total.amount)} ${total.currency}`),
+      ...row.withoutCurrency === null ? [] : [decimal(row.withoutCurrency) ?? ""]];
+    if (row.invoices.length === 1 && row.withoutCurrency === null) return decimal(row.invoices[0].amount);
+    return parts.length ? parts.join(" / ") : null;
+  }),
   column("K", "Mode", "text", row => text(field(row, "transportMode"))),
   column("L", "Incoterm", "text", row => text(field(row, "incoterm"))),
   column("M", "POL", "text", row => text(field(row, "portLoading"))),
@@ -210,9 +215,25 @@ async function postRows(pool: Pool, scopes: readonly string[], importer: string 
   return processes.map(process => {
     const own = byProcess.get(String(process.id)) ?? [];
     const row: PostIp = { process, calculated: calculateFollowup({}, process, own, today, targetSets),
-      invoices: invoiceTotals(own).amounts, cancelled: process.recordStatus === "CANCELLED" };
+      invoices: invoiceTotals(own).amounts, withoutCurrency: amountWithoutCurrency(own), cancelled: process.recordStatus === "CANCELLED" };
     return { id: String(process.id), purchaseOrderId: null, processId: String(process.id), cells: cellsOf(postColumns, row) };
   });
+}
+
+/**
+ * Sum of the invoice amounts typed without a currency, as the historical load wrote the Total Amount of the Post sheet;
+ * invoiceTotals leaves them out because a total needs its currency.
+ */
+function amountWithoutCurrency(documents: Row[]): string | null {
+  const scale = 100_000_000n;
+  let total: bigint | null = null;
+  for (const document of documents) {
+    if (document.status !== "ACTIVE" || document.kind !== "INVOICE" || text(document.currencyCode)) continue;
+    const match = /^(\d+)(?:\.(\d{1,8}))?$/u.exec(String(document.amount ?? ""));
+    if (!match) continue;
+    total = (total ?? 0n) + BigInt(match[1]) * scale + BigInt((match[2] ?? "").padEnd(8, "0"));
+  }
+  return total === null ? null : `${total / scale}.${String(total % scale).padStart(8, "0")}`;
 }
 
 /** MM/DD/YYYY, the date of the screens, so a typed filter finds the date as the user sees it. */
