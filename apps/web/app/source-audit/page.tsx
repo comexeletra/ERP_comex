@@ -1,25 +1,24 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { formatUsDate } from "../../lib/date-format";
 import { formatCount } from "../../lib/format-count";
 import { getMessages, useI18n } from "../../components/I18nProvider";
+import ColumnFilterPopover, { columnFilterPosition, type FilterPosition } from "../../components/ColumnFilterPopover";
 import PageHeader from "../../components/PageHeader";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { Tooltip } from "../../components/Tooltip";
 import type { Messages } from "../../lib/i18n/pt-BR";
+import { activeColumnFilters, hasColumnFilter, readColumnFilters, withColumnFilter, type ColumnFilter,
+  type ColumnFilters, type ColumnSort } from "../../lib/column-filters";
 
 // Sheet names of the historical spreadsheet, exchanged with the API as filter values.
 const preSheet = "Pré Embarque"; // i18n-ignore: data value
 const postSheet = "Pós Embarque"; // i18n-ignore: data value
 type Sheet = "all" | typeof preSheet | typeof postSheet;
 type Gap = "all" | "without-ip" | "without-po" | "quality" | "any";
-type Direction = "asc" | "desc";
-type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean };
-type ColumnFilters = Record<string, ColumnFilter>;
-type SortState = { column: string; direction: Direction } | null;
+type SortState = ColumnSort;
 type SourceRow = {
   id: string; batchId: string; sourceSheetName: string; sourceRowNumber: number;
   importer: string; sourceValues: Record<string, string | null>; cellErrors: string[];
@@ -34,8 +33,6 @@ type AuditResult = {
   columns: string[]; columnHeaders: Record<string, string>; items: SourceRow[];
 };
 type Importer = { code: string };
-type ValueOption = { value: string; rowCount: number };
-type ValueOptionsResult = { items: ValueOption[]; totalCount: number; hasMore: boolean };
 type GridFilters = typeof emptyFilters;
 
 const emptyFilters = { importer: "", search: "", gap: "all" as Gap };
@@ -57,23 +54,6 @@ function describeIssue(issue: NonNullable<SourceRow["auditFlags"]["dataIssues"]>
   const evidenceValue = issue.evidence.value ?? issue.evidence.amount;
   const value = evidenceValue == null ? "" : t.issueValue(display(evidenceValue));
   return `${label}${field}${value}`;
-}
-
-function readColumnFilters(raw: string | null): ColumnFilters {
-  try {
-    const parsed: unknown = JSON.parse(raw ?? "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(Object.entries(parsed).flatMap(([column, value]) => {
-      if (typeof value === "string") return [[column, { text: value }]];
-      if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-      const filter = value as Partial<ColumnFilter>;
-      return [[column, {
-        ...(typeof filter.text === "string" ? { text: filter.text } : {}),
-        ...(Array.isArray(filter.values) && filter.values.every(item => typeof item === "string") ? { values: filter.values } : {}),
-        ...(typeof filter.exclude === "boolean" ? { exclude: filter.exclude } : {}),
-      }]];
-    }));
-  } catch { return {}; }
 }
 
 function displayCell(sheetName: string, column: string, value: string | null): string {
@@ -105,9 +85,8 @@ function makeQuery(sheet: Sheet, filters: GridFilters, columnFilters: ColumnFilt
   const params = new URLSearchParams({ sheet, page: String(page), pageSize: "50", gap: filters.gap });
   if (filters.importer) params.set("importer", filters.importer);
   if (filters.search) params.set("search", filters.search);
-  const activeColumnFilters = Object.fromEntries(Object.entries(columnFilters).filter(([, filter]) =>
-    Boolean(filter.text?.trim()) || filter.values !== undefined));
-  if (Object.keys(activeColumnFilters).length) params.set("filters", JSON.stringify(activeColumnFilters));
+  const active = activeColumnFilters(columnFilters);
+  if (Object.keys(active).length) params.set("filters", JSON.stringify(active));
   if (sort) { params.set("sortColumn", sort.column); params.set("sortDirection", sort.direction); }
   return params;
 }
@@ -116,9 +95,8 @@ function makeValueQuery(sheet: Sheet, filters: GridFilters, columnFilters: Colum
   const params = new URLSearchParams({ sheet, gap: filters.gap });
   if (filters.importer) params.set("importer", filters.importer);
   if (filters.search) params.set("search", filters.search);
-  const activeColumnFilters = Object.fromEntries(Object.entries(columnFilters).filter(([, filter]) =>
-    Boolean(filter.text?.trim()) || filter.values !== undefined));
-  if (Object.keys(activeColumnFilters).length) params.set("filters", JSON.stringify(activeColumnFilters));
+  const active = activeColumnFilters(columnFilters);
+  if (Object.keys(active).length) params.set("filters", JSON.stringify(active));
   params.set("column", column);
   if (valueSearch.trim()) params.set("valueSearch", valueSearch.trim());
   return params;
@@ -128,16 +106,6 @@ function display(value: unknown): string {
   if (value == null) return "";
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
-}
-
-function hasColumnFilter(filter: ColumnFilter | undefined): boolean {
-  return Boolean(filter?.text?.trim()) || filter?.values !== undefined;
-}
-
-function selectedOption(filter: ColumnFilter | undefined, value: string): boolean {
-  if (filter?.values === undefined) return true;
-  const found = filter.values.includes(value);
-  return filter.exclude ? !found : found;
 }
 
 export default function SourceAuditPage() {
@@ -158,12 +126,7 @@ export default function SourceAuditPage() {
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [activeColumn, setActiveColumn] = useState<string>();
-  const [filterPosition, setFilterPosition] = useState<{ left: number; top: number }>();
-  const [valueSearch, setValueSearch] = useState("");
-  const [valueOptions, setValueOptions] = useState<ValueOptionsResult>();
-  const [loadingOptions, setLoadingOptions] = useState(false);
-  const [optionsError, setOptionsError] = useState<string>();
-  const filterPopoverRef = useRef<HTMLElement>(null);
+  const [filterPosition, setFilterPosition] = useState<FilterPosition>();
   const filterTriggerRef = useRef<HTMLButtonElement>(null);
   const sheetTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -199,45 +162,10 @@ export default function SourceAuditPage() {
     return () => controller.abort();
   }, [sheet, applied, appliedColumnFilters, sort, page, ready, retry]);
 
-  useEffect(() => {
-    if (!ready || !activeColumn) { setValueOptions(undefined); return; }
-    const controller = new AbortController();
-    setLoadingOptions(true); setOptionsError(undefined);
-    const timeout = window.setTimeout(() => {
-      const query = makeValueQuery(sheet, applied, appliedColumnFilters, activeColumn, valueSearch);
-      apiFetch(`/api/v1/source-rows/column-values?${query}`, { signal: controller.signal })
-        .then(async response => {
-          if (response.status === 401) throw new Error(getMessages().common.sessionExpired);
-          if (!response.ok) throw new Error(getMessages().sourceAudit.valuesFailed);
-          return await response.json() as ValueOptionsResult;
-        })
-        .then(data => { if (!controller.signal.aborted) setValueOptions(data); })
-        .catch((reason: unknown) => { if (!controller.signal.aborted) setOptionsError(reason instanceof Error ? reason.message : getMessages().common.unexpectedError); })
-        .finally(() => { if (!controller.signal.aborted) setLoadingOptions(false); });
-    }, 200);
-    return () => { window.clearTimeout(timeout); controller.abort(); };
-  }, [activeColumn, applied, appliedColumnFilters, ready, retry, sheet, valueSearch]);
-
-  function closeColumnFilter(restoreFocus = true) {
+  const closeColumnFilter = useCallback((restoreFocus = true) => {
     setActiveColumn(undefined);
     if (restoreFocus) filterTriggerRef.current?.focus();
-  }
-
-  useEffect(() => {
-    if (!activeColumn) return;
-    const closeOnScroll = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && filterPopoverRef.current?.contains(target)) return;
-      closeColumnFilter(false);
-    };
-    const closeOnResize = () => closeColumnFilter();
-    window.addEventListener("scroll", closeOnScroll, true);
-    window.addEventListener("resize", closeOnResize);
-    return () => {
-      window.removeEventListener("scroll", closeOnScroll, true);
-      window.removeEventListener("resize", closeOnResize);
-    };
-  }, [activeColumn]);
+  }, []);
 
   function updateUrl(nextSheet: Sheet, filters: GridFilters, columns: ColumnFilters, nextSort: SortState, nextPage = 1) {
     window.history.replaceState(null, "", `/source-audit?${makeQuery(nextSheet, filters, columns, nextSort, nextPage)}`);
@@ -274,33 +202,10 @@ export default function SourceAuditPage() {
   }
   function openColumnFilter(column: string, event: React.MouseEvent<HTMLButtonElement>) {
     filterTriggerRef.current = event.currentTarget;
-    const rect = event.currentTarget.getBoundingClientRect();
-    const width = Math.min(360, window.innerWidth - 24);
-    const height = Math.min(500, window.innerHeight - 24);
-    const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12));
-    const top = rect.bottom + height + 10 < window.innerHeight
-      ? rect.bottom + 6 : Math.max(12, rect.top - height - 6);
-    setFilterPosition({ left, top }); setValueSearch(""); setActiveColumn(column);
+    setFilterPosition(columnFilterPosition(event.currentTarget)); setActiveColumn(column);
   }
-  function updateColumnFilter(column: string, update: (current: ColumnFilter) => ColumnFilter) {
-    setDraftColumnFilters(current => {
-      const next = { ...current };
-      const changed = update(next[column] ?? {});
-      if (!changed.text?.trim() && changed.values === undefined) delete next[column];
-      else next[column] = changed;
-      return next;
-    });
-  }
-  function toggleOption(column: string, value: string, checked: boolean) {
-    updateColumnFilter(column, current => {
-      if (current.values === undefined) {
-        return checked ? current : { ...current, values: [value], exclude: true };
-      }
-      const values = new Set(current.values);
-      if (current.exclude) checked ? values.delete(value) : values.add(value);
-      else checked ? values.add(value) : values.delete(value);
-      return { ...current, values: [...values], exclude: current.exclude ?? false };
-    });
+  function updateColumnFilter(column: string, filter: ColumnFilter) {
+    setDraftColumnFilters(current => withColumnFilter(current, column, filter));
   }
   function applyColumnFilter() {
     const nextSort = draftSort;
@@ -316,33 +221,8 @@ export default function SourceAuditPage() {
   function clearColumnFilter(column: string) {
     setDraftColumnFilters(current => { const next = { ...current }; delete next[column]; return next; });
   }
-  function handleFilterDialogKeyDown(event: React.KeyboardEvent<HTMLElement>) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      closeColumnFilter();
-      return;
-    }
-    if (event.key !== "Tab") return;
-
-    const focusable = filterPopoverRef.current?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    if (!focusable?.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
   const columns = result?.columns ?? [];
   const activeFilterCount = useMemo(() => Object.values(appliedColumnFilters).filter(hasColumnFilter).length, [appliedColumnFilters]);
-  const activeColumnFilter = activeColumn ? draftColumnFilters[activeColumn] : undefined;
-  const options = valueOptions?.items ?? [];
 
   return <main className="shell shell-wide">
     <PageHeader eyebrow={t.eyebrow} title={t.title}>
@@ -452,55 +332,11 @@ export default function SourceAuditPage() {
     </section>
     </div>
 
-    {activeColumn && filterPosition && typeof document !== "undefined" && createPortal(<>
-      <button className="source-filter-backdrop" aria-label={t.closeFilter} tabIndex={-1} onClick={() => closeColumnFilter()} />
-      <section ref={filterPopoverRef} className="source-filter-popover" role="dialog" aria-modal="true"
-        aria-label={t.columnFilter(activeColumn)} onKeyDown={handleFilterDialogKeyDown} style={filterPosition}>
-        <div className="source-filter-title"><strong>{activeColumn} · {result?.columnHeaders[activeColumn]}</strong>
-          <button type="button" className="source-filter-close" onClick={() => closeColumnFilter()} aria-label={t.close}>×</button>
-        </div>
-        <div className="source-sort-actions" role="group" aria-label={t.sortValues}>
-          <button type="button" className={draftSort?.column === activeColumn && draftSort.direction === "asc" ? "selected" : ""}
-            aria-pressed={draftSort?.column === activeColumn && draftSort.direction === "asc"}
-            onClick={() => setDraftSort({ column: activeColumn, direction: "asc" })}>{t.sortAscending}</button>
-          <button type="button" className={draftSort?.column === activeColumn && draftSort.direction === "desc" ? "selected" : ""}
-            aria-pressed={draftSort?.column === activeColumn && draftSort.direction === "desc"}
-            onClick={() => setDraftSort({ column: activeColumn, direction: "desc" })}>{t.sortDescending}</button>
-        </div>
-        <label className="source-filter-text-label">{t.textFilter}
-          <input autoFocus value={activeColumnFilter?.text ?? ""}
-            onChange={event => updateColumnFilter(activeColumn, current => ({ ...current, text: event.target.value }))}
-            placeholder={t.textPlaceholder} />
-        </label>
-        <label className="source-filter-text-label">{t.findValues}
-          <input value={valueSearch} onChange={event => setValueSearch(event.target.value)} placeholder={t.findPlaceholder} />
-        </label>
-        <div className="source-value-actions">
-          <button type="button" onClick={() => updateColumnFilter(activeColumn, current => ({ text: current.text }))}>{t.selectAll}</button>
-          <button type="button" onClick={() => updateColumnFilter(activeColumn, current => ({ ...current, values: [], exclude: false }))}>{t.unselectAll}</button>
-        </div>
-        <div className="source-value-list" aria-live="polite">
-          {loadingOptions && <p role="status">{t.loadingValues}</p>}
-          {optionsError && <p className="source-option-error" role="alert">{optionsError}</p>}
-          {!loadingOptions && !optionsError && options.length === 0 && <p>{t.noValues}</p>}
-          {!loadingOptions && !optionsError && options.map(option => {
-            const checked = selectedOption(activeColumnFilter, option.value);
-            const canAdd = checked || (activeColumnFilter?.values?.length ?? 0) < 100;
-            return <label key={option.value || "__blank__"} className="source-value-option">
-              <input type="checkbox" checked={checked} disabled={!canAdd}
-                onChange={event => toggleOption(activeColumn, option.value, event.target.checked)} />
-              <span>{option.value === "" ? t.blank : displayCell(result?.items[0]?.sourceSheetName ?? sheet, activeColumn, option.value)}</span>
-              <small>{formatCount(option.rowCount)}</small>
-            </label>;
-          })}
-          {valueOptions?.hasMore && <p className="source-option-hint">{t.moreValues}</p>}
-          {!loadingOptions && activeColumnFilter?.values?.length === 100 && <p className="source-option-hint">{t.valueLimit}</p>}
-        </div>
-        <div className="source-filter-footer">
-          <button type="button" className="button secondary" onClick={() => clearColumnFilter(activeColumn)}>{t.clearColumn}</button>
-          <button type="button" className="button" onClick={applyColumnFilter}>{t.apply}</button>
-        </div>
-      </section>
-    </>, document.body)}
+    {activeColumn && filterPosition && <ColumnFilterPopover key={activeColumn} column={activeColumn}
+      header={result?.columnHeaders[activeColumn] ?? ""} position={filterPosition} filter={draftColumnFilters[activeColumn]}
+      sort={draftSort} valuesUrl={valueSearch => `/api/v1/source-rows/column-values?${makeValueQuery(sheet, applied, appliedColumnFilters, activeColumn, valueSearch)}`}
+      formatValue={value => displayCell(result?.items[0]?.sourceSheetName ?? sheet, activeColumn, value)}
+      onFilterChange={filter => updateColumnFilter(activeColumn, filter)} onSortChange={setDraftSort}
+      onClear={() => clearColumnFilter(activeColumn)} onApply={applyColumnFilter} onClose={closeColumnFilter} />}
   </main>;
 }
