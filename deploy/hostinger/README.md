@@ -1,5 +1,33 @@
 # API ERP na VPS Hostinger
 
+## Follow Up vivo em Operação no HML (2026-12-02)
+
+Os commits `c81fd52` e `052c15b` criam `GET /api/v1/follow-up/rows` e `/column-values` (`docs/PLANO_FOLLOW_UP_VIVO.md`): os dados
+atuais no layout da planilha Follow Up, aba Pré (uma linha por alocação ou saldo sem IP) e Pós (uma linha por IP), com filtro,
+ordenação e paginação no servidor, na fila de `work-gate.ts`. Só leitura; não há migration (ledger 82).
+
+- **Releases:** `hml-release-c81fd52` (`api.tar` SHA-256 `9fec0fe3…0019`) e, por cima dele, `hml-release-052c15b` (`api.tar`
+  `57258e4b…becc`, `deploy.tar` `7a1894d5…c0a7` com os três arquivos do worker e `rehearse-follow-up.mjs`), ambos com o
+  `node_modules` do release anterior (lockfile, dependências e migrations iguais). O `052c15b` leva ao Total Amount os valores das
+  invoices históricas, gravados sem moeda: no `c81fd52`, 228 dos 229 IPs com invoice ficavam sem total; no `052c15b`, 6 (invoices
+  sem valor algum).
+- **Testes no release** (com `--test-skip-pattern` para os quatro que importam a web, que rodaram no repositório): `follow-up` (8),
+  `shipment-lines` (21), `followup-calculations` (26), `pre-shipment-dashboard` (12), `web-route-contract` (2) e
+  `api-error-response` (2). A primeira tentativa do `c81fd52` parou nos testes, antes de ativar, por falta desses padrões.
+- **Ensaio só leitura antes de ativar** (`rehearse-follow-up.mjs`, rotas do `dist` contra o HML, cada consulta em
+  `BEGIN READ ONLY … ROLLBACK`, três importadoras): Pré com 7.235 linhas (6.324 alocações ativas, igual ao banco, e 911 saldos);
+  quantidade alocada igual ao banco em 8 POs de amostra; Pós com uma linha por IP (234) e IP, ETD, chegada e entrega iguais ao
+  banco; todo IP da aba Pré está na Pós; contagens iguais antes e depois. Primeira página da Pré em 2,4 s, Pós em 53 ms; rajada
+  de 5 chamadas em 5,7 s; heap 75 MB.
+- **Ativação:** drop-ins de 84 `z` (`c81fd52`) e 85 `z` (`052c15b`); worker movido com `enable-homologation-export-worker.sh`. Drop-ins
+  anteriores: `/var/backups/import-erp/hml-follow-up-c81fd52-predeploy` e `…-052c15b-predeploy`. `/health/live` 200,
+  `/api/v1/follow-up/rows` sem sessão 401, API e worker ativos no `052c15b`, RSS 142 MB.
+- **Rollback somente do código:** remova os drop-ins `052c15b` e `c81fd52`, execute `systemctl daemon-reload`, reinicie
+  `import-erp-hml-api` (volta a `hml-release-228d3c6`) e rode `enable-homologation-export-worker.sh 228d3c6`. A web anterior não
+  chama as rotas novas. Scripts, ensaios e logs em `/root/claude-release-c81fd52` e `/root/claude-release-052c15b`.
+
+Produção, `main` e as variáveis da Vercel não foram alteradas.
+
 ## Remoção da seção Solicitações no HML (2026-11-26)
 
 O commit `228d3c6` remove a seção Solicitações (decisão do usuário: não há pedido de importação antes do Protheus): a tela
