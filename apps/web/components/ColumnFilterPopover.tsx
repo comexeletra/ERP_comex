@@ -15,7 +15,7 @@ export type FilterPosition = { left: number; top: number };
 export function columnFilterPosition(button: HTMLElement): FilterPosition {
   const rect = button.getBoundingClientRect();
   const width = Math.min(360, window.innerWidth - 24);
-  const height = Math.min(500, window.innerHeight - 24);
+  const height = Math.min(680, window.innerHeight - 24);
   const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12));
   const top = rect.bottom + height + 10 < window.innerHeight ? rect.bottom + 6 : Math.max(12, rect.top - height - 6);
   return { left, top };
