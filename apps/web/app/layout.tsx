@@ -6,6 +6,7 @@ import "./styles/components.css";
 import "./styles/features/operations.css";
 import "./styles/features/catalog.css";
 import "./styles/features/source-audit.css";
+import "./styles/features/follow-up.css";
 import "./styles/features/analysis.css";
 import "./styles/features/e2e.css";
 import "./styles/features/onboarding.css";

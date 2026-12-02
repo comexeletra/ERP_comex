@@ -25,6 +25,7 @@ import { registerPreShipmentDashboardRoutes } from "../dist/pre-shipment-dashboa
 import { registerPostShipmentDashboardRoutes } from "../dist/post-shipment-dashboard.js";
 import { registerSupplierAliasRoutes } from "../dist/supplier-aliases.js";
 import { registerReferenceLoadRoutes } from "../dist/reference-loads.js";
+import { registerFollowUpRoutes } from "../dist/follow-up.js";
 
 // Routes called by the Next.js app. Fastify's own router is checked, so a
 // missing registration or a changed method fails before a browser test.
@@ -99,6 +100,7 @@ const webRoutes = [
   ["GET", "/api/v1/quality/current"], ["POST", "/api/v1/quality/current/waivers"],
   ["POST", "/api/v1/quality/current/waivers/:id/revoke"], ["POST", "/api/v1/quality/current/fixes"],
   ["GET", "/api/v1/source-rows"], ["GET", "/api/v1/source-rows/column-values"],
+  ["GET", "/api/v1/follow-up/rows"], ["GET", "/api/v1/follow-up/column-values"],
   ["GET", "/api/v1/reports/summary"],
   ["GET", "/api/v1/reports/pre-shipment/summary"], ["GET", "/api/v1/reports/pre-shipment/lines"],
   ["GET", "/api/v1/reports/pre-shipment/filter-options"],
@@ -154,6 +156,7 @@ test("all Next.js API calls have a registered API method and path", async t => {
   await registerPostShipmentDashboardRoutes(app, unusedPool);
   await registerSupplierAliasRoutes(app, unusedPool);
   await registerReferenceLoadRoutes(app, unusedPool);
+  await registerFollowUpRoutes(app, unusedPool);
   for (const [method, url] of webRoutes) {
     assert.equal(app.hasRoute({ method, url }), true, `${method} ${url} is missing`);
   }

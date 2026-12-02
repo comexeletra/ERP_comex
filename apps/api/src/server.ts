@@ -27,6 +27,7 @@ import { E2E_CALCULATION_CONCURRENCY, registerShipmentLineRoutes } from "./shipm
 import { registerClearanceEstimateRoutes } from "./clearance-estimates.js";
 import { registerPostShipmentDashboardRoutes } from "./post-shipment-dashboard.js";
 import { registerPreShipmentDashboardRoutes } from "./pre-shipment-dashboard.js";
+import { registerFollowUpRoutes } from "./follow-up.js";
 import { createWorkGate } from "./work-gate.js";
 import { registerSupplierAliasRoutes } from "./supplier-aliases.js";
 import { registerApiErrorHandler } from "./api-error-response.js";
@@ -123,6 +124,7 @@ const lineCalculationGate = createWorkGate(E2E_CALCULATION_CONCURRENCY);
 await registerShipmentLineRoutes(app, pool, lineCalculationGate);
 await registerPreShipmentDashboardRoutes(app, pool, lineCalculationGate);
 await registerPostShipmentDashboardRoutes(app, pool, lineCalculationGate);
+await registerFollowUpRoutes(app, pool, lineCalculationGate);
 await registerClearanceEstimateRoutes(app, pool);
 await registerSupplierAliasRoutes(app, pool);
 

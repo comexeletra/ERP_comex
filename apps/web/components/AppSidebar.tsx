@@ -31,6 +31,7 @@ const groups: SidebarGroup[] = [
     { label: "postShipment", href: "/processes", icon: "ship" },
     { label: "endToEnd", href: "/end-to-end", icon: "flow" },
     { label: "invoiceAudit", href: "/invoices/audit", icon: "audit" },
+    { label: "followUp", href: "/follow-up", icon: "sheet" },
   ] },
   { label: "management", items: [
     { label: "catalog", href: "/catalog", icon: "catalog", exact: true },

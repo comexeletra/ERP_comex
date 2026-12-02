@@ -111,7 +111,7 @@ const linesSql = `WITH balance AS (
           WHEN upper(btrim(p.transport_mode)) IN ('SEA', 'MARITIMO', 'MARÍTIMO') THEN p.etd + 55
           ELSE p.etd + 10 END) END AS line_eta,
       jsonb_build_object('id', po.id, 'number', po.external_number, 'importer', po.importer,
-        'supplierText', coalesce(supplier.code, po.supplier_text),
+        'supplierText', coalesce(supplier.code, po.supplier_text), 'analyst', po.analyst, 'siNumber', po.si_number,
         'orderDate', coalesce(po.order_date, CASE WHEN po.source_kind = 'MANUAL_TOTVS_REFERENCE'
           THEN (po.created_at AT TIME ZONE 'America/Sao_Paulo')::date END)) AS purchase_order,
       jsonb_build_object('id', item.id, 'lineNumber', item.line_number, 'productCode', item.product_code,
@@ -304,6 +304,12 @@ export async function queryShipmentLines(pool: Pool, scopes: readonly string[], 
     .filter(line => matchesE2eStage(line, filters) && matchesDeadline(line, filters.deadline)
       && matchesDelayRange(line, filters.delayRange) && matchesScenario(line, filters));
   return { totalCount: lines.length, lines: lines.slice(offset, offset + limit) };
+}
+
+/** Every product line matching the database filters, calculated, in the order of the product lines screen. */
+export async function queryAllShipmentLines(pool: Pool, scopes: readonly string[], filters: ShipmentLineFilters) {
+  const { rows } = await queryLineRows(pool, scopes, filters, null, 0);
+  return calculateLines(pool, rows);
 }
 
 // Values of every product line of the importers for the End to End filter form; they do not
