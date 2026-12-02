@@ -15,9 +15,10 @@ iguais aos da Auditoria da planilha. É o primeiro passo para a plataforma subst
    Os campos do IP se repetem em cada linha, como no Excel.
 2. Aba **Pós Embarque**: uma linha por IP, com IP Number … Delivery Date e Fines/Storage/Demurrage, na ordem da planilha.
 3. Grade como a da Auditoria da planilha: filtro em cada cabeçalho (valores distintos com contagem, busca na lista,
-   texto por trecho, ordenação), vários filtros combinados por E, busca geral e importadora, paginação de 50 linhas,
-   identificação fixa na rolagem horizontal e arrasto pelo `TableDragScroll`.
-4. Dados ao vivo e só leitura; cada linha leva à PO ou ao IP.
+   texto por trecho, ordenação), vários filtros combinados por E, busca geral e importadora, paginação de 50 linhas e
+   arrasto pelo `TableDragScroll`.
+4. Dados ao vivo e só leitura. A grade tem só as colunas da planilha; as células PO Totvs e IP Number são links para a PO e
+   o IP (decisão do usuário em 2026-12-02, no lugar de uma coluna fixa de identificação).
 5. Escopo de importadoras do usuário e permissão `processes.read`, a mesma da Auditoria da planilha.
 6. API: `GET /api/v1/follow-up/rows` e `GET /api/v1/follow-up/column-values`, com filtro, ordenação e paginação no
    servidor, na fila de `work-gate.ts` (recalculam todas as linhas). A tela espera os cliques pararem

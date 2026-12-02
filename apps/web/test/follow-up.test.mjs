@@ -62,3 +62,17 @@ test("the Follow Up is an Operation screen with the source audit column filter",
   assert.match(page, /\/api\/v1\/follow-up\/column-values\?/u);
   assert.match(layout, /import "\.\/styles\/features\/follow-up\.css";/u);
 });
+
+test("the PO and IP cells open the PO and the IP, without a column outside the spreadsheet", async () => {
+  const page = await source("app/follow-up/page.tsx");
+  // Decision of the user (2026-12-02): no extra record column; the grid has only the spreadsheet columns.
+  assert.doesNotMatch(page, /source-pin|follow-up-pin|t\.record/u);
+  const { followUpCellLink } = await import("../lib/follow-up.ts");
+  const row = { id: "l", purchaseOrderId: "po-1", processId: "ip-1", cells: {} };
+  assert.equal(followUpCellLink("pre", "N", row), "/purchase-orders/po-1");
+  assert.equal(followUpCellLink("pre", "AB", row), "/processes/ip-1");
+  assert.equal(followUpCellLink("pre", "T", row), null);
+  assert.equal(followUpCellLink("pre", "AB", { ...row, processId: null }), null, "the balance without IP has no IP to open");
+  assert.equal(followUpCellLink("post", "B", row), "/processes/ip-1");
+  assert.equal(followUpCellLink("post", "N", row), null);
+});

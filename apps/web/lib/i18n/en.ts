@@ -2657,8 +2657,6 @@ export const en: Messages = {
     sheets: "Follow Up tabs",
     pre: "Pre-shipment",
     post: "Post-shipment",
-    record: "Record",
-    noRecordFilter: "No filter for the record",
     calculated: "Calculated by the platform",
     loading: "Calculating the Follow Up rows…",
     loadFailed: "The Follow Up could not be loaded.",
@@ -2666,7 +2664,6 @@ export const en: Messages = {
     gridAria: "Follow Up in spreadsheet format. Drag with the mouse to move across the columns.",
     openPo: (po: string) => `Open PO ${po}`,
     openIp: (ip: string) => `Open IP ${ip}`,
-    withoutIp: "No IP",
     pages: "Follow Up pages",
   },
   sourceAudit: {

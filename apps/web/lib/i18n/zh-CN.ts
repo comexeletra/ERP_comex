@@ -2653,8 +2653,6 @@ export const zhCN: Messages = {
     sheets: "Follow Up 标签页",
     pre: "装运前",
     post: "装运后",
-    record: "记录",
-    noRecordFilter: "记录列无筛选",
     calculated: "由平台计算",
     loading: "正在计算 Follow Up 行…",
     loadFailed: "无法加载 Follow Up。",
@@ -2662,7 +2660,6 @@ export const zhCN: Messages = {
     gridAria: "表格格式的 Follow Up。用鼠标拖动可横向浏览各列。",
     openPo: (po: string) => `打开 PO ${po}`,
     openIp: (ip: string) => `打开 IP ${ip}`,
-    withoutIp: "无 IP",
     pages: "Follow Up 分页",
   },
   sourceAudit: {

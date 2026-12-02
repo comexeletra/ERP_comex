@@ -42,6 +42,13 @@ export function followUpValuesQuery(view: Pick<FollowUpView, "sheet" | "importer
   return params;
 }
 
+/** Address the cell opens: PO Totvs opens the PO and IP Number opens the IP, as links of the spreadsheet cells. */
+export function followUpCellLink(sheet: FollowUpSheet, column: string, row: FollowUpRow): string | null {
+  if (sheet === "pre" && column === "N" && row.purchaseOrderId) return `/purchase-orders/${row.purchaseOrderId}`;
+  const ipColumn = sheet === "pre" ? "AB" : "B";
+  return column === ipColumn && row.processId ? `/processes/${row.processId}` : null;
+}
+
 /** The view kept in the address; unknown or broken values fall back to the first page of the Pre sheet. */
 export function readFollowUpView(params: URLSearchParams, filters: ColumnFilters): FollowUpView {
   const sheet = params.get("sheet");

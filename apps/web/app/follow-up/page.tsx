@@ -12,8 +12,8 @@ import { apiFetch } from "../../lib/api";
 import { activeColumnFilters, hasColumnFilter, readColumnFilters, withColumnFilter, type ColumnFilter,
   type ColumnFilters, type ColumnSort } from "../../lib/column-filters";
 import { formatUsDate } from "../../lib/date-format";
-import { FOLLOW_UP_SHEETS, followUpRowsQuery, followUpValuesQuery, readFollowUpView, type FollowUpCellType,
-  type FollowUpResult, type FollowUpRow, type FollowUpSheet, type FollowUpView } from "../../lib/follow-up";
+import { FOLLOW_UP_SHEETS, followUpCellLink, followUpRowsQuery, followUpValuesQuery, readFollowUpView, type FollowUpCellType,
+  type FollowUpResult, type FollowUpSheet, type FollowUpView } from "../../lib/follow-up";
 import { formatCount } from "../../lib/format-count";
 
 type Importer = { code: string };
@@ -123,25 +123,11 @@ export default function FollowUpPage() {
     setActiveColumn(undefined);
   }
 
-  const columns = result?.sheet === view.sheet ? result.columns : [];
+  const columns = useMemo(() => result?.sheet === view.sheet ? result.columns : [], [result, view.sheet]);
   const types = useMemo(() => new Map(columns.map(column => [column.key, column.type])), [columns]);
   const headers = useMemo(() => new Map(columns.map(column => [column.key, column.header])), [columns]);
   const activeFilterCount = Object.values(view.filters).filter(hasColumnFilter).length;
   const pages = result ? Math.ceil(result.totalCount / result.pageSize) : 0;
-
-  function record(row: FollowUpRow) {
-    if (view.sheet === "post") {
-      const ip = row.cells.B ?? "";
-      return row.processId ? <Link href={`/processes/${row.processId}`} aria-label={t.openIp(ip)}>{ip}</Link> : ip;
-    }
-    const po = row.cells.N ?? "";
-    const ip = row.cells.AB ?? "";
-    return <span className="follow-up-record">
-      {row.purchaseOrderId ? <Link href={`/purchase-orders/${row.purchaseOrderId}`} aria-label={t.openPo(po)}>{po}</Link> : po}
-      {" · "}{row.cells.T ?? ""}
-      <small>{row.processId ? <Link href={`/processes/${row.processId}`} aria-label={t.openIp(ip)}>{ip}</Link> : t.withoutIp}</small>
-    </span>;
-  }
 
   return <main className="shell shell-wide">
     <PageHeader eyebrow={m.sidebar.groups.operation} title={t.title}>
@@ -185,7 +171,6 @@ export default function FollowUpPage() {
               <table className="source-grid">
                 <thead>
                   <tr className="source-grid-head">
-                    <th className="source-pin follow-up-pin" scope="col">{t.record}</th>
                     {columns.map(column => <Tooltip key={column.key}
                       content={column.calculated ? `${s.excelColumn(column.key, column.header)} · ${t.calculated}` : s.excelColumn(column.key, column.header)}>
                       <th scope="col">
@@ -196,7 +181,6 @@ export default function FollowUpPage() {
                     </Tooltip>)}
                   </tr>
                   <tr className="source-grid-filters">
-                    <th className="source-pin follow-up-pin"><span className="sr-only">{t.noRecordFilter}</span></th>
                     {columns.map(column => <th key={column.key}>
                       <button type="button" className={hasColumnFilter(view.filters[column.key]) ? "source-filter-trigger active" : "source-filter-trigger"}
                         aria-label={s.openFilter(column.key, column.header)} aria-expanded={activeColumn === column.key}
@@ -207,10 +191,12 @@ export default function FollowUpPage() {
                   </tr>
                 </thead>
                 <tbody>{result.items.map(row => <tr key={row.id}>
-                  <td className="source-pin follow-up-pin">{record(row)}</td>
                   {columns.map(column => {
                     const value = displayValue(row.cells[column.key] ?? null, column.type);
-                    return <Tooltip key={column.key} content={value}><td>{value}</td></Tooltip>;
+                    const href = followUpCellLink(view.sheet, column.key, row);
+                    return <Tooltip key={column.key} content={value}><td>{href
+                      ? <Link href={href} aria-label={view.sheet === "pre" && column.key === "N" ? t.openPo(value) : t.openIp(value)}>{value}</Link>
+                      : value}</td></Tooltip>;
                   })}
                 </tr>)}</tbody>
               </table>

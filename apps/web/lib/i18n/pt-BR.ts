@@ -2660,8 +2660,6 @@ export const ptBR = {
     sheets: "Abas do Follow Up",
     pre: "Pré Embarque",
     post: "Pós Embarque",
-    record: "Registro",
-    noRecordFilter: "Sem filtro para registro",
     calculated: "Calculada pela plataforma",
     loading: "Calculando as linhas do Follow Up…",
     loadFailed: "Não foi possível carregar o Follow Up.",
@@ -2669,7 +2667,6 @@ export const ptBR = {
     gridAria: "Follow Up em formato de planilha. Arraste com o mouse para percorrer as colunas.",
     openPo: (po: string) => `Abrir a PO ${po}`,
     openIp: (ip: string) => `Abrir o IP ${ip}`,
-    withoutIp: "Sem IP",
     pages: "Páginas do Follow Up",
   },
   sourceAudit: {
