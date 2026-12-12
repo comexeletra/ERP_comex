@@ -189,10 +189,17 @@ test("invalid sheets, filters and sorts are refused", async t => {
   for (const query of [{ sheet: "all" }, { sheet: "pre", filters: "{" }, { sheet: "pre", filters: JSON.stringify({ ZZ: "x" }) },
     { sheet: "post", filters: JSON.stringify({ BE: "x" }) }, { sheet: "pre", sortColumn: "W" },
     { sheet: "pre", sortColumn: "BA", sortDirection: "asc" }, { sheet: "pre", pageSize: "500" },
-    { sheet: "pre", filters: JSON.stringify({ T: { values: Array.from({ length: 101 }, (_, index) => `P-${index}`) } }) }]) {
+    { sheet: "pre", filters: JSON.stringify({ T: { values: Array.from({ length: 501 }, (_, index) => `P-${index}`) } }) }]) {
     const response = await app.inject({ method: "GET", url: rowsUrl(query) });
     assert.equal(response.statusCode, 400, JSON.stringify(query));
   }
+});
+
+test("a list filter takes up to 500 chosen values, as the search lists of the block select", async t => {
+  const { app } = await followUpApp(t);
+  const values = Array.from({ length: 500 }, (_, index) => `P-${index}`);
+  const response = await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre", filters: JSON.stringify({ N: { values } }) }) });
+  assert.equal(response.statusCode, 200, response.body);
 });
 
 test("period filters keep the dates inside the range, with both ends, and drop the blanks", async t => {

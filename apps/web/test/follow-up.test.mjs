@@ -70,7 +70,7 @@ test("the Follow Up is an Operation screen with a filter block and no column fil
 test("the filter block has the fields of each sheet, in order", () => {
   const summary = sheet => FOLLOW_UP_FIELDS[sheet].map(field => [field.id, field.kind, field.column]);
   assert.deepEqual(summary("pre"), [
-    ["po", "text", "N"], ["ip", "text", "AB"], ["invoice", "text", "AL"], ["productCode", "text", "T"],
+    ["po", "list", "N"], ["ip", "list", "AB"], ["invoice", "list", "AL"], ["productCode", "text", "T"],
     ["demand", "list", "G"], ["priority", "list", "C"], ["purpose", "list", "K"], ["supplier", "list", "R"],
     ["mode", "list", "AD"], ["broker", "list", "AF"], ["group", "list", "BE"],
     ["eta", "period", "AJ"], ["etd", "period", "AI"], ["blDate", "period", "AN"], ["scApprovalDate", "period", "J"],
@@ -79,13 +79,13 @@ test("the filter block has the fields of each sheet, in order", () => {
   ]);
   // The Post sheet only has the fields of the IP.
   assert.deepEqual(summary("post"), [
-    ["ip", "text", "B"], ["invoice", "text", "H"], ["priority", "list", "C"], ["supplier", "list", "G"], ["mode", "list", "K"],
+    ["ip", "list", "B"], ["invoice", "list", "H"], ["priority", "list", "C"], ["supplier", "list", "G"], ["mode", "list", "K"],
     ["broker", "list", "O"], ["eta", "period", "S"], ["etd", "period", "Q"], ["blDate", "period", "U"], ["arrival", "period", "AC"],
     ["deliveryDate", "period", "AN"],
   ]);
   // One request brings the options of every list of the sheet.
-  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("pre")), { sheet: "pre", columns: "G,C,K,R,AD,AF,BE" });
-  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("post")), { sheet: "post", columns: "C,G,K,O" });
+  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("pre")), { sheet: "pre", columns: "N,AB,AL,G,C,K,R,AD,AF,BE" });
+  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("post")), { sheet: "post", columns: "B,H,C,G,K,O" });
 });
 
 test("the fields write the column filters the API reads", () => {

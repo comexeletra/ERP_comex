@@ -11,7 +11,8 @@ export const FOLLOW_UP_PAGE_SIZE = 50;
 
 /**
  * A field of the filter block: the column it filters, as a text (part of the value), a list (values chosen from the
- * options of the column) or a period (dates of a date column). `id` names the label in the dictionaries.
+ * options of the column, with a search inside the list, as PO, IP and Invoice) or a period (dates of a date column).
+ * `id` names the label in the dictionaries.
  */
 export type FollowUpFieldKind = "text" | "list" | "period";
 export type FollowUpFieldId = "po" | "ip" | "invoice" | "productCode" | "demand" | "priority" | "purpose" | "supplier" | "mode"
@@ -22,13 +23,13 @@ const field = (id: FollowUpFieldId, kind: FollowUpFieldKind, column: string): Fo
 
 /** The fields of each sheet in the order of the block: texts, lists and periods. The Post sheet only has the IP columns. */
 export const FOLLOW_UP_FIELDS: Record<FollowUpSheet, readonly FollowUpField[]> = {
-  pre: [field("po", "text", "N"), field("ip", "text", "AB"), field("invoice", "text", "AL"), field("productCode", "text", "T"),
+  pre: [field("po", "list", "N"), field("ip", "list", "AB"), field("invoice", "list", "AL"), field("productCode", "text", "T"),
     field("demand", "list", "G"), field("priority", "list", "C"), field("purpose", "list", "K"), field("supplier", "list", "R"),
     field("mode", "list", "AD"), field("broker", "list", "AF"), field("group", "list", "BE"),
     field("eta", "period", "AJ"), field("etd", "period", "AI"), field("blDate", "period", "AN"),
     field("scApprovalDate", "period", "J"), field("poDate", "period", "O"), field("poApprovalDate", "period", "P"),
     field("poSentDate", "period", "Q"), field("arrival", "period", "AO"), field("deliveryDate", "period", "AX")],
-  post: [field("ip", "text", "B"), field("invoice", "text", "H"), field("priority", "list", "C"), field("supplier", "list", "G"),
+  post: [field("ip", "list", "B"), field("invoice", "list", "H"), field("priority", "list", "C"), field("supplier", "list", "G"),
     field("mode", "list", "K"), field("broker", "list", "O"), field("eta", "period", "S"), field("etd", "period", "Q"),
     field("blDate", "period", "U"), field("arrival", "period", "AC"), field("deliveryDate", "period", "AN")],
 };

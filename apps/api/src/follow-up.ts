@@ -312,7 +312,7 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).refine(value => {
 });
 const columnFilterSchema = z.union([
   z.string().trim().min(1).max(200).transform(value => ({ text: value }) as ColumnFilter),
-  z.object({ text: z.string().trim().max(200).optional(), values: z.array(z.string().max(500)).max(100).optional(),
+  z.object({ text: z.string().trim().max(200).optional(), values: z.array(z.string().max(500)).max(500).optional(),
     exclude: z.boolean().optional(), from: isoDate.optional(), to: isoDate.optional() }).strict()
     .refine(filter => !filter.from || !filter.to || filter.from <= filter.to),
 ]);
@@ -327,8 +327,11 @@ const rowsQuery = z.object({
 // The lists of the filter block: the options of the columns of a sheet, whatever the filters (at most 20 columns).
 const optionsQuery = z.object({ sheet: z.enum(FOLLOW_UP_SHEETS),
   columns: z.string().regex(/^[A-Z]{1,2}(,[A-Z]{1,2}){0,19}$/u) }).strict();
-/** Most values listed for a column; a longer list keeps the first ones and says so (`hasMore`). */
-const OPTION_LIMIT = 1000;
+/**
+ * Most values listed for a column; a longer list keeps the first ones and says so (`hasMore`). It covers the PO, IP and
+ * Invoice lists of the block, whose search only finds the values that were listed.
+ */
+const OPTION_LIMIT = 10000;
 
 function problem(request: FastifyRequest, reply: FastifyReply, status: number, code: string, detail: string) {
   return reply.code(status).send({ type: "about:blank", title: detail, status, detail,
