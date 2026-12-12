@@ -9,7 +9,7 @@ export function createNcmCatalogUrl(page: number, search: string): string {
 export async function readNcmRefreshStart(response: Response, m: Messages): Promise<"started" | "running"> {
   const body = await response.json().catch(() => null) as { status?: unknown; detail?: unknown } | null;
   if (!response.ok) {
-    throw new Error(typeof body?.detail === "string" ? body.detail : m.ncm.refreshNotStarted(response.status));
+    throw new Error(typeof body?.detail === "string" ? body.detail : m.ncm.refreshNotStarted);
   }
   if (response.status !== 202 || (body?.status !== "started" && body?.status !== "running")) {
     throw new Error(m.ncm.refreshNotConfirmed);

@@ -60,12 +60,12 @@ export default function NcmRatesPage() {
     apiFetch(listUrl, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         const body = await response.json().catch(() => null) as NcmRateList & { detail?: string } | null;
-        if (!response.ok || !body) throw new Error(body?.detail || getMessages().ncmRates.listFailed(response.status));
+        if (!response.ok || !body) throw new Error(body?.detail || getMessages().ncmRates.listFailed);
         return body;
       })
       .then(body => { if (!controller.signal.aborted) setListState({ key: listKey, list: body, error: "" }); },
         cause => { if (!controller.signal.aborted) setListState(current => ({ ...current, key: listKey,
-          error: cause instanceof Error ? cause.message : getMessages().ncmRates.listFailed(0) })); });
+          error: cause instanceof Error ? cause.message : getMessages().ncmRates.listFailed })); });
     return () => controller.abort();
   }, [listUrl, listKey]);
   const list = listState.list;

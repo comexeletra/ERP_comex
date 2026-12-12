@@ -29,6 +29,9 @@ const internalTerms = [
   { name: "HML", pattern: /\bHML\b/u },
   { name: "outbox", pattern: /\boutbox\b/iu },
   { name: "payload", pattern: /\bpayloads?\b|载荷/iu },
+  { name: "HTTP status", pattern: /\bHTTP\b/u },
+  // Codes such as IP_SOURCE_CONFLICT belong to the data, not to the sentence.
+  { name: "internal code", pattern: /\b[A-Z]{2,}(?:_[A-Z]{2,})+\b/u },
   // The test environment is the team's concern: a screen print is just a print of the screen.
   { name: "test environment", pattern: /\bna homologação\b|prints? d[ae]s? homologação|in homologation|homologation (prints|environment)|测试环境/iu },
 ];

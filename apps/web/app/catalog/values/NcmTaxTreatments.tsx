@@ -43,7 +43,7 @@ export function NcmTaxTreatments({ id, code }: { id: string; code: string }) {
         destinationUf: uf.toUpperCase(), destinationCity: city });
       const response = await apiFetch(`/api/v1/ncms/${id}/tax-treatments?${query}`, { cache: "no-store" });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.detail || t.unavailable(response.status));
+      if (!response.ok) throw new Error(body?.detail || t.unavailable);
       setResult(body as Result);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.failed);

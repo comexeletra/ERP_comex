@@ -56,11 +56,11 @@ export function IcmsRatesPanel({ canManage }: { canManage: boolean }) {
     const controller = new AbortController();
     apiFetch("/api/v1/icms-rates", { cache: "no-store", signal: controller.signal })
       .then(async response => {
-        if (!response.ok) throw new Error(getMessages().icmsRates.loadFailed(response.status));
+        if (!response.ok) throw new Error(getMessages().icmsRates.loadFailed);
         return response.json() as Promise<{ states: StateRow[]; importers: Importer[] }>;
       })
       .then(body => { if (!controller.signal.aborted) { setData(body); setLoadError(""); } },
-        cause => { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : getMessages().icmsRates.loadFailed(0)); });
+        cause => { if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : getMessages().icmsRates.loadFailed); });
     return () => controller.abort();
   }, [reload]);
 
@@ -122,13 +122,13 @@ export function IcmsRatesPanel({ canManage }: { canManage: boolean }) {
       const response = await apiFetch(call.url, { method: call.method, body: JSON.stringify(call.body),
         headers: { "content-type": "application/json", ...(call.version ? { "x-record-version": call.version } : {}) } });
       const body = await response.json().catch(() => null) as { detail?: string } | null;
-      if (!response.ok) throw new Error(body?.detail || text.saveFailed(response.status));
+      if (!response.ok) throw new Error(body?.detail || text.saveFailed);
       setEditing(null);
       setNotice({ place: placeOf(editing), text: text.saved });
       setReload(current => current + 1);
       window.dispatchEvent(new Event(ICMS_RATES_CHANGED));
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : text.saveFailed(0));
+      setFormError(cause instanceof Error ? cause.message : text.saveFailed);
     } finally { setSaving(false); }
   }
 

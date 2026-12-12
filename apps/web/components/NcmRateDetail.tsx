@@ -42,7 +42,7 @@ export function NcmRateDetail({ code, date = "", canManage = false, collapsible 
     apiFetch(`/api/v1/ncm-rates/${code}?${query}`, { cache: "no-store", signal: controller.signal })
       .then(async response => {
         const body = await response.json().catch(() => null) as Detail & { detail?: string } | null;
-        if (!response.ok || !body) throw new Error(body?.detail || getMessages().ncmRates.loadFailed(response.status));
+        if (!response.ok || !body) throw new Error(body?.detail || getMessages().ncmRates.loadFailed);
         return body;
       })
       .then(detail => { if (!controller.signal.aborted) setState({ key, detail, error: "" }); },
@@ -74,12 +74,12 @@ export function NcmRateDetail({ code, date = "", canManage = false, collapsible 
         : await apiFetch(`/api/v1/ncm-rates/pis-cofins-exceptions/${editing.id}`, { method: "PATCH",
           headers: { "content-type": "application/json", "x-record-version": editing.version }, body: JSON.stringify(payload) });
       const body = await response.json().catch(() => null) as { detail?: string } | null;
-      if (!response.ok) throw new Error(body?.detail || text.saveFailed(response.status));
+      if (!response.ok) throw new Error(body?.detail || text.saveFailed);
       setEditing(null);
       setNotice(text.saved);
       setReload(current => current + 1);
     } catch (cause) {
-      setFormError(cause instanceof Error ? cause.message : text.saveFailed(0));
+      setFormError(cause instanceof Error ? cause.message : text.saveFailed);
     } finally { setSaving(false); }
   }
 

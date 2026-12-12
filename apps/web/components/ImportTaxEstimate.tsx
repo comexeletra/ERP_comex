@@ -69,11 +69,11 @@ export function ImportTaxEstimate({ code, date = "" }: { code: string; date?: st
       const response = await apiFetch(createEstimateUrl(code, { uf, date, customsValue, siscomexFee: expenses[0]!,
         afrmm: expenses[1]!, otherExpenses: expenses[2]! }), { cache: "no-store" });
       const body = await response.json().catch(() => null) as ImportEstimate & { detail?: string } | null;
-      if (!response.ok || !body) throw new Error(body?.detail || text.failed(response.status));
+      if (!response.ok || !body) throw new Error(body?.detail || text.failed);
       setResult(body);
     } catch (cause) {
       setResult(null);
-      setError(cause instanceof Error ? cause.message : text.failed(0));
+      setError(cause instanceof Error ? cause.message : text.failed);
     } finally { setLoading(false); }
   }
 

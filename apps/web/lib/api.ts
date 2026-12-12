@@ -66,9 +66,9 @@ export async function readApiJson<T>(response: Response): Promise<T> {
     body = raw ? JSON.parse(raw) as T & { detail?: string } : undefined;
   } catch {
     const excerpt = raw.trim().slice(0, 240);
-    throw new Error(apiText().noJson(response.status, excerpt));
+    throw new Error(apiText().noJson(excerpt));
   }
-  if (!response.ok) throw new Error(body?.detail ?? apiText().failed(response.status));
-  if (body === undefined) throw new Error(apiText().empty(response.status));
+  if (!response.ok) throw new Error(body?.detail ?? apiText().failed);
+  if (body === undefined) throw new Error(apiText().empty);
   return body as T;
 }

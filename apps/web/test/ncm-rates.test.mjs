@@ -42,7 +42,7 @@ test("PIS/COFINS exceptions send percentages from 0 to 100 with a legal basis an
 
 test("manual refresh accepts only the asynchronous API answer", async () => {
   assert.equal(await readNcmRateRefreshStart(Response.json({ status: "started" }, { status: 202 }), ptBR), "started");
-  await assert.rejects(readNcmRateRefreshStart(new Response("Bad Gateway", { status: 502 }), zhCN), /502/u);
+  await assert.rejects(readNcmRateRefreshStart(new Response("Bad Gateway", { status: 502 }), zhCN), /无法开始更新。/u);
   await assert.rejects(readNcmRateRefreshStart(Response.json({ ok: true }, { status: 200 }), ptBR), /não foi confirmada/u);
 });
 

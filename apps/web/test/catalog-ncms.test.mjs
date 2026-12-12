@@ -15,11 +15,11 @@ test("manual NCM refresh accepts the asynchronous API contract and explains a no
   assert.equal(await readNcmRefreshStart(Response.json({ status: "started" }, { status: 202 }), ptBR), "started");
   assert.equal(await readNcmRefreshStart(Response.json({ status: "running" }, { status: 202 }), ptBR), "running");
   await assert.rejects(readNcmRefreshStart(new Response("Bad Gateway", { status: 502 }), ptBR),
-    /atualização não pôde ser iniciada \(HTTP 502\)/u);
+    /atualização não pôde ser iniciada\./u);
   await assert.rejects(readNcmRefreshStart(Response.json({ detail: "Siscomex indisponível" }, { status: 503 }), ptBR),
     /Siscomex indisponível/u);
   await assert.rejects(readNcmRefreshStart(new Response("Bad Gateway", { status: 502 }), en),
-    /update could not be started \(HTTP 502\)/u);
+    /update could not be started\./u);
 });
 
 test("NCM values load from the global catalog without importer filters", () => {
