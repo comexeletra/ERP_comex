@@ -1,5 +1,25 @@
 # API ERP na VPS Hostinger
 
+## Cache curto das linhas do Follow Up no HML (2026-12-12)
+
+O commit `c6b77dd` (a API é igual no `4d2e146`, que só acrescenta a tela sem tabela inicial) guarda por 15 s as linhas calculadas de cada
+combinação de aba, importadora do pedido e importadoras do usuário (até 4), e `rows` e `filter-options` usam o mesmo cálculo; pedidos
+simultâneos esperam um só, e o cálculo só é cancelado quando todos os que o esperam saíram (`apps/api/src/shared-cache.ts`,
+`docs/PLANO_FOLLOW_UP_FILTROS.md`, requisito 14). Só leitura; sem migration (ledger 82).
+
+Release `/opt/import-erp/apps/api/hml-release-4d2e146` (`git -c core.autocrlf=false archive HEAD:apps/api`, `api.tar` SHA-256
+`a9e96703…27d0`, nenhuma fonte com CR), com o `node_modules` de `hml-release-4b87bca`.
+- **Testes no release:** `follow-up`, `shared-cache`, `work-gate`, `shipment-lines`, `followup-calculations`, `pre-shipment-dashboard`,
+  `web-route-contract` e `api-error-response`, sem falhas; os dois testes que importam a web rodaram no repositório.
+- **Ensaio só leitura** contra o HML: todas as conferências anteriores iguais e a nova `cacheReusesCalculation` (a página 2 da Pré sai
+  do cache, bem mais rápida que a primeira, de 2,2 s). A rajada de 5 chamadas, que levava 10,5 s, agora leva 5 ms por reaproveitar o
+  cálculo; heap 96 MB.
+- **Ativação:** drop-in de 88 `z` `…-release-4d2e146.conf`; worker movido com `enable-homologation-export-worker.sh 4d2e146`. Drop-ins
+  anteriores: `/var/backups/import-erp/hml-follow-up-cache-4d2e146-predeploy`. `/health/live` 200, `/api/v1/follow-up/rows` sem sessão 401,
+  API e worker ativos no `4d2e146`, RSS 142 MB.
+- **Rollback somente do código:** remova o drop-in `4d2e146`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `4b87bca`); mova o worker com `enable-homologation-export-worker.sh 4b87bca`.
+
 ## Listas do Follow Up em cascata no HML (2026-12-12)
 
 Os commits `3133d7c`, `7e6a040` e `4b87bca` fazem as listas do bloco de filtros do Follow Up seguirem os outros filtros
