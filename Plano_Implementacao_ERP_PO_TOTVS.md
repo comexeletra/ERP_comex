@@ -1,7 +1,7 @@
 # Plano completo do ERP de acompanhamento de POs TOTVS e importações
 
-**Atualização do plano — 03/10/2026:** o controle vigente de implementação é
-[CHECKLIST_ATUAL_IMPLEMENTACAO.md](CHECKLIST_ATUAL_IMPLEMENTACAO.md). O banco
+**Atualização do plano — 03/10/2026:** as regras vigentes do projeto estão em
+[AGENTS.md](AGENTS.md). O banco
 `erp_po_totvs_test` é operacional apesar do nome. M001–M017 estão aplicadas;
 M016/M017 foram validadas em cópia restaurada após backup verificado, e a API
 foi liberada com rollback preservado. A API Fastify roda na VPS, o frontend

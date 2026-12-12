@@ -1,7 +1,7 @@
 # Vercel + API e PostgreSQL na VPS
 
 > Os números de migrations e verificações abaixo registram 2026-09-29. Para o
-> estado vigente, consulte [CHECKLIST_ATUAL_IMPLEMENTACAO.md](CHECKLIST_ATUAL_IMPLEMENTACAO.md).
+> estado vigente, consulte [AGENTS.md](AGENTS.md).
 > O histórico posterior registra M001–M014 aplicadas; confira o ledger da VPS
 > antes de um novo release.
 

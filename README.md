@@ -13,10 +13,9 @@ demais usuários, seus papéis e seus escopos de importadoras. O frontend Next.j
 roda na Vercel e usa o proxy server-side para a API. O banco operacional, o
 banco de testes e a base de homologação estão em M001–M034. A homologação
 `erp_po_totvs_hml` preserva a estrutura e começa sem registros de aplicação.
-OIDC/PKCE continua no código para integração futura. O estado vigente e as pendências estão em
-[CHECKLIST_ATUAL_IMPLEMENTACAO.md](CHECKLIST_ATUAL_IMPLEMENTACAO.md); a cronologia
-está em [CHECKLIST_IMPLEMENTACAO.md](CHECKLIST_IMPLEMENTACAO.md) e o produto
-completo em [Plano_Implementacao_ERP_PO_TOTVS.md](Plano_Implementacao_ERP_PO_TOTVS.md).
+OIDC/PKCE continua no código para integração futura. As regras vigentes do projeto estão em
+[AGENTS.md](AGENTS.md) e o produto completo em
+[Plano_Implementacao_ERP_PO_TOTVS.md](Plano_Implementacao_ERP_PO_TOTVS.md).
 Para continuar o trabalho em outro computador, siga
 [TRABALHAR_EM_DUAS_MAQUINAS.md](TRABALHAR_EM_DUAS_MAQUINAS.md).
 

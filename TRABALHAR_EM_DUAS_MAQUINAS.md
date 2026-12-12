@@ -15,8 +15,9 @@ push**. Antes de editar no outro computador, faça **pull**.
 | Dados | PostgreSQL da VPS, banco `erp_po_totvs_test` | Migrations só por release controlado; o sufixo `_test` não torna esse banco descartável |
 
 Endereço público da aplicação: `https://fup-comex-eletra.vercel.app/`.
-Consulte [CHECKLIST_ATUAL_IMPLEMENTACAO.md](CHECKLIST_ATUAL_IMPLEMENTACAO.md)
-para saber o que já foi entregue, o que falta e qual evidência ainda não existe.
+Consulte [AGENTS.md](AGENTS.md) e o log de releases em
+[deploy/hostinger/README.md](deploy/hostinger/README.md) para saber o que já foi
+entregue e qual evidência existe.
 O commit enviado ao Git não comprova, por si só, que a API da VPS foi atualizada.
 
 ## 2. Preparar cada computador
@@ -189,8 +190,7 @@ separadamente e confira seu hash antes de executar o importador.
 
 ## 7. Onde retomar o contexto
 
-1. [CHECKLIST_ATUAL_IMPLEMENTACAO.md](CHECKLIST_ATUAL_IMPLEMENTACAO.md): estado
-   vigente de RF01–RF16 e DEV01–DEV30, pendências e ordem de trabalho.
+1. [AGENTS.md](AGENTS.md): regras vigentes do projeto, ambientes e fluxo de trabalho.
 2. [Plano_Implementacao_ERP_PO_TOTVS.md](Plano_Implementacao_ERP_PO_TOTVS.md):
    regras de negócio, arquitetura e critérios de aceite.
 3. [README.md](README.md), [VERCEL_SETUP.md](VERCEL_SETUP.md) e
@@ -198,6 +198,3 @@ separadamente e confira seu hash antes de executar o importador.
 4. `git status -sb`, `git log -5 --oneline` e `git remote -v`: estado real do
    checkout antes de iniciar qualquer nova mudança.
 
-O histórico em [CHECKLIST_IMPLEMENTACAO.md](CHECKLIST_IMPLEMENTACAO.md) documenta
-entregas antigas. Trechos .NET/SQLite e números de migrations de datas anteriores
-não descrevem, por si só, a stack executável atual.

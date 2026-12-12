@@ -212,9 +212,7 @@ M025 passed restored-copy validation and was applied to the operational VPS data
 `M027_operationalize_historical_workbook.sql` promotes unambiguous historical Pre/Post values into empty operational PO, item, and IP fields and creates active IP-level invoice, BL, and NF records. Post logistics values stay on their matching IP; Pre item fields stay with the source PO line. A PO item split over IPs does not copy or share IP dates. Existing operational values win. Conflicting repeated values are left unfilled and recorded as `IP_SOURCE_CONFLICT` or `PO_SOURCE_CONFLICT` issues. Invoice total and currency are retained in the document notes because the current document model has no total-amount field. Validate M027 on a restored copy before deployment.
 
 The old SQLite migrations and .NET runner were removed with the retired local
-architecture. Historical validation results remain in
-`CHECKLIST_IMPLEMENTACAO.md`; they do not imply that the Node API has feature
-parity. On 2026-09-25, the runner was exercised against the isolated VPS test
+architecture. Historical validation results are in the Git history. On 2026-09-25, the runner was exercised against the isolated VPS test
 database: status reported 0 applied/7 pending, `migrate:up` applied all seven,
 the next status reported 7 applied/0 pending, and reapplication applied zero.
 On 2026-09-28, checksum tampering was rejected and restored, and a temporary
