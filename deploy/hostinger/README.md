@@ -1,5 +1,34 @@
 # API ERP na VPS Hostinger
 
+## Bloco de filtros do Follow Up no HML (2026-12-12)
+
+Os commits `553e19e` e `7106722` (só o script de ensaio mudou entre eles; `apps/api` é igual) dão ao filtro de coluna do Follow Up o
+período `from`/`to` (colunas de data) e criam `GET /api/v1/follow-up/filter-options`, que traz as opções das listas do bloco de filtros
+em um único recálculo e substitui `/column-values` (`docs/PLANO_FOLLOW_UP_FILTROS.md`). Só leitura; não há migration (ledger 82).
+
+O release `/opt/import-erp/apps/api/hml-release-7106722` (`git -c core.autocrlf=false archive 7106722:apps/api`, `api.tar` SHA-256
+`bf22cef9…a836`, `deploy.tar` com os três arquivos do worker e `rehearse-follow-up.mjs`, `d03115f3…a202`, nenhuma fonte com CR)
+reaproveita o `node_modules` de `hml-release-052c15b` (lockfile, `package.json` e migrations iguais; só o `README.md` das migrations mudou).
+- **Testes no release** (com `--test-skip-pattern` para os dois que importam a web, que rodaram no repositório): `follow-up` (11),
+  `shipment-lines` (21), `followup-calculations` (26), `pre-shipment-dashboard` (12), `web-route-contract` (2) e `api-error-response` (2).
+  A primeira tentativa parou antes de qualquer alteração, porque o script comparava o `README.md` das migrations; o log está em
+  `release-attempt1.log`.
+- **Ensaio só leitura antes de ativar** (`rehearse-follow-up.mjs`, rotas do `dist` contra o HML, cada consulta em `BEGIN READ ONLY … ROLLBACK`,
+  três importadoras): as conferências do Follow Up vivo continuam iguais (Pré com 7.235 linhas, 6.324 alocações e 911 saldos; Pós com 234 IPs);
+  as opções de Mode (`filter-options`) iguais às do banco (AIR 40, COURIER 21, SEA 172, vazio 1) em 54 ms; o período 2026-01-01 a 2026-12-31
+  no ETD do Pós com 174 IPs, os mesmos 174 do banco, em 32 ms; período em coluna de texto responde 400; contagens iguais antes e depois.
+  Primeira página da Pré em 2,6 s; rajada de 5 chamadas em 9,0 s (5,7 s no release anterior; a rajada recalcula as 7.235 linhas por
+  chamada, duas por vez); heap 82 MB.
+- **Ativação:** drop-in de 86 `z` `…-release-7106722.conf`; worker movido com `enable-homologation-export-worker.sh 7106722`. Drop-ins
+  anteriores: `/var/backups/import-erp/hml-follow-up-filters-7106722-predeploy`. `/health/live` 200, `/api/v1/follow-up/rows` sem sessão 401,
+  API e worker ativos no `7106722`, RSS 142 MB.
+- **Rollback somente do código:** remova o drop-in `7106722`, execute `systemctl daemon-reload`, reinicie `import-erp-hml-api` (volta a
+  `hml-release-052c15b`) e rode `enable-homologation-export-worker.sh 052c15b`. A web anterior pede `column-values`, que o `052c15b` ainda
+  responde; a web nova pede `filter-options`, que o `052c15b` não tem: volte as duas juntas. Script, ensaio e logs em
+  `/root/claude-release-7106722`.
+
+Produção, `main` e as variáveis da Vercel não foram alteradas.
+
 ## Follow Up vivo em Operação no HML (2026-12-02)
 
 Os commits `c81fd52` e `052c15b` criam `GET /api/v1/follow-up/rows` e `/column-values` (`docs/PLANO_FOLLOW_UP_VIVO.md`): os dados
