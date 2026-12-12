@@ -122,6 +122,11 @@ try {
   const dbModes = (await readOnly(`SELECT coalesce(transport_mode, '') AS value, count(*)::int AS "rowCount"
     FROM imports.import_process WHERE record_status <> 'DELETED' GROUP BY 1`)).rows;
   const sortedModes = rows => [...rows].sort((a, b) => a.value.localeCompare(b.value));
+  // The options follow the other filters: with the mode SEA chosen, the Broker list only has the brokers of SEA IPs, and the
+  // Mode list itself is not narrowed by its own filter.
+  const seaOptions = await timed(`/api/v1/follow-up/filter-options?sheet=post&columns=K,O&filters=${encodeURIComponent(JSON.stringify({ K: { values: ["SEA"], exclude: false } }))}`);
+  const dbSeaBrokers = (await readOnly(`SELECT coalesce(broker, '') AS value, count(*)::int AS "rowCount"
+    FROM imports.import_process WHERE record_status <> 'DELETED' AND transport_mode = 'SEA' GROUP BY 1`)).rows;
   // A period on the ETD (Q): the rows inside it are those of the database, both ends included.
   const period = { from: "2026-01-01", to: "2026-12-31" };
   const periodRows = await timed(`/api/v1/follow-up/rows?sheet=post&filters=${encodeURIComponent(JSON.stringify({ Q: period }))}`);
@@ -142,6 +147,8 @@ try {
     preIpsInPost: preIpsOutsidePost.length === 0,
     withoutIpFilterKeepsBalances: filtered.body.totalCount === pre.body.totalCount - preAllocations.length,
     optionsMatchDatabase: JSON.stringify(sortedModes(options.body.columns.K.items)) === JSON.stringify(sortedModes(dbModes)),
+    optionsFollowOtherFilters: JSON.stringify(sortedModes(seaOptions.body.columns.O.items)) === JSON.stringify(sortedModes(dbSeaBrokers))
+      && JSON.stringify(sortedModes(seaOptions.body.columns.K.items)) === JSON.stringify(sortedModes(dbModes)),
     periodMatchesDatabase: periodRows.body.totalCount === dbPeriod && dbPeriod > 0,
     periodRefusedOnText: periodRefused.statusCode === 400,
     unchanged: JSON.stringify(before) === JSON.stringify(after),

@@ -86,6 +86,12 @@ test("the filter block has the fields of each sheet, in order", () => {
   // One request brings the options of every list of the sheet.
   assert.deepEqual(Object.fromEntries(followUpOptionsQuery("pre")), { sheet: "pre", columns: "N,AB,AL,G,C,K,R,AD,AF,BE" });
   assert.deepEqual(Object.fromEntries(followUpOptionsQuery("post")), { sheet: "post", columns: "B,H,C,G,K,O" });
+  // The lists follow what is being edited: importer, search and the filters of the block, never the page or the sort.
+  const scoped = followUpOptionsQuery("post", { importer: "ELETRA MATRIZ", search: " x ",
+    filters: { K: { values: ["SEA"], exclude: false } } });
+  assert.deepEqual(Object.fromEntries(scoped), { sheet: "post", importer: "ELETRA MATRIZ", search: "x",
+    filters: JSON.stringify({ K: { values: ["SEA"], exclude: false } }), columns: "B,H,C,G,K,O" });
+  assert.equal(scoped.has("page") || scoped.has("sortColumn"), false);
 });
 
 test("the fields write the column filters the API reads", () => {

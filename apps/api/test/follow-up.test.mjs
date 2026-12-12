@@ -256,11 +256,40 @@ test("the filter options list the values of every requested column in one calcul
   assert.deepEqual(post.columns.O.items, [{ value: "Broker 1", rowCount: 1 }, { value: "", rowCount: 1 }]);
 });
 
-test("the filter options refuse missing, malformed and unknown columns and any filter", async t => {
+test("the options of each column follow the other filters, search and importer, but not its own filter", async t => {
+  const { app, queries } = await followUpApp(t);
+  const get = async query => (await app.inject({ method: "GET", url: optionsUrl({ sheet: "pre", columns: "G,T,AD", ...query }) })).json().columns;
+  // Product code P-2 narrows Demand and Mode to what its rows have; the Product code list keeps both codes.
+  const byProduct = await get({ filters: JSON.stringify({ T: { values: ["P-2"] } }) });
+  assert.deepEqual(byProduct.G.items, [{ value: "Pós-venda", rowCount: 1 }]);
+  assert.deepEqual(byProduct.AD.items, [{ value: "", rowCount: 1 }]);
+  assert.deepEqual(byProduct.T.items, [{ value: "P-1", rowCount: 2 }, { value: "P-2", rowCount: 1 }]);
+  // Mode SEA leaves the rows of the allocation; the Mode list keeps every mode.
+  const byMode = await get({ filters: JSON.stringify({ AD: { values: ["SEA"] } }) });
+  assert.deepEqual(byMode.G.items, [{ value: "MTS", rowCount: 1 }]);
+  assert.deepEqual(byMode.T.items, [{ value: "P-1", rowCount: 1 }]);
+  assert.deepEqual(byMode.AD.items, [{ value: "SEA", rowCount: 1 }, { value: "", rowCount: 2 }]);
+  // Filters combine: the options only have what passes all the other columns, and a period counts too.
+  const both = await get({ filters: JSON.stringify({ T: { values: ["P-1"] }, AD: { values: ["SEA"] } }) });
+  assert.deepEqual(both.G.items, [{ value: "MTS", rowCount: 1 }]);
+  assert.deepEqual(both.T.items, [{ value: "P-1", rowCount: 1 }]);
+  const byPeriod = await get({ filters: JSON.stringify({ O: { from: "2030-01-01" } }) });
+  assert.deepEqual(byPeriod.G.items, []);
+  // The general search narrows them too.
+  const bySearch = await get({ search: "cabo" });
+  assert.deepEqual(bySearch.T.items, [{ value: "P-2", rowCount: 1 }]);
+  // The importer goes to the database, as in the rows.
+  await get({ importer: "ELETRA FOR" });
+  assert.ok(queries.filter(query => query.sql.includes("line_kind")).at(-1).params.some(param =>
+    Array.isArray(param) && param.length === 1 && param[0] === "ELETRA FOR"));
+});
+
+test("the filter options refuse missing, malformed and unknown columns and broken filters", async t => {
   const { app } = await followUpApp(t);
   for (const query of [{ sheet: "pre" }, { sheet: "pre", columns: "" }, { sheet: "pre", columns: "g" },
-    { sheet: "post", columns: "BE" }, { sheet: "all", columns: "G" }, { sheet: "pre", columns: "G", filters: "{}" },
-    { sheet: "pre", columns: "G", importer: "ELETRA MATRIZ" },
+    { sheet: "post", columns: "BE" }, { sheet: "all", columns: "G" }, { sheet: "pre", columns: "G", filters: "{" },
+    { sheet: "pre", columns: "G", filters: JSON.stringify({ T: { from: "2026-01-01" } }) },
+    { sheet: "pre", columns: "G", filters: JSON.stringify({ ZZ: "x" }) }, { sheet: "pre", columns: "G", extra: "x" },
     { sheet: "pre", columns: Array.from({ length: 21 }, () => "G").join(",") }]) {
     const response = await app.inject({ method: "GET", url: optionsUrl(query) });
     assert.equal(response.statusCode, 400, JSON.stringify(query));
@@ -357,6 +386,10 @@ test("the queries of the web screen are accepted by the routes", async t => {
   // The relative periods stay in the address of the screen and never reach the API.
   assert.ok(followUpUrlQuery(view, { O: "month:0:0" }).get("periods"));
   assert.equal(followUpRowsQuery(view).has("periods"), false);
+  // The lists accept the same importer, search and filters as the rows, and narrow by them.
+  const scoped = await app.inject({ method: "GET", url: `/api/v1/follow-up/filter-options?${followUpOptionsQuery("pre", view)}` });
+  assert.equal(scoped.statusCode, 200, scoped.body);
+  assert.deepEqual(scoped.json().columns.G.items, [{ value: "MTS", rowCount: 2 }]);
   for (const sheet of ["pre", "post"]) {
     const empty = { sheet, importer: "", search: "", filters: {}, sort: null, page: 1 };
     const response = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(empty)}` });

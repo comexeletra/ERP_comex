@@ -59,10 +59,17 @@ export function followUpRowsQuery(view: FollowUpView): URLSearchParams {
   return params;
 }
 
-/** The options of every list field of the sheet, in one request: `GET /api/v1/follow-up/filter-options`. */
-export function followUpOptionsQuery(sheet: FollowUpSheet): URLSearchParams {
+/**
+ * The options of every list field of the sheet, in one request: `GET /api/v1/follow-up/filter-options`. Given the
+ * importer, the search and the filters being edited, each list only has the values left by the other fields, as the
+ * column filters of a spreadsheet do.
+ */
+export function followUpOptionsQuery(sheet: FollowUpSheet, scope: Pick<FollowUpView, "importer" | "search" | "filters"> =
+  { importer: "", search: "", filters: {} }): URLSearchParams {
   const columns = FOLLOW_UP_FIELDS[sheet].filter(item => item.kind === "list").map(item => item.column);
-  return new URLSearchParams({ sheet, columns: columns.join(",") });
+  const params = common({ sheet, importer: scope.importer, search: scope.search, filters: scope.filters });
+  params.set("columns", columns.join(","));
+  return params;
 }
 export type FollowUpOptions = { sheet: FollowUpSheet;
   columns: Record<string, { items: { value: string; rowCount: number }[]; hasMore: boolean }> };

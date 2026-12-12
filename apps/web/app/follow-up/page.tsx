@@ -112,11 +112,14 @@ export default function FollowUpPage() {
     return () => controller.abort();
   }, [query, retry]);
 
-  // The lists of the filter block come in one request per sheet; they do not depend on the filters.
+  // The lists of the filter block come in one request and follow what is being edited in the block, as the filters of a
+  // spreadsheet: each list only has the values left by the other fields. The old lists stay until the new ones arrive.
+  const optionsQuery = useDebouncedValue(ready ? followUpOptionsQuery(view.sheet,
+    { importer: draft.importer, search: draft.search.trim(), filters: activeColumnFilters(draftFilters) }).toString() : "", fetchDelayMs);
   useEffect(() => {
-    if (!ready) return undefined;
+    if (!optionsQuery) return undefined;
     const controller = new AbortController();
-    apiFetch(`/api/v1/follow-up/filter-options?${followUpOptionsQuery(view.sheet)}`, { signal: controller.signal })
+    apiFetch(`/api/v1/follow-up/filter-options?${optionsQuery}`, { signal: controller.signal })
       .then(async response => {
         if (!response.ok) throw new Error("options");
         return await response.json() as FollowUpOptions;
@@ -124,7 +127,7 @@ export default function FollowUpPage() {
       .then(data => { if (!controller.signal.aborted) { setOptions(data); setOptionsFailed(false); } })
       .catch(() => { if (!controller.signal.aborted) setOptionsFailed(true); });
     return () => controller.abort();
-  }, [ready, view.sheet, retry]);
+  }, [optionsQuery, retry]);
 
   function show(next: FollowUpView, nextPeriods = periods) {
     setView(next); setPeriods(nextPeriods);

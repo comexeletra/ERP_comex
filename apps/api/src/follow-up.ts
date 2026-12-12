@@ -324,9 +324,9 @@ const rowsQuery = z.object({
   ...commonQuery, sortColumn: columnKey.optional(), sortDirection: z.enum(["asc", "desc"]).optional(),
   page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(50),
 }).strict();
-// The lists of the filter block: the options of the columns of a sheet, whatever the filters (at most 20 columns).
-const optionsQuery = z.object({ sheet: z.enum(FOLLOW_UP_SHEETS),
-  columns: z.string().regex(/^[A-Z]{1,2}(,[A-Z]{1,2}){0,19}$/u) }).strict();
+// The lists of the filter block: the options of up to 20 columns, narrowed by the importer, the search and the filters
+// of the other columns (the query of the rows without the page and the sort).
+const optionsQuery = z.object({ ...commonQuery, columns: z.string().regex(/^[A-Z]{1,2}(,[A-Z]{1,2}){0,19}$/u) }).strict();
 /**
  * Most values listed for a column; a longer list keeps the first ones and says so (`hasMore`). It covers the PO, IP and
  * Invoice lists of the block, whose search only finds the values that were listed.
@@ -403,16 +403,20 @@ export async function registerFollowUpRoutes(app: FastifyInstance, pool: Pool,
     if (!parsed.success || !keys.every(key => hasColumn(parsed.data.sheet, key))) {
       return problem(request, reply, 400, "INVALID_QUERY", "Revise a aba e as colunas das opções de filtro.");
     }
-    const { sheet } = parsed.data;
+    const { sheet, importer, search } = parsed.data;
+    const filters = parseFilters(parsed.data.filters, sheet);
+    if (!filters) return problem(request, reply, 400, "INVALID_COLUMN_FILTER", "Um ou mais filtros de coluna são inválidos.");
     let rows;
-    try { rows = await load(request, reply, sheet, undefined); } catch (error) {
+    try { rows = await load(request, reply, sheet, importer || undefined); } catch (error) {
       if (error instanceof WorkCancelledError) return cancelled(request, reply);
       throw error;
     }
-    // One calculation for every list of the block; the options do not follow the filters.
+    // One calculation for every list of the block. As in a spreadsheet, each list only has the values of the rows that
+    // pass the importer, the search and the filters of the other columns; its own filter does not narrow it.
     reply.header("Cache-Control", "no-store");
     return { sheet, columns: Object.fromEntries(keys.map(key => {
-      const { items, hasMore } = followUpColumnValues(sheet, rows, key, OPTION_LIMIT);
+      const others = Object.fromEntries(Object.entries(filters).filter(([column]) => column !== key));
+      const { items, hasMore } = followUpColumnValues(sheet, selectFollowUpRows(sheet, rows, { search, filters: others }), key, OPTION_LIMIT);
       return [key, { items, hasMore }];
     })) };
   });
