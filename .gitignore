@@ -33,3 +33,6 @@ data/local/
 
 # Audit reference read back from HML for the parity test (stage 1f); local data, never in Git.
 invoices_tests/*.json
+
+# Local scratch: release tarballs, logs and a test SSH key; never in Git.
+.tmp/
