@@ -1,7 +1,8 @@
 // Read-only rehearsal of the live Follow Up (docs/PLANO_FOLLOW_UP_VIVO.md): the routes of a release run against
 // erp_po_totvs_hml, every query inside BEGIN READ ONLY ... ROLLBACK, with the scopes of every importer. It checks the
 // rows against the database (line count, quantity per PO, the IP of each row, one row per IP and its dates), times the
-// calls, sends a burst of them and checks that nothing was written.
+// calls, checks the options of the filter block and a period filter against the database, sends a burst of calls and
+// checks that nothing was written.
 //
 //   MIGRATION_ENV=isolated /opt/node-v24/bin/node --env-file=/etc/import-erp/homologation-db.env \
 //     --max-old-space-size=256 rehearse-follow-up.mjs <release dir> <output.json>
@@ -114,9 +115,20 @@ try {
   const preIpsOutsidePost = [...new Set(preAllocations.map(row => row.processId))].filter(id => !byId.has(id));
   const withInvoice = post.items.filter(row => row.cells.H !== null);
 
-  // Filters, values and a burst of clicks.
+  // Filters, the options of the filter block, a period and a burst of clicks.
   const filtered = await timed(`/api/v1/follow-up/rows?sheet=pre&filters=${encodeURIComponent(JSON.stringify({ AB: { values: [""] } }))}`);
-  const values = await timed("/api/v1/follow-up/column-values?sheet=post&column=K");
+  // The options of the filter block come in one request; the modes must be those of the IPs in the database.
+  const options = await timed("/api/v1/follow-up/filter-options?sheet=post&columns=K,G,O,C");
+  const dbModes = (await readOnly(`SELECT coalesce(transport_mode, '') AS value, count(*)::int AS "rowCount"
+    FROM imports.import_process WHERE record_status <> 'DELETED' GROUP BY 1`)).rows;
+  const sortedModes = rows => [...rows].sort((a, b) => a.value.localeCompare(b.value));
+  // A period on the ETD (Q): the rows inside it are those of the database, both ends included.
+  const period = { from: "2026-01-01", to: "2026-12-31" };
+  const periodRows = await timed(`/api/v1/follow-up/rows?sheet=post&filters=${encodeURIComponent(JSON.stringify({ Q: period }))}`);
+  const dbPeriod = (await readOnly(`SELECT count(*)::int AS total FROM imports.import_process
+    WHERE record_status <> 'DELETED' AND etd BETWEEN $1 AND $2`, [period.from, period.to])).rows[0].total;
+  const periodRefused = await app.inject({ method: "GET",
+    url: `/api/v1/follow-up/rows?sheet=post&filters=${encodeURIComponent(JSON.stringify({ B: period }))}` });
   const burstStarted = Date.now();
   await Promise.all(Array.from({ length: 5 }, (_, index) =>
     app.inject({ method: "GET", url: `/api/v1/follow-up/rows?sheet=${index % 2 ? "post" : "pre"}&page=${index + 1}` })));
@@ -129,6 +141,9 @@ try {
     postRowPerIp: post.body.totalCount === dbIps.length && ipMismatches.length === 0,
     preIpsInPost: preIpsOutsidePost.length === 0,
     withoutIpFilterKeepsBalances: filtered.body.totalCount === pre.body.totalCount - preAllocations.length,
+    optionsMatchDatabase: JSON.stringify(sortedModes(options.body.columns.K.items)) === JSON.stringify(sortedModes(dbModes)),
+    periodMatchesDatabase: periodRows.body.totalCount === dbPeriod && dbPeriod > 0,
+    periodRefusedOnText: periodRefused.statusCode === 400,
     unchanged: JSON.stringify(before) === JSON.stringify(after),
   };
   const result = {
@@ -138,7 +153,8 @@ try {
     post: { rows: post.body.totalCount, ips: dbIps.length, withInvoice: withInvoice.length,
       withInvoiceWithoutTotal: withInvoice.filter(row => row.cells.J === null).length, mismatches: ipMismatches.slice(0, 20),
       firstPageMs: post.ms },
-    filteredMs: filtered.ms, valuesMs: values.ms, modes: values.body.items, burstMs,
+    filteredMs: filtered.ms, optionsMs: options.ms, modes: options.body.columns.K.items,
+    period: { ...period, rows: periodRows.body.totalCount, dbRows: dbPeriod, ms: periodRows.ms }, burstMs,
     heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
   };
   await writeFile(outputFile, `${JSON.stringify(result, null, 2)}\n`);
