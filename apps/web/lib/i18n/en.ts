@@ -2661,6 +2661,8 @@ export const en: Messages = {
     post: "Post-shipment",
     calculated: "Calculated by the platform",
     loading: "Calculating the Follow Up rows…",
+    notRequested: "Apply a filter to read the table.",
+    notRequestedHint: "Choose the fields above and click Apply. With nothing chosen, Apply shows every row.",
     loadFailed: "The Follow Up could not be loaded.",
     forbidden: "Your access does not allow viewing the Follow Up.",
     gridAria: "Follow Up in spreadsheet format. Drag with the mouse to move across the columns.",

@@ -13,7 +13,7 @@ import { formatUsDate } from "../../lib/date-format";
 import { formatRelativeSpec, parseRelativeSpec, resolveDateRange, type DateRangeValue } from "../../lib/date-range";
 import { e2eToday } from "../../lib/e2e-analysis";
 import { FOLLOW_UP_FIELDS, FOLLOW_UP_SHEETS, followUpCellLink, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
-  nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldValues, withLegacyImporter, type FollowUpCellType, type FollowUpOptions,
+  nextFollowUpSort, readFollowUpPeriods, readFollowUpRequested, readFollowUpView, withFieldPeriod, withFieldValues, withLegacyImporter, type FollowUpCellType, type FollowUpOptions,
   type FollowUpResult, type FollowUpSheet, type FollowUpView } from "../../lib/follow-up";
 import { formatCount } from "../../lib/format-count";
 import { effectiveSelection } from "../../lib/multi-select";
@@ -67,7 +67,9 @@ export default function FollowUpPage() {
   const [options, setOptions] = useState<FollowUpOptions>();
   const [optionsFailed, setOptionsFailed] = useState(false);
   const [result, setResult] = useState<FollowUpResult>();
-  const [loading, setLoading] = useState(true);
+  // The table is only read after the first filter (docs/PLANO_FOLLOW_UP_FILTROS.md, requirement 13).
+  const [requested, setRequested] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
   const sheetTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -78,14 +80,14 @@ export default function FollowUpPage() {
     // A relative period from a link counts from today, not from the day the link was made.
     const resolved = resolvePeriods(read.sheet, read.filters, readFollowUpPeriods(params), e2eToday());
     const state = { ...read, filters: resolved.filters };
-    setView(state); setPeriods(resolved.periods);
+    setView(state); setPeriods(resolved.periods); setRequested(readFollowUpRequested(params));
     setDraft({ search: state.search });
     setDraftFilters(state.filters);
     setReady(true);
   }, []);
 
   // Every request calculates all the rows: a burst of clicks settles into one.
-  const query = useDebouncedValue(ready ? followUpRowsQuery(withActiveFilters(view)).toString() : "", fetchDelayMs);
+  const query = useDebouncedValue(ready && requested ? followUpRowsQuery(withActiveFilters(view)).toString() : "", fetchDelayMs);
 
   useEffect(() => {
     if (!query) return undefined;
@@ -122,9 +124,12 @@ export default function FollowUpPage() {
     return () => controller.abort();
   }, [optionsQuery, retry]);
 
-  function show(next: FollowUpView, nextPeriods = periods) {
-    setView(next); setPeriods(nextPeriods);
-    window.history.replaceState(null, "", `/follow-up?${followUpUrlQuery(withActiveFilters(next), nextPeriods)}`);
+  /** Shows the view and, unless `read` is false, reads its table; the address keeps only the sheet while there is no table. */
+  function show(next: FollowUpView, nextPeriods = periods, read = true) {
+    setView(next); setPeriods(nextPeriods); setRequested(read);
+    if (read) setLoading(true); else { setResult(undefined); setError(undefined); setLoading(false); }
+    window.history.replaceState(null, "", `/follow-up?${read ? followUpUrlQuery(withActiveFilters(next), nextPeriods)
+      : new URLSearchParams({ sheet: next.sheet })}`);
   }
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -134,13 +139,13 @@ export default function FollowUpPage() {
   }
   function clearFilters() {
     setDraft({ search: "" }); setDraftFilters({});
-    show({ ...initialView, sheet: view.sheet }, {});
+    show({ ...initialView, sheet: view.sheet }, {}, false);
   }
   function changeSheet(sheet: FollowUpSheet) {
     if (sheet === view.sheet) return;
     // The columns differ between the sheets, so their filters, periods and sort do not carry over.
-    setDraftFilters({}); setResult(undefined); setOptions(undefined); setOptionsFailed(false);
-    show({ ...view, sheet, filters: {}, sort: null, page: 1 }, {});
+    setDraftFilters({}); setDraft({ search: "" }); setOptions(undefined); setOptionsFailed(false);
+    show({ ...view, sheet, search: "", filters: {}, sort: null, page: 1 }, {}, false);
   }
   // The period picker has its own Apply, so its choice applies at once, keeping the texts and lists being edited.
   function applyPeriod(column: string, value: DateRangeValue) {
@@ -184,10 +189,11 @@ export default function FollowUpPage() {
         applied={view} today={e2eToday()} onSubmit={applyFilters} onClear={clearFilters} onPeriod={applyPeriod} />
 
       <section className="card source-audit-grid-card" aria-live="polite">
-        {loading && <p role="status">{t.loading}</p>}
-        {error && <div className="notice error" role="alert"><p>{error}</p>
+        {!requested && <div className="notice" role="status"><p>{t.notRequested}</p><p>{t.notRequestedHint}</p></div>}
+        {requested && loading && <p role="status">{t.loading}</p>}
+        {requested && error && <div className="notice error" role="alert"><p>{error}</p>
           <button className="button" onClick={() => setRetry(value => value + 1)}>{m.common.retry}</button></div>}
-        {!loading && !error && result && <>
+        {requested && !loading && !error && result && <>
           <div className="source-grid-toolbar">
             <p>{s.showingBefore}<strong>{formatCount(result.items.length ? (result.page - 1) * result.pageSize + 1 : 0)}-{formatCount((result.page - 1) * result.pageSize + result.items.length)}</strong>{s.showingOf}<strong>{formatCount(result.totalCount)}</strong>{s.showingAfter}</p>
           </div>

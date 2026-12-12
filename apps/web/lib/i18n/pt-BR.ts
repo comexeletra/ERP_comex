@@ -2664,6 +2664,8 @@ export const ptBR = {
     post: "Pós Embarque",
     calculated: "Calculada pela plataforma",
     loading: "Calculando as linhas do Follow Up…",
+    notRequested: "Aplique um filtro para ler a tabela.",
+    notRequestedHint: "Escolha os campos acima e clique em Aplicar. Sem escolher nada, o Aplicar mostra todas as linhas.",
     loadFailed: "Não foi possível carregar o Follow Up.",
     forbidden: "Seu acesso não permite consultar o Follow Up.",
     gridAria: "Follow Up em formato de planilha. Arraste com o mouse para percorrer as colunas.",

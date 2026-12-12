@@ -135,6 +135,14 @@ export function withLegacyImporter(params: URLSearchParams, filters: ColumnFilte
   return importer && !filters.F ? withFieldValues(filters, "F", [importer]) : filters;
 }
 
+/**
+ * The table is only read after the first filter: an address with no filters, search, sort or page (the menu link, a tab)
+ * opens the screen without it. `importer=` is from links made before the importer became a list.
+ */
+export function readFollowUpRequested(params: URLSearchParams): boolean {
+  return ["filters", "search", "sortColumn", "page", "importer"].some(name => params.get(name) !== null && params.get(name) !== "");
+}
+
 /** The view kept in the address; unknown or broken values fall back to the first page of the Pre sheet. */
 export function readFollowUpView(params: URLSearchParams, filters: ColumnFilters): FollowUpView {
   const sheet = params.get("sheet");

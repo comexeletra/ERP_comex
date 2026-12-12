@@ -2657,6 +2657,8 @@ export const zhCN: Messages = {
     post: "装运后",
     calculated: "由平台计算",
     loading: "正在计算 Follow Up 行…",
+    notRequested: "请先应用筛选条件再查看表格。",
+    notRequestedHint: "请在上方选择字段并点击“应用”。未选择任何条件时，“应用”会显示全部行。",
     loadFailed: "无法加载 Follow Up。",
     forbidden: "您的权限不允许查看 Follow Up。",
     gridAria: "表格格式的 Follow Up。用鼠标拖动可横向浏览各列。",

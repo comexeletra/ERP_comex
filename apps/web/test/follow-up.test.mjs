@@ -5,7 +5,7 @@ import { activeColumnFilters, hasColumnFilter, readColumnFilters, selectedOption
   withColumnFilter } from "../lib/column-filters.ts";
 import { FOLLOW_UP_FIELDS, FOLLOW_UP_PAGE_SIZE, followUpFilterCount, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
   nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldText, withFieldValues,
-  withLegacyImporter } from "../lib/follow-up.ts";
+  readFollowUpRequested, withLegacyImporter } from "../lib/follow-up.ts";
 
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -51,6 +51,15 @@ test("the Follow Up queries carry the view the API reads", () => {
   assert.deepEqual(withLegacyImporter(new URLSearchParams("sheet=pre"), {}), {});
 });
 
+test("the table is read only when the address brings a view: filters, search, sort or page", () => {
+  for (const query of ["", "sheet=post", "sheet=pre&importer=", "periods=%7B%7D"]) {
+    assert.equal(readFollowUpRequested(new URLSearchParams(query)), false, query);
+  }
+  for (const query of ["filters=%7B%7D", "search=x", "sortColumn=W&sortDirection=asc", "page=1", "sheet=post&page=2", "importer=ELETRA+FOR"]) {
+    assert.equal(readFollowUpRequested(new URLSearchParams(query)), true, query);
+  }
+});
+
 test("the Follow Up is an Operation screen with a filter block and no column filter menu", async () => {
   const [sidebar, page, filters, audit, layout, styles] = await Promise.all([source("lib/sidebar-menu.ts"),
     source("app/follow-up/page.tsx"), source("components/FollowUpFilters.tsx"), source("app/source-audit/page.tsx"),
@@ -64,7 +73,10 @@ test("the Follow Up is an Operation screen with a filter block and no column fil
   assert.match(filters, /<MultiSelectFilter/u);
   assert.match(filters, /<DateRangeFilter/u);
   // Every request calculates all rows: the screen waits for the clicks to stop.
-  assert.match(page, /useDebouncedValue\(ready \? followUpRowsQuery/u);
+  assert.match(page, /useDebouncedValue\(ready && requested \? followUpRowsQuery/u);
+  // The table is only read after the first filter: until then the screen says so and asks for no rows.
+  assert.match(page, /!requested && <div className="notice"[^>]*>[\s\S]*?t\.notRequested/u);
+  assert.match(page, /requested && loading/u);
   assert.match(page, /\/api\/v1\/follow-up\/rows\?/u);
   assert.match(page, /\/api\/v1\/follow-up\/filter-options\?/u);
   // The sort moved to the column titles.

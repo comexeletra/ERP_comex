@@ -42,6 +42,18 @@ do End to End, com os campos principais do dia a dia. A tela fica mais limpa e o
     as listas antigas ficam na tela até as novas chegarem. PO, IP e Invoice são listas com pesquisa (até 10000 valores
     por coluna; até 500 valores escolhidos por filtro de lista).
 
+13. **A tabela só é lida depois do primeiro filtro (pedido do usuário em 2026-12-12).** Ao abrir a tela, o bloco e as
+    listas aparecem e a tabela não: em seu lugar, um aviso ("Aplique um filtro para ler a tabela.") e nenhuma chamada a
+    `rows`. A tabela passa a ser lida quando a pessoa clica em Aplicar (mesmo sem escolher nada, o que mostra todas as
+    linhas) ou aplica um período, e quando o endereço já traz uma visão (`filters`, `search`, `sortColumn` ou `page`),
+    para que links e recarga da página continuem funcionando. Limpar e trocar de aba voltam ao aviso, e o endereço
+    guarda só a aba. As listas do bloco continuam carregando ao abrir.
+14. **Cache curto do cálculo.** A API guarda por 15 s, em memória, as linhas calculadas de cada combinação de aba,
+    importadora do pedido e importadoras do usuário (até 4 combinações), e `rows` e `filter-options` usam o mesmo
+    cálculo; pedidos simultâneos da mesma combinação esperam um só cálculo. O cálculo só é cancelado quando todos os
+    pedidos que o esperam saíram; erro não fica guardado. Os dados têm no máximo 15 s de atraso, e o cache fica na fila
+    de `work-gate.ts`, que continua limitando os cálculos.
+
 ## Restrições
 
 - Reaproveitar `E2eCollapsible`, `MultiSelectFilter`, `DateRangeFilter` e `useDebouncedValue`; nada de arrasto,
@@ -59,6 +71,8 @@ do End to End, com os campos principais do dia a dia. A tela fica mais limpa e o
   importadoras e se restringe pela busca e pelos filtros das outras colunas (a Importadora inclusive), nunca pelo da própria.
 - Teste da web: montagem dos filtros do bloco a partir dos campos de cada aba, `periods` na URL e leitura de links
   antigos; ciclo da ordenação.
+- Teste da API: o cache reaproveita o cálculo por 15 s (rows e filter-options juntos), separa aba e importadora, não guarda erro e só cancela quando ninguém espera.
+- Teste da web: o endereço sem visão não lê a tabela; a página mostra o aviso até o primeiro filtro.
 - Teste de contrato web × API: a tela chama `rows` e `filter-options` com os parâmetros aceitos pela API.
 - Testes de i18n, layout e tooltip passando; type-check, lint e build.
 - No HML: `filter-options` e um filtro por período respondem com a API nova; a tela no Preview mostra o bloco nas duas abas.
