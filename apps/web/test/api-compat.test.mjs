@@ -83,7 +83,7 @@ test("offers restore and replace for a deleted PO only to lifecycle managers", (
 
 test("API error messages follow the registered dictionary", async () => {
   setApiMessages(() => en);
-  await assert.rejects(readApiJson(new Response("oops", { status: 502 })), /The API answered HTTP 502 without JSON: oops/u);
+  await assert.rejects(readApiJson(new Response("oops", { status: 502 })), /The server answered unexpectedly \(HTTP 502\): oops/u);
   setApiMessages(() => ptBR);
-  await assert.rejects(readApiJson(new Response("", { status: 500 })), /Falha na API \(HTTP 500\)\./u);
+  await assert.rejects(readApiJson(new Response("", { status: 500 })), /Falha na comunicação com o servidor \(HTTP 500\)\./u);
 });
