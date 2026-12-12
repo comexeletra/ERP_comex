@@ -137,6 +137,18 @@ try {
     WHERE record_status <> 'DELETED' AND etd BETWEEN $1 AND $2`, [period.from, period.to])).rows[0].total;
   const periodRefused = await app.inject({ method: "GET",
     url: `/api/v1/follow-up/rows?sheet=post&filters=${encodeURIComponent(JSON.stringify({ B: period }))}` });
+  // The items of the date tree on the ETD (Q): a year chosen, the blank, and the dates the list brings are those of the database.
+  const dbEtd = (await readOnly(`SELECT coalesce(etd::text, '') AS value, count(*)::int AS "rowCount"
+    FROM imports.import_process WHERE record_status <> 'DELETED' GROUP BY 1`)).rows;
+  const etdYear = dbEtd.find(item => item.value)?.value.slice(0, 4) ?? "";
+  const dbEtdYear = dbEtd.filter(item => item.value.startsWith(etdYear) && item.value).reduce((sum, item) => sum + item.rowCount, 0);
+  const dbEtdBlank = dbEtd.find(item => item.value === "")?.rowCount ?? 0;
+  const dateFilter = filter => encodeURIComponent(JSON.stringify({ Q: filter }));
+  const yearRows = await timed(`/api/v1/follow-up/rows?sheet=post&filters=${dateFilter({ dates: [etdYear] })}`);
+  const blankRows = await timed(`/api/v1/follow-up/rows?sheet=post&filters=${dateFilter({ blank: true })}`);
+  const dateOptions = await timed(`/api/v1/follow-up/filter-options?sheet=post&columns=Q&filters=${dateFilter({ dates: [etdYear], blank: true })}`);
+  const dateRefused = await app.inject({ method: "GET",
+    url: `/api/v1/follow-up/rows?sheet=post&filters=${encodeURIComponent(JSON.stringify({ B: { dates: ["2026"] } }))}` });
   const burstStarted = Date.now();
   await Promise.all(Array.from({ length: 5 }, (_, index) =>
     app.inject({ method: "GET", url: `/api/v1/follow-up/rows?sheet=${index % 2 ? "post" : "pre"}&page=${index + 1}` })));
@@ -156,6 +168,9 @@ try {
       && JSON.stringify(sortedModes(seaOptions.body.columns.K.items)) === JSON.stringify(sortedModes(dbModes)),
     periodMatchesDatabase: periodRows.body.totalCount === dbPeriod && dbPeriod > 0,
     periodRefusedOnText: periodRefused.statusCode === 400,
+    dateItemsMatchDatabase: etdYear !== "" && yearRows.body.totalCount === dbEtdYear && blankRows.body.totalCount === dbEtdBlank,
+    dateOptionsMatchDatabase: JSON.stringify(sortedModes(dateOptions.body.columns.Q.items)) === JSON.stringify(sortedModes(dbEtd)),
+    dateItemsRefusedOnText: dateRefused.statusCode === 400,
     unchanged: JSON.stringify(before) === JSON.stringify(after),
   };
   const result = {

@@ -167,7 +167,11 @@ const postColumns: Column<PostIp>[] = [
 export const FOLLOW_UP_COLUMNS = { pre: preColumns, post: postColumns } as const;
 
 export type FollowUpRow = { id: string; purchaseOrderId: string | null; processId: string | null; cells: Record<string, Cell> };
-type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean; from?: string; to?: string };
+/**
+ * `dates` are year, month or day prefixes (`2026`, `2026-03`, `2026-03-10`) chosen in the tree of a date column and `blank`
+ * adds the rows without date; the items filter is on when there are `dates` (even none) or `blank` is true.
+ */
+type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean; from?: string; to?: string; dates?: string[]; blank?: boolean };
 type ColumnFilters = Record<string, ColumnFilter>;
 type Sort = { column: string; direction: "asc" | "desc" } | null;
 
@@ -252,10 +256,17 @@ function inPeriod(value: Cell, filter: ColumnFilter): boolean {
   return (!filter.from || value >= filter.from) && (!filter.to || value <= filter.to);
 }
 
+/** The chosen items of a date column: a date under a chosen prefix, or no date when the blank item is chosen. */
+function inDateItems(value: Cell, filter: ColumnFilter): boolean {
+  if (filter.dates === undefined && !filter.blank) return true;
+  if (value === null || value === "") return Boolean(filter.blank);
+  return filter.dates?.some(prefix => value.startsWith(prefix)) ?? false;
+}
+
 function passes(row: FollowUpRow, columns: ReadonlyMap<string, CellType>, filters: ColumnFilters): boolean {
   return Object.entries(filters).every(([key, filter]) => {
     const value = row.cells[key] ?? null;
-    if (!inPeriod(value, filter)) return false;
+    if (!inPeriod(value, filter) || !inDateItems(value, filter)) return false;
     const needle = filter.text?.trim().toLocaleLowerCase("pt-BR");
     if (needle && !searchable(value, columns.get(key) ?? "text").includes(needle)) return false;
     if (filter.values === undefined) return true;
@@ -311,10 +322,14 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).refine(value => {
   const parsed = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 });
+/** A year, a month or a day of the tree of a date column. */
+const datePrefix = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2])(-\d{2})?)?$/u)
+  .refine(value => value.length < 10 || isoDate.safeParse(value).success);
 const columnFilterSchema = z.union([
   z.string().trim().min(1).max(200).transform(value => ({ text: value }) as ColumnFilter),
   z.object({ text: z.string().trim().max(200).optional(), values: z.array(z.string().max(500)).max(500).optional(),
-    exclude: z.boolean().optional(), from: isoDate.optional(), to: isoDate.optional() }).strict()
+    exclude: z.boolean().optional(), from: isoDate.optional(), to: isoDate.optional(),
+    dates: z.array(datePrefix).max(200).optional(), blank: z.boolean().optional() }).strict()
     .refine(filter => !filter.from || !filter.to || filter.from <= filter.to),
 ]);
 const commonQuery = {
@@ -350,8 +365,9 @@ function parseFilters(raw: string | undefined, sheet: FollowUpSheet): ColumnFilt
   const parsed = z.record(columnKey, columnFilterSchema).safeParse(value);
   if (!parsed.success) return null;
   const types = new Map(FOLLOW_UP_COLUMNS[sheet].map(item => [item.key, item.type] as const));
-  // A period only makes sense on a date column.
-  return Object.entries(parsed.data).every(([key, filter]) => types.has(key) && (!(filter.from || filter.to) || types.get(key) === "date"))
+  // A period and the items of the date tree only make sense on a date column.
+  return Object.entries(parsed.data).every(([key, filter]) => types.has(key)
+    && (!(filter.from || filter.to || filter.dates !== undefined || filter.blank !== undefined) || types.get(key) === "date"))
     ? parsed.data : null;
 }
 
@@ -423,10 +439,13 @@ export async function registerFollowUpRoutes(app: FastifyInstance, pool: Pool,
       throw error;
     }
     // One calculation for every list of the block. As in a spreadsheet, each list only has the values of the rows that
-    // pass the importer, the search and the filters of the other columns; its own filter does not narrow it.
+    // pass the importer, the search and the filters of the other columns; its own chosen items do not narrow it, but the
+    // period of a date column does, because the tree only lists the dates inside De/Até.
     reply.header("Cache-Control", "no-store");
     return { sheet, columns: Object.fromEntries(keys.map(key => {
-      const others = Object.fromEntries(Object.entries(filters).filter(([column]) => column !== key));
+      const { from, to } = filters[key] ?? {};
+      const others = { ...Object.fromEntries(Object.entries(filters).filter(([column]) => column !== key)),
+        ...from || to ? { [key]: { ...from ? { from } : {}, ...to ? { to } : {} } } : {} };
       const { items, hasMore } = followUpColumnValues(sheet, selectFollowUpRows(sheet, rows, { search, filters: others }), key, OPTION_LIMIT);
       return [key, { items, hasMore }];
     })) };

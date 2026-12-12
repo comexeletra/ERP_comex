@@ -236,6 +236,70 @@ test("a period filter is refused on a column without dates and with broken dates
   }
 });
 
+test("date items keep the rows whose date starts with a chosen year, month or day, and the blanks when asked", async t => {
+  const { app } = await followUpApp(t);
+  const total = async (filters, sheet = "pre") => {
+    const response = await app.inject({ method: "GET", url: rowsUrl({ sheet, filters: JSON.stringify(filters) }) });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json().totalCount;
+  };
+  // Necessity: two lines on 2026-12-20 and one without date.
+  assert.equal(await total({ B: { dates: ["2026"] } }), 2);
+  assert.equal(await total({ B: { dates: ["2026-12"] } }), 2);
+  assert.equal(await total({ B: { dates: ["2026-12-20"] } }), 2);
+  assert.equal(await total({ B: { dates: ["2026-11", "2025"] } }), 0);
+  assert.equal(await total({ B: { dates: ["2025", "2026-12-20"] } }), 2);
+  // An empty list is a filter that chooses nothing; only the blank item chooses the rows without date.
+  assert.equal(await total({ B: { dates: [] } }), 0);
+  assert.equal(await total({ B: { blank: true } }), 1);
+  assert.equal(await total({ B: { dates: [], blank: true } }), 1);
+  assert.equal(await total({ B: { dates: ["2026"], blank: true } }), 3);
+  assert.equal(await total({ B: { blank: false } }), 3);
+  // The items and the period add up: a period never lets a row without date through.
+  assert.equal(await total({ B: { dates: ["2026"], from: "2026-12-01", to: "2026-12-31" } }), 2);
+  assert.equal(await total({ B: { dates: ["2026-12-20"], from: "2026-12-21" } }), 0);
+  assert.equal(await total({ B: { dates: ["2026"], blank: true, from: "2026-12-01" } }), 2);
+  // And they combine with the filters of other columns, and apply to the Post sheet.
+  assert.equal(await total({ B: { dates: ["2026-12"] }, T: { values: ["P-2"] } }), 0);
+  assert.equal(await total({ B: { blank: true }, T: { values: ["P-2"] } }), 1);
+  assert.equal(await total({ U: { dates: ["2026-09"] } }, "post"), 1);
+  assert.equal(await total({ U: { dates: ["2026-08"] } }, "post"), 0);
+});
+
+test("date items are refused on a column without dates, with a malformed prefix and over 200 items", async t => {
+  const { app } = await followUpApp(t);
+  const tooMany = Array.from({ length: 201 }, (_, index) => `${2000 + index}`);
+  for (const filters of [{ T: { dates: ["2026"] } }, { T: { blank: true } }, { B: { dates: ["26"] } }, { B: { dates: ["2026-1"] } },
+    { B: { dates: ["2026-13"] } }, { B: { dates: ["2026-00"] } }, { B: { dates: ["2026-02-31"] } }, { B: { dates: ["2026-12-20T00"] } },
+    { B: { dates: ["12/2026"] } }, { B: { dates: [""] } }, { B: { dates: "2026" } }, { B: { blank: "yes" } }, { B: { dates: tooMany } }]) {
+    const response = await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre", filters: JSON.stringify(filters) }) });
+    assert.equal(response.statusCode, 400, JSON.stringify(filters).slice(0, 80));
+  }
+  const accepted = await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre",
+    filters: JSON.stringify({ B: { dates: tooMany.slice(0, 200) } }) }) });
+  assert.equal(accepted.statusCode, 200, accepted.body);
+});
+
+test("the options of a date column are the dates of the rows the other filters leave, with the blank last", async t => {
+  const { app } = await followUpApp(t);
+  const get = async filters => (await app.inject({ method: "GET",
+    url: optionsUrl({ sheet: "pre", columns: "B,AJ,T", filters: JSON.stringify(filters) }) })).json().columns;
+  const all = await get({});
+  assert.deepEqual(all.B.items, [{ value: "2026-12-20", rowCount: 2 }, { value: "", rowCount: 1 }]);
+  // Its own chosen items do not narrow it, as in the other lists, so a date can be ticked again.
+  const own = await get({ B: { dates: ["2026-12"] } });
+  assert.deepEqual(own.B.items, all.B.items);
+  assert.deepEqual((await get({ B: { dates: [], blank: true } })).B.items, all.B.items);
+  // Its own period does narrow it: the list shows the dates inside De/Até, and no blank.
+  assert.deepEqual((await get({ B: { from: "2026-12-21" } })).B.items, []);
+  assert.deepEqual((await get({ B: { from: "2026-12-01", dates: ["2025"] } })).B.items, [{ value: "2026-12-20", rowCount: 2 }]);
+  // The other columns narrow it, and its items narrow the other columns.
+  assert.deepEqual((await get({ T: { values: ["P-2"] } })).B.items, [{ value: "", rowCount: 1 }]);
+  const byDate = await get({ B: { dates: ["2026"] } });
+  assert.deepEqual(byDate.T.items, [{ value: "P-1", rowCount: 2 }]);
+  assert.deepEqual((await get({ B: { blank: true } })).T.items, [{ value: "P-2", rowCount: 1 }]);
+});
+
 test("the filter options list the values of every requested column in one calculation", async t => {
   const { app, queries } = await followUpApp(t, { scopes: ["ELETRA FOR"] });
   const response = await app.inject({ method: "GET", url: optionsUrl({ sheet: "pre", columns: "G,T,AD" }) });
@@ -417,9 +481,12 @@ test("the queries of the web screen are accepted by the routes", async t => {
   const rows = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(view)}` });
   assert.equal(rows.statusCode, 200, rows.body);
   assert.deepEqual(cellsOf(rows.json()).map(cells => cells.W), ["60", "40"]);
-  // The relative periods stay in the address of the screen and never reach the API.
-  assert.ok(followUpUrlQuery(view, { O: "month:0:0" }).get("periods"));
-  assert.equal(followUpRowsQuery(view).has("periods"), false);
+  // The address of the screen is the query of the API; the date tree (prefixes and the blank) is a filter the routes read.
+  assert.equal(followUpUrlQuery(view).toString(), followUpRowsQuery(view).toString());
+  const dated = { ...view, filters: { B: { dates: ["2026-12", "2025"], blank: false, from: "2026-01-01" } } };
+  const byDate = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(dated)}` });
+  assert.equal(byDate.statusCode, 200, byDate.body);
+  assert.equal(byDate.json().totalCount, 2);
   // The lists accept the same importer, search and filters as the rows, and narrow by them.
   const scoped = await app.inject({ method: "GET", url: `/api/v1/follow-up/filter-options?${followUpOptionsQuery("pre", view)}` });
   assert.equal(scoped.statusCode, 200, scoped.body);
@@ -428,7 +495,8 @@ test("the queries of the web screen are accepted by the routes", async t => {
     const empty = { sheet, search: "", filters: {}, sort: null, page: 1 };
     const response = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(empty)}` });
     assert.equal(response.statusCode, 200, response.body);
-    const lists = FOLLOW_UP_FIELDS[sheet].filter(field => field.kind === "list").map(field => field.column);
+    // The options come for the lists and for the date columns, whose tree lists the dates the rows have.
+    const lists = FOLLOW_UP_FIELDS[sheet].filter(field => field.kind !== "text").map(field => field.column);
     const options = await app.inject({ method: "GET", url: `/api/v1/follow-up/filter-options?${followUpOptionsQuery(sheet)}` });
     assert.equal(options.statusCode, 200, options.body);
     assert.deepEqual(Object.keys(options.json().columns).sort(), [...lists].sort());
