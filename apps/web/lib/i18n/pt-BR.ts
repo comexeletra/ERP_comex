@@ -179,6 +179,8 @@ export const ptBR = {
     expand: (label: string) => `Abrir ${label}`,
     collapse: (label: string) => `Fechar ${label}`,
     rows: (count: number) => `${count} linhas`,
+    hideCalendar: "Ocultar calendário",
+    showCalendar: "Mostrar calendário",
   },
   productPicker: {
     product: "Produto",

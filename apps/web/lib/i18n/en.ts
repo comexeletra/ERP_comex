@@ -176,6 +176,8 @@ export const en: Messages = {
     expand: (label: string) => `Open ${label}`,
     collapse: (label: string) => `Close ${label}`,
     rows: (count: number) => `${count} rows`,
+    hideCalendar: "Hide calendar",
+    showCalendar: "Show calendar",
   },
   productPicker: {
     product: "Product",

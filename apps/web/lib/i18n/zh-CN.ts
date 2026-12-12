@@ -172,6 +172,8 @@ export const zhCN: Messages = {
     expand: (label: string) => `展开${label}`,
     collapse: (label: string) => `收起${label}`,
     rows: (count: number) => `${count} 行`,
+    hideCalendar: "隐藏日历",
+    showCalendar: "显示日历",
   },
   productPicker: {
     product: "产品",

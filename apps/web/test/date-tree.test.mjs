@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { buildDateTree, dateItemsFilter, dateItemsOf, dateTreeLabel, filterDateOptions, nodeState, selectedLeaves, toggleDateItems,
   withinPeriod } from "../lib/date-tree.ts";
@@ -148,4 +149,22 @@ test("the button says what is chosen, in the three languages", () => {
   assert.equal(dateTreeLabel(en, { from: "2026-03-01", to: "2026-03-31", dates: ["2026-03-10", "2026-03-17"] }, "en"),
     "03/01/2026 – 03/31/2026 · 2 items");
   assert.equal(dateTreeLabel(zhCN, { dates: ["2026", "2027"] }, "zh-CN"), zhCN.dateTree.items(2));
+});
+
+test("o calendário do filtro de data pode ser minimizado para dar mais espaço à lista", async () => {
+  for (const messages of [ptBR, en, zhCN]) {
+    assert.ok(messages.dateTree.hideCalendar.length > 0);
+    assert.ok(messages.dateTree.showCalendar.length > 0);
+    assert.notEqual(messages.dateTree.hideCalendar, messages.dateTree.showCalendar);
+  }
+  const fixed = await readFile(new URL("../components/DateRangeFixed.tsx", import.meta.url), "utf8");
+  const tree = await readFile(new URL("../components/DateTreeFilter.tsx", import.meta.url), "utf8");
+  // O De/Até continua visível; só o calendário some, e o botão diz o estado com aria-expanded.
+  assert.match(fixed, /calendarOpen = true, onToggleCalendar/u);
+  assert.match(fixed, /\{calendarOpen && <div className="date-range-calendar">/u);
+  assert.match(fixed, /aria-expanded=\{calendarOpen\}/u);
+  assert.match(fixed, /calendarOpen \? m\.dateTree\.hideCalendar : m\.dateTree\.showCalendar/u);
+  // O painel passa o estado e dá o espaço liberado à lista (classe is-compact no corpo).
+  assert.match(tree, /calendarOpen=\{calendarOpen\} onToggleCalendar=\{\(\) => setCalendarOpen\(!calendarOpen\)\}/u);
+  assert.match(tree, /date-range-body\$\{calendarOpen \? "" : " is-compact"\}/u);
 });

@@ -27,6 +27,7 @@ export default function DateTreeFilter({ value, options, today, ariaLabel, onApp
   const [open, setOpen] = useState(false);
   const [fixed, setFixed] = useState<Fixed>(fixedOf(value));
   const [items, setItems] = useState(dateItemsOf(value));
+  const [calendarOpen, setCalendarOpen] = useState(true);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [position, setPosition] = useState({ top: 0, left: 0, width: 380, maxHeight: 620 });
@@ -159,8 +160,9 @@ export default function DateTreeFilter({ value, options, today, ariaLabel, onApp
     {open && typeof document !== "undefined" && createPortal(<div className="date-range-panel" role="dialog" aria-label={ariaLabel}
       tabIndex={-1} ref={panelRef} onKeyDown={handleKeyDown}
       style={{ top: position.top, left: position.left, width: position.width, maxHeight: position.maxHeight }}>
-      <div className="date-range-body">
-        <DateRangeFixed value={fixed} today={today} onChange={setFixed} />
+      <div className={`date-range-body${calendarOpen ? "" : " is-compact"}`}>
+        <DateRangeFixed value={fixed} today={today} onChange={setFixed}
+          calendarOpen={calendarOpen} onToggleCalendar={() => setCalendarOpen(!calendarOpen)} />
         <input type="search" className="date-tree-search" ref={searchRef} aria-label={t.search} placeholder={t.searchPlaceholder}
           autoComplete="off" value={query} onChange={event => setQuery(event.target.value)} />
         <div className="date-tree" ref={treeRef} role="tree" aria-label={t.treeLabel(ariaLabel)}>

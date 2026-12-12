@@ -11,8 +11,10 @@ const monthOf = (value: string) => ({ year: Number(value.slice(0, 4)), month: Nu
  * The fixed period of the date filters: De and Até as dates and a calendar where the first click starts the period and the
  * second closes it. It starts on the month of De (or today); the parent keeps the dates.
  */
-export default function DateRangeFixed({ value, today, onChange }: {
+export default function DateRangeFixed({ value, today, onChange, calendarOpen = true, onToggleCalendar }: {
   value: { from: string; to: string }; today: string; onChange: (next: { from: string; to: string }) => void;
+  /** With onToggleCalendar a button hides the calendar (De/Até stay) so the list below gets the room. */
+  calendarOpen?: boolean; onToggleCalendar?: () => void;
 }) {
   const { m, locale } = useI18n();
   const t = m.dateRange;
@@ -40,7 +42,12 @@ export default function DateRangeFixed({ value, today, onChange }: {
       <label>{t.to}<input type="date" value={value.to} min={value.from || undefined}
         onChange={event => typed({ ...value, to: event.target.value }, event.target.value)} /></label>
     </div>
-    <div className="date-range-calendar">
+    {onToggleCalendar && <button type="button" className="date-range-collapse" aria-expanded={calendarOpen} onClick={onToggleCalendar}>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"
+        strokeLinecap="round" strokeLinejoin="round" className={calendarOpen ? "is-open" : undefined}><path d="m6 9 6 6 6-6" /></svg>
+      {calendarOpen ? m.dateTree.hideCalendar : m.dateTree.showCalendar}
+    </button>}
+    {calendarOpen && <div className="date-range-calendar">
       <div className="date-range-calendar-head">
         <button type="button" className="date-range-nav" aria-label={t.previousMonth} onClick={() => moveMonth(-1)}>
           <Icon name="prev" size={16} /></button>
@@ -60,6 +67,6 @@ export default function DateRangeFixed({ value, today, onChange }: {
         })}
       </div>
       {value.from && !value.to && <p className="date-range-hint">{t.since(formatDateRangeDay(value.from, locale))}</p>}
-    </div>
+    </div>}
   </div>;
 }
