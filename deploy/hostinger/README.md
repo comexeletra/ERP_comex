@@ -1,5 +1,25 @@
 # API ERP na VPS Hostinger
 
+## Listas do Follow Up em cascata no HML (2026-12-12)
+
+Os commits `3133d7c`, `7e6a040` e `4b87bca` fazem as listas do bloco de filtros do Follow Up seguirem os outros filtros
+(`GET /api/v1/follow-up/filter-options` passa a aceitar `search` e `filters`, e `importer` continua aceito), listam até 10000 valores por
+coluna e aceitam até 500 valores escolhidos por filtro de lista; PO, IP, Invoice e Importadora (coluna F) viram listas. Só leitura; sem
+migration (ledger 82). A web nova manda `filters` à rota, que a API do release `7106722` recusa com 400 (`INVALID_QUERY`): web e API vão juntas.
+
+Release `/opt/import-erp/apps/api/hml-release-4b87bca` (`git -c core.autocrlf=false archive HEAD:apps/api`, `api.tar` SHA-256
+`e3cfc018…0ba36`, nenhuma fonte com CR), com o `node_modules` de `hml-release-7106722` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `follow-up` (14), `shipment-lines` (21), `followup-calculations` (26), `pre-shipment-dashboard` (12),
+  `web-route-contract` (2) e `api-error-response` (2); os dois testes que importam a web rodaram no repositório.
+- **Ensaio só leitura** (`rehearse-follow-up.mjs`, contra o HML): todas as conferências anteriores iguais e a nova `optionsFollowOtherFilters`
+  (com Mode = SEA no Pós, as opções de Broker são as dos IPs marítimos do banco e a lista de Mode não é estreitada por si mesma). Primeira
+  página da Pré em 2,2 s; rajada de 5 chamadas em 10,5 s (9,0 s no release anterior); heap 97 MB.
+- **Ativação:** drop-in de 87 `z` `…-release-4b87bca.conf`; worker movido com `enable-homologation-export-worker.sh 4b87bca`. Drop-ins
+  anteriores: `/var/backups/import-erp/hml-follow-up-cascade-4b87bca-predeploy`. `/health/live` 200, `/api/v1/follow-up/rows` sem sessão 401,
+  API e worker ativos no `4b87bca`, RSS 143 MB.
+- **Rollback somente do código:** remova o drop-in `4b87bca`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `7106722`); mova o worker com `enable-homologation-export-worker.sh 7106722`. A web do Preview precisa voltar junto (`3ebaeb4`).
+
 ## Bloco de filtros do Follow Up no HML (2026-12-12)
 
 Os commits `553e19e` e `7106722` (só o script de ensaio mudou entre eles; `apps/api` é igual) dão ao filtro de coluna do Follow Up o
