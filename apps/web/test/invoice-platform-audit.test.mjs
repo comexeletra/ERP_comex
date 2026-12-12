@@ -166,5 +166,5 @@ test("the subsection texts exist in the three languages", () => {
     assert.equal(typeof dictionary.newRecord.auditOnly, "string");
     assert.equal(typeof dictionary.processDirectory.auditInvoice, "string");
   }
-  assert.equal(ptBR.invoiceAudit.platform.sheet.poSourceValue, "POs da plataforma (HML)");
+  assert.equal(ptBR.invoiceAudit.platform.sheet.poSourceValue, "POs da plataforma");
 });

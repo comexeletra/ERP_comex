@@ -1203,7 +1203,7 @@ export const en: Messages = {
       bulkAcceptSplit: "Split by the PO balance (all)",
       sheet: {
         poSource: "PO source",
-        poSourceValue: "Platform POs (HML)",
+        poSourceValue: "Platform POs",
         systemIp: "IP in the system",
         destinationValue: (po: string, line: number, quantity: string) => `PO ${po}, item ${line}: ${quantity}`,
         splitByBalance: "Split by the balance of the platform POs",
@@ -1688,7 +1688,7 @@ export const en: Messages = {
     },
     loadFailed: "Could not load the queue.",
     title: "Event queue",
-    intro: "Read-only monitor. Payloads and error messages are not shown.",
+    intro: "Read-only monitor. Event contents and error messages are not shown.",
     refresh: "Refresh",
     loading: "Loading queue…",
     ready: "Ready",
@@ -1698,7 +1698,7 @@ export const en: Messages = {
     published: "Published",
     oldest: (date: string) => `Oldest unpublished event: ${date}.`,
     noneOldest: "none",
-    noConsumer: "There is no operational outbox consumer yet. Ready events stay in the queue until that step is implemented.",
+    noConsumer: "Ready events stay in the queue until they are processed. Processing is not active yet.",
     listTitle: "Up to 50 oldest unpublished events",
     empty: "No unpublished events.",
     occurredAt: "Occurred at",
@@ -3395,7 +3395,7 @@ export const en: Messages = {
     },
     process: {
       heading: "The import process, stage by stage",
-      lead: "An import goes through six stages. T0 to T2 are the information and purchasing flow, from Brazil to China; T3 to T5, the physical flow of the cargo, from China to Brazil. Choose a stage and follow the steps: each one shows, on homologation prints, where the stage is recorded and followed.",
+      lead: "An import goes through six stages. T0 to T2 are the information and purchasing flow, from Brazil to China; T3 to T5, the physical flow of the cargo, from China to Brazil. Choose a stage and follow the steps: each one shows, on screen prints, where the stage is recorded and followed.",
       name: "import flow",
       listLabel: "Process stages",
       owner: "Owner",
@@ -3464,7 +3464,7 @@ export const en: Messages = {
     },
     screens: {
       heading: "The screens day to day",
-      lead: "Choose a screen and follow the step-by-step. The images are prints from the homologation environment; the animated highlight shows where to act at each step. Click the image to see it full size.",
+      lead: "Choose a screen and follow the step-by-step. The images are screen prints; the animated highlight shows where to act at each step. Click the image to see it full size.",
       listLabel: "Platform screens",
       stages: "Stages",
       everyStage: "Used in every stage",
@@ -3476,7 +3476,7 @@ export const en: Messages = {
       previousStep: "Previous step",
       nextStep: "Next step",
       stepOf: (step: number, total: number) => `Step ${step} of ${total}`,
-      figure: (name: string, step: number) => `Print of the ${name} screen in homologation, step ${step}.`,
+      figure: (name: string, step: number) => `Print of the ${name} screen, step ${step}.`,
       enlarge: "Open the image full size",
       items: {
         preShipment: {

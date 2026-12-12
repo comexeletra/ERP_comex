@@ -1206,7 +1206,7 @@ export const ptBR = {
       bulkAcceptSplit: "Dividir pelo saldo das POs (todas)",
       sheet: {
         poSource: "Fonte das POs",
-        poSourceValue: "POs da plataforma (HML)",
+        poSourceValue: "POs da plataforma",
         systemIp: "IP no sistema",
         destinationValue: (po: string, line: number, quantity: string) => `PO ${po}, item ${line}: ${quantity}`,
         splitByBalance: "Dividida pelo saldo das POs da plataforma",
@@ -1691,7 +1691,7 @@ export const ptBR = {
     },
     loadFailed: "Não foi possível carregar a fila.",
     title: "Fila de eventos",
-    intro: "Monitor somente de leitura. Payloads e mensagens de erro não são exibidos.",
+    intro: "Monitor somente de leitura. O conteúdo dos eventos e as mensagens de erro não são exibidos.",
     refresh: "Atualizar",
     loading: "Carregando fila…",
     ready: "Prontos",
@@ -1701,7 +1701,7 @@ export const ptBR = {
     published: "Publicados",
     oldest: (date: string) => `Evento não publicado mais antigo: ${date}.`,
     noneOldest: "nenhum",
-    noConsumer: "Ainda não há consumidor operacional da outbox. Eventos prontos permanecem na fila até essa etapa ser implementada.",
+    noConsumer: "Os eventos prontos ficam na fila até serem processados. O processamento ainda não está ativo.",
     listTitle: "Até 50 eventos não publicados mais antigos",
     empty: "Nenhum evento não publicado.",
     occurredAt: "Ocorrido em",
@@ -3398,7 +3398,7 @@ export const ptBR = {
     },
     process: {
       heading: "O processo de importação, etapa por etapa",
-      lead: "Uma importação passa por seis etapas. T0 a T2 formam o fluxo de informação e compra, do Brasil para a China; T3 a T5, o fluxo físico da carga, da China para o Brasil. Escolha uma etapa e siga o passo a passo: cada passo mostra, nos prints da homologação, onde a etapa é registrada e acompanhada.",
+      lead: "Uma importação passa por seis etapas. T0 a T2 formam o fluxo de informação e compra, do Brasil para a China; T3 a T5, o fluxo físico da carga, da China para o Brasil. Escolha uma etapa e siga o passo a passo: cada passo mostra, nos prints das telas, onde a etapa é registrada e acompanhada.",
       name: "fluxo de importação",
       listLabel: "Etapas do processo",
       owner: "Responsável",
@@ -3467,7 +3467,7 @@ export const ptBR = {
     },
     screens: {
       heading: "As telas no dia a dia",
-      lead: "Escolha uma tela e siga o passo a passo. As imagens são prints da homologação; o destaque animado mostra onde agir em cada passo. Clique na imagem para vê-la em tamanho real.",
+      lead: "Escolha uma tela e siga o passo a passo. As imagens são prints das telas; o destaque animado mostra onde agir em cada passo. Clique na imagem para vê-la em tamanho real.",
       listLabel: "Telas da plataforma",
       stages: "Etapas",
       everyStage: "Usada em todas as etapas",
@@ -3479,7 +3479,7 @@ export const ptBR = {
       previousStep: "Passo anterior",
       nextStep: "Próximo passo",
       stepOf: (step: number, total: number) => `Passo ${step} de ${total}`,
-      figure: (name: string, step: number) => `Print da tela ${name} na homologação, passo ${step}.`,
+      figure: (name: string, step: number) => `Print da tela ${name}, passo ${step}.`,
       enlarge: "Abrir a imagem em tamanho real",
       items: {
         preShipment: {

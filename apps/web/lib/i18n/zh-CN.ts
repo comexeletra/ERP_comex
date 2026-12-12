@@ -1199,7 +1199,7 @@ export const zhCN: Messages = {
       bulkAcceptSplit: "按 PO 余量拆分（全部）",
       sheet: {
         poSource: "PO 来源",
-        poSourceValue: "平台 PO（HML）",
+        poSourceValue: "平台 PO",
         systemIp: "系统中的 IP",
         destinationValue: (po: string, line: number, quantity: string) => `PO ${po}，第 ${line} 项：${quantity}`,
         splitByBalance: "按平台 PO 余量拆分",
@@ -1684,7 +1684,7 @@ export const zhCN: Messages = {
     },
     loadFailed: "无法加载队列。",
     title: "事件队列",
-    intro: "只读监控。不显示载荷和错误信息。",
+    intro: "只读监控。不显示事件内容和错误信息。",
     refresh: "刷新",
     loading: "正在加载队列…",
     ready: "就绪",
@@ -1694,7 +1694,7 @@ export const zhCN: Messages = {
     published: "已发布",
     oldest: (date: string) => `最早的未发布事件：${date}。`,
     noneOldest: "无",
-    noConsumer: "目前尚无 outbox 业务消费者。就绪事件会保留在队列中，直到该环节实现。",
+    noConsumer: "就绪事件会保留在队列中，直到被处理。处理功能尚未启用。",
     listTitle: "最早的 50 个未发布事件",
     empty: "没有未发布的事件。",
     occurredAt: "发生时间",
@@ -3390,7 +3390,7 @@ export const zhCN: Messages = {
     },
     process: {
       heading: "进口流程，逐个阶段",
-      lead: "一次进口经过六个阶段。T0 至 T2 是从巴西到中国的信息与采购流程；T3 至 T5 是从中国到巴西的货物实物流程。请选择一个阶段并按步骤操作：每一步都在测试环境截图中显示该阶段在哪里登记和跟踪。",
+      lead: "一次进口经过六个阶段。T0 至 T2 是从巴西到中国的信息与采购流程；T3 至 T5 是从中国到巴西的货物实物流程。请选择一个阶段并按步骤操作：每一步都在页面截图中显示该阶段在哪里登记和跟踪。",
       name: "进口流程",
       listLabel: "流程阶段",
       owner: "负责人",
@@ -3459,7 +3459,7 @@ export const zhCN: Messages = {
     },
     screens: {
       heading: "日常使用的页面",
-      lead: "选择一个页面并按步骤操作。图片为测试环境的截图；动画高亮显示每一步需要操作的位置。点击图片可查看原始大小。",
+      lead: "选择一个页面并按步骤操作。图片为页面截图；动画高亮显示每一步需要操作的位置。点击图片可查看原始大小。",
       listLabel: "平台页面",
       stages: "阶段",
       everyStage: "用于所有阶段",
@@ -3471,7 +3471,7 @@ export const zhCN: Messages = {
       previousStep: "上一步",
       nextStep: "下一步",
       stepOf: (step: number, total: number) => `第 ${step} 步，共 ${total} 步`,
-      figure: (name: string, step: number) => `测试环境中“${name}”页面的截图，第 ${step} 步。`,
+      figure: (name: string, step: number) => `“${name}”页面的截图，第 ${step} 步。`,
       enlarge: "查看原始大小的图片",
       items: {
         preShipment: {

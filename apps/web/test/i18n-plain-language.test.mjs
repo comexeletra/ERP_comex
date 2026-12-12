@@ -26,6 +26,11 @@ const dictionaries = { "pt-BR": ptBR, en, "zh-CN": zhCN };
 /** Words that belong to the team, not to the person using the screen. */
 const internalTerms = [
   { name: "API", pattern: /\bAPI\b/u },
+  { name: "HML", pattern: /\bHML\b/u },
+  { name: "outbox", pattern: /\boutbox\b/iu },
+  { name: "payload", pattern: /\bpayloads?\b|载荷/iu },
+  // The test environment is the team's concern: a screen print is just a print of the screen.
+  { name: "test environment", pattern: /\bna homologação\b|prints? d[ae]s? homologação|in homologation|homologation (prints|environment)|测试环境/iu },
 ];
 
 for (const [locale, dictionary] of Object.entries(dictionaries)) {
