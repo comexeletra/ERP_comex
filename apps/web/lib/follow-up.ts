@@ -15,7 +15,7 @@ export const FOLLOW_UP_PAGE_SIZE = 50;
  * `id` names the label in the dictionaries.
  */
 export type FollowUpFieldKind = "text" | "list" | "period";
-export type FollowUpFieldId = "po" | "ip" | "invoice" | "productCode" | "demand" | "priority" | "purpose" | "supplier" | "mode"
+export type FollowUpFieldId = "importer" | "po" | "ip" | "invoice" | "productCode" | "demand" | "priority" | "purpose" | "supplier" | "mode"
   | "broker" | "group" | "eta" | "etd" | "blDate" | "scApprovalDate" | "poDate" | "poApprovalDate" | "poSentDate" | "arrival"
   | "deliveryDate";
 export type FollowUpField = { id: FollowUpFieldId; kind: FollowUpFieldKind; column: string };
@@ -23,18 +23,18 @@ const field = (id: FollowUpFieldId, kind: FollowUpFieldKind, column: string): Fo
 
 /** The fields of each sheet in the order of the block: texts, lists and periods. The Post sheet only has the IP columns. */
 export const FOLLOW_UP_FIELDS: Record<FollowUpSheet, readonly FollowUpField[]> = {
-  pre: [field("po", "list", "N"), field("ip", "list", "AB"), field("invoice", "list", "AL"), field("productCode", "text", "T"),
+  pre: [field("importer", "list", "F"), field("po", "list", "N"), field("ip", "list", "AB"), field("invoice", "list", "AL"), field("productCode", "text", "T"),
     field("demand", "list", "G"), field("priority", "list", "C"), field("purpose", "list", "K"), field("supplier", "list", "R"),
     field("mode", "list", "AD"), field("broker", "list", "AF"), field("group", "list", "BE"),
     field("eta", "period", "AJ"), field("etd", "period", "AI"), field("blDate", "period", "AN"),
     field("scApprovalDate", "period", "J"), field("poDate", "period", "O"), field("poApprovalDate", "period", "P"),
     field("poSentDate", "period", "Q"), field("arrival", "period", "AO"), field("deliveryDate", "period", "AX")],
-  post: [field("ip", "list", "B"), field("invoice", "list", "H"), field("priority", "list", "C"), field("supplier", "list", "G"),
+  post: [field("importer", "list", "F"), field("ip", "list", "B"), field("invoice", "list", "H"), field("priority", "list", "C"), field("supplier", "list", "G"),
     field("mode", "list", "K"), field("broker", "list", "O"), field("eta", "period", "S"), field("etd", "period", "Q"),
     field("blDate", "period", "U"), field("arrival", "period", "AC"), field("deliveryDate", "period", "AN")],
 };
 
-export type FollowUpView = { sheet: FollowUpSheet; importer: string; search: string; filters: ColumnFilters; sort: ColumnSort;
+export type FollowUpView = { sheet: FollowUpSheet; search: string; filters: ColumnFilters; sort: ColumnSort;
   page: number };
 export type FollowUpCellType = "text" | "date" | "number";
 export type FollowUpColumn = { key: string; header: string; type: FollowUpCellType; calculated: boolean };
@@ -43,9 +43,8 @@ export type FollowUpRow = { id: string; purchaseOrderId: string | null; processI
 export type FollowUpResult = { sheet: FollowUpSheet; page: number; pageSize: number; totalCount: number;
   columns: FollowUpColumn[]; items: FollowUpRow[] };
 
-function common(view: Pick<FollowUpView, "sheet" | "importer" | "search" | "filters">) {
+function common(view: Pick<FollowUpView, "sheet" | "search" | "filters">) {
   const params = new URLSearchParams({ sheet: view.sheet });
-  if (view.importer) params.set("importer", view.importer);
   if (view.search.trim()) params.set("search", view.search.trim());
   if (Object.keys(view.filters).length) params.set("filters", JSON.stringify(view.filters));
   return params;
@@ -61,13 +60,13 @@ export function followUpRowsQuery(view: FollowUpView): URLSearchParams {
 
 /**
  * The options of every list field of the sheet, in one request: `GET /api/v1/follow-up/filter-options`. Given the
- * importer, the search and the filters being edited, each list only has the values left by the other fields, as the
+ * search and the filters being edited, each list only has the values left by the other fields, as the
  * column filters of a spreadsheet do.
  */
-export function followUpOptionsQuery(sheet: FollowUpSheet, scope: Pick<FollowUpView, "importer" | "search" | "filters"> =
-  { importer: "", search: "", filters: {} }): URLSearchParams {
+export function followUpOptionsQuery(sheet: FollowUpSheet, scope: Pick<FollowUpView, "search" | "filters"> =
+  { search: "", filters: {} }): URLSearchParams {
   const columns = FOLLOW_UP_FIELDS[sheet].filter(item => item.kind === "list").map(item => item.column);
-  const params = common({ sheet, importer: scope.importer, search: scope.search, filters: scope.filters });
+  const params = common({ sheet, search: scope.search, filters: scope.filters });
   params.set("columns", columns.join(","));
   return params;
 }
@@ -109,9 +108,9 @@ export const withFieldValues = (filters: ColumnFilters, column: string, values: 
 export const withFieldPeriod = (filters: ColumnFilters, column: string, from: string, to: string) =>
   withFilter(filters, column, { ...from ? { from } : {}, ...to ? { to } : {} });
 
-/** Number of filters the block applies: the importer, the search and each column with a filter. */
-export function followUpFilterCount(view: Pick<FollowUpView, "importer" | "search" | "filters">): number {
-  return Object.values(view.filters).filter(isActive).length + (view.importer ? 1 : 0) + (view.search.trim() ? 1 : 0);
+/** Number of filters the block applies: the search and each column with a filter (the importer is the list of column F). */
+export function followUpFilterCount(view: Pick<FollowUpView, "search" | "filters">): number {
+  return Object.values(view.filters).filter(isActive).length + (view.search.trim() ? 1 : 0);
 }
 
 /** The sort after a click on a column title: ascending, then descending, then none; another column starts ascending. */
@@ -127,6 +126,15 @@ export function followUpCellLink(sheet: FollowUpSheet, column: string, row: Foll
   return column === ipColumn && row.processId ? `/processes/${row.processId}` : null;
 }
 
+/**
+ * Links made when the importer was a field of its own carry `importer=`: it is now the list of column F ("Importer" in
+ * both sheets), so the link keeps its meaning unless it already has a filter on that column.
+ */
+export function withLegacyImporter(params: URLSearchParams, filters: ColumnFilters): ColumnFilters {
+  const importer = params.get("importer");
+  return importer && !filters.F ? withFieldValues(filters, "F", [importer]) : filters;
+}
+
 /** The view kept in the address; unknown or broken values fall back to the first page of the Pre sheet. */
 export function readFollowUpView(params: URLSearchParams, filters: ColumnFilters): FollowUpView {
   const sheet = params.get("sheet");
@@ -135,7 +143,7 @@ export function readFollowUpView(params: URLSearchParams, filters: ColumnFilters
   const direction = params.get("sortDirection");
   return {
     sheet: FOLLOW_UP_SHEETS.find(value => value === sheet) ?? "pre",
-    importer: params.get("importer") ?? "", search: params.get("search") ?? "", filters,
+    search: params.get("search") ?? "", filters,
     sort: column && /^[A-Z]{1,2}$/u.test(column) && (direction === "asc" || direction === "desc") ? { column, direction } : null,
     page: Number.isSafeInteger(page) && page > 0 ? page : 1,
   };

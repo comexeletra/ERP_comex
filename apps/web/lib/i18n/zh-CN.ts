@@ -2667,7 +2667,7 @@ export const zhCN: Messages = {
     optionsFailed: "无法加载筛选列表的选项。",
     sortBy: (column: string, header: string) => `按 ${column} 列 ${header} 排序`,
     fields: {
-      po: "PO", ip: "IP", invoice: "发票", productCode: "产品代码", demand: "需求", priority: "优先级",
+      importer: "进口商", po: "PO", ip: "IP", invoice: "发票", productCode: "产品代码", demand: "需求", priority: "优先级",
       purpose: "用途", supplier: "供应商", mode: "运输方式", broker: "报关代理", group: "产品组", eta: "ETA", etd: "ETD",
       blDate: "提单日期", scApprovalDate: "SC 批准日期", poDate: "PO 日期", poApprovalDate: "PO 批准日期",
       poSentDate: "PO 发送日期", arrival: "到港日期", deliveryDate: "交付日期",

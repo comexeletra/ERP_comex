@@ -9,22 +9,21 @@ import DateRangeFilter from "./DateRangeFilter";
 import E2eCollapsible from "./E2eCollapsible";
 import { useI18n } from "./I18nProvider";
 import { MultiSelectFilter } from "./MultiSelectFilter";
-import { SearchableSelect } from "./SearchableSelect";
 
-type Draft = { importer: string; search: string };
+type Draft = { search: string };
 
 /**
- * The filter block of the Follow Up (docs/PLANO_FOLLOW_UP_FILTROS.md): the importer, the general search and one field
- * per main column of the sheet. Texts and lists wait for Apply; a period applies at once, as in the Pre-shipment panel.
+ * The filter block of the Follow Up (docs/PLANO_FOLLOW_UP_FILTROS.md): the general search and one field per main column
+ * of the sheet, the importer among them. Texts and lists wait for Apply; a period applies at once, as in the Pre-shipment panel.
  * Every field writes the column filter of its column, so the API reads the block as it reads the column filters.
  */
-export default function FollowUpFilters({ sheet, importers, draft, onDraft, filters, onFilters, periods, options, optionsFailed,
+export default function FollowUpFilters({ sheet, draft, onDraft, filters, onFilters, periods, options, optionsFailed,
   applied, today, onSubmit, onClear, onPeriod }: {
-  sheet: FollowUpSheet; importers: string[]; draft: Draft; onDraft: (draft: Draft) => void;
+  sheet: FollowUpSheet; draft: Draft; onDraft: (draft: Draft) => void;
   filters: ColumnFilters; onFilters: (filters: ColumnFilters) => void; periods: Record<string, string>;
   options: FollowUpOptions["columns"] | undefined; optionsFailed: boolean;
   /** The applied view: the counter shows what the table is using, not what is being typed. */
-  applied: { importer: string; search: string; filters: ColumnFilters };
+  applied: { search: string; filters: ColumnFilters };
   today: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onClear: () => void;
   onPeriod: (column: string, value: DateRangeValue) => void;
 }) {
@@ -55,9 +54,6 @@ export default function FollowUpFilters({ sheet, importers, draft, onDraft, filt
   return <E2eCollapsible title={t.filtersTitle} storageKey="erp-comex-follow-up-filters-collapsed" icon="filter"
     activeCount={followUpFilterCount(applied)}>
     <form className="portfolio-filter product-lines-filter e2e-overview-filters" aria-label={t.filtersTitle} onSubmit={onSubmit}>
-      <label>{m.processDirectory.importer}<SearchableSelect ariaLabel={m.processDirectory.importer} placeholder={s.allInScope}
-        value={draft.importer} onChange={importer => onDraft({ ...draft, importer })}
-        options={importers.map(code => ({ value: code, label: code }))} /></label>
       <label>{s.search}<input value={draft.search} placeholder={s.searchPlaceholder} maxLength={160}
         onChange={event => onDraft({ ...draft, search: event.target.value })} /></label>
       {FOLLOW_UP_FIELDS[sheet].map(renderField)}

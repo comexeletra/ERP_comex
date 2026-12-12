@@ -13,15 +13,13 @@ import { formatUsDate } from "../../lib/date-format";
 import { formatRelativeSpec, parseRelativeSpec, resolveDateRange, type DateRangeValue } from "../../lib/date-range";
 import { e2eToday } from "../../lib/e2e-analysis";
 import { FOLLOW_UP_FIELDS, FOLLOW_UP_SHEETS, followUpCellLink, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
-  nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldValues, type FollowUpCellType, type FollowUpOptions,
+  nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldValues, withLegacyImporter, type FollowUpCellType, type FollowUpOptions,
   type FollowUpResult, type FollowUpSheet, type FollowUpView } from "../../lib/follow-up";
 import { formatCount } from "../../lib/format-count";
 import { effectiveSelection } from "../../lib/multi-select";
 
-type Importer = { code: string };
-
 const fetchDelayMs = 250;
-const initialView: FollowUpView = { sheet: "pre", importer: "", search: "", filters: {}, sort: null, page: 1 };
+const initialView: FollowUpView = { sheet: "pre", search: "", filters: {}, sort: null, page: 1 };
 
 /** The relative periods of the address that still name a period field of the sheet, with their dates counted from today. */
 function resolvePeriods(sheet: FollowUpSheet, filters: ColumnFilters, periods: Record<string, string>, today: string) {
@@ -63,12 +61,11 @@ export default function FollowUpPage() {
   const s = m.sourceAudit;
   const [ready, setReady] = useState(false);
   const [view, setView] = useState<FollowUpView>(initialView);
-  const [draft, setDraft] = useState({ importer: "", search: "" });
+  const [draft, setDraft] = useState({ search: "" });
   const [draftFilters, setDraftFilters] = useState<ColumnFilters>({});
   const [periods, setPeriods] = useState<Record<string, string>>({});
   const [options, setOptions] = useState<FollowUpOptions>();
   const [optionsFailed, setOptionsFailed] = useState(false);
-  const [importers, setImporters] = useState<Importer[]>([]);
   const [result, setResult] = useState<FollowUpResult>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
@@ -77,18 +74,14 @@ export default function FollowUpPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const read = readFollowUpView(params, readColumnFilters(params.get("filters")));
+    const read = readFollowUpView(params, withLegacyImporter(params, readColumnFilters(params.get("filters"))));
     // A relative period from a link counts from today, not from the day the link was made.
     const resolved = resolvePeriods(read.sheet, read.filters, readFollowUpPeriods(params), e2eToday());
     const state = { ...read, filters: resolved.filters };
     setView(state); setPeriods(resolved.periods);
-    setDraft({ importer: state.importer, search: state.search });
+    setDraft({ search: state.search });
     setDraftFilters(state.filters);
     setReady(true);
-    apiFetch("/api/v1/importers", { cache: "no-store" }).then(async response => {
-      if (!response.ok) return;
-      setImporters((await response.json() as { items: Importer[] }).items);
-    }).catch(() => undefined);
   }, []);
 
   // Every request calculates all the rows: a burst of clicks settles into one.
@@ -115,7 +108,7 @@ export default function FollowUpPage() {
   // The lists of the filter block come in one request and follow what is being edited in the block, as the filters of a
   // spreadsheet: each list only has the values left by the other fields. The old lists stay until the new ones arrive.
   const optionsQuery = useDebouncedValue(ready ? followUpOptionsQuery(view.sheet,
-    { importer: draft.importer, search: draft.search.trim(), filters: activeColumnFilters(draftFilters) }).toString() : "", fetchDelayMs);
+    { search: draft.search.trim(), filters: activeColumnFilters(draftFilters) }).toString() : "", fetchDelayMs);
   useEffect(() => {
     if (!optionsQuery) return undefined;
     const controller = new AbortController();
@@ -137,10 +130,10 @@ export default function FollowUpPage() {
     event.preventDefault();
     const filters = effectiveFilters(draftFilters, options);
     setDraftFilters(filters);
-    show({ ...view, importer: draft.importer, search: draft.search.trim(), filters, page: 1 });
+    show({ ...view, search: draft.search.trim(), filters, page: 1 });
   }
   function clearFilters() {
-    setDraft({ importer: "", search: "" }); setDraftFilters({});
+    setDraft({ search: "" }); setDraftFilters({});
     show({ ...initialView, sheet: view.sheet }, {});
   }
   function changeSheet(sheet: FollowUpSheet) {
@@ -186,7 +179,7 @@ export default function FollowUpPage() {
     </section>
 
     <div id="follow-up-panel" role="tabpanel" aria-labelledby={`follow-up-tab-${view.sheet}`} tabIndex={0}>
-      <FollowUpFilters sheet={view.sheet} importers={importers.map(importer => importer.code)} draft={draft} onDraft={setDraft}
+      <FollowUpFilters sheet={view.sheet} draft={draft} onDraft={setDraft}
         filters={draftFilters} onFilters={setDraftFilters} periods={periods} options={options?.columns} optionsFailed={optionsFailed}
         applied={view} today={e2eToday()} onSubmit={applyFilters} onClear={clearFilters} onPeriod={applyPeriod} />
 

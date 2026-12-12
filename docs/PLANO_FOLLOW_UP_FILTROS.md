@@ -12,7 +12,7 @@ do End to End, com os campos principais do dia a dia. A tela fica mais limpa e o
 1. Sai a linha de filtros do cabeçalho da tabela (`source-grid-filters`) e o `ColumnFilterPopover` desta tela. O
    componente continua na Auditoria da planilha.
 2. Entra um bloco recolhível (`E2eCollapsible`, com contador de filtros ativos, preferência guardada no navegador),
-   acima da tabela, no lugar do card de Importadora e Busca. Importadora e Busca geral continuam no bloco.
+   acima da tabela, no lugar do card de Importadora e Busca. A Busca geral continua no bloco. A Importadora é um campo de lista como os outros (coluna F, `Importer`, nas duas abas), o primeiro do bloco, sem tratamento à parte; links antigos com `importer=` viram o filtro dessa coluna.
 3. Campos da aba **Pré Embarque**, nesta ordem (coluna da planilha entre parênteses):
    - texto: Product Code (T);
    - lista: PO (N), IP (AB), Invoice (AL), Demand (G), Prioridade (C), Finalidade (K), Supplier (R), Mode (AD), Broker (AF), Group (BE);
@@ -35,9 +35,9 @@ do End to End, com os campos principais do dia a dia. A tela fica mais limpa e o
 10. A rota `GET /follow-up/column-values` perde o consumidor e é removida junto com os testes dela, e `followUpValuesQuery` sai de `lib/follow-up.ts`.
 11. Textos nos três dicionários (pt-BR, en, zh-CN). Cabeçalhos do Excel continuam em inglês.
 12. **Listas em cascata (pedido do usuário em 2026-12-12), como os filtros de coluna do Excel e os segmentadores do
-    Power BI.** Cada lista só traz os valores das linhas que passam pela Importadora, pela Busca e pelos filtros dos
-    *outros* campos; o próprio filtro da lista não a restringe, para dar para ampliar a escolha. As contagens seguem
-    a mesma regra. A rota `filter-options` aceita `importer`, `search` e `filters` (os da rota `rows`, sem página e
+    Power BI.** Cada lista só traz os valores das linhas que passam pela Busca e pelos filtros dos *outros* campos
+    (a Importadora é um deles); o próprio filtro da lista não a restringe, para dar para ampliar a escolha. As contagens seguem
+    a mesma regra. A rota `filter-options` aceita `search` e `filters` (os da rota `rows`, sem página e
     ordem), e a tela os envia com o que está sendo editado, sem esperar o Aplicar, depois de a pessoa parar de clicar;
     as listas antigas ficam na tela até as novas chegarem. PO, IP e Invoice são listas com pesquisa (até 10000 valores
     por coluna; até 500 valores escolhidos por filtro de lista).
@@ -56,7 +56,7 @@ do End to End, com os campos principais do dia a dia. A tela fica mais limpa e o
 
 - Teste da API: filtro `from`/`to` (só início, só fim, intervalo, linha sem data fora, coluna que não é de data → 400).
 - Teste da API: `filter-options` devolve os valores e a contagem de cada lista da aba, respeita o escopo de
-  importadoras e se restringe pela importadora, pela busca e pelos filtros das outras colunas, nunca pelo da própria.
+  importadoras e se restringe pela busca e pelos filtros das outras colunas (a Importadora inclusive), nunca pelo da própria.
 - Teste da web: montagem dos filtros do bloco a partir dos campos de cada aba, `periods` na URL e leitura de links
   antigos; ciclo da ordenação.
 - Teste de contrato web × API: a tela chama `rows` e `filter-options` com os parâmetros aceitos pela API.

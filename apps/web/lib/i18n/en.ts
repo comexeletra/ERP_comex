@@ -2671,7 +2671,7 @@ export const en: Messages = {
     optionsFailed: "The options of the filter lists could not be loaded.",
     sortBy: (column: string, header: string) => `Sort by column ${column} ${header}`,
     fields: {
-      po: "PO", ip: "IP", invoice: "Invoice", productCode: "Product Code", demand: "Demand", priority: "Priority",
+      importer: "Importer", po: "PO", ip: "IP", invoice: "Invoice", productCode: "Product Code", demand: "Demand", priority: "Priority",
       purpose: "Purpose", supplier: "Supplier", mode: "Mode", broker: "Broker", group: "Group", eta: "ETA", etd: "ETD",
       blDate: "BL Date", scApprovalDate: "SC Appr. Date", poDate: "PO Date", poApprovalDate: "PO Appr. Date",
       poSentDate: "PO Sent Date", arrival: "Arrival", deliveryDate: "Delivery Date",

@@ -284,6 +284,17 @@ test("the options of each column follow the other filters, search and importer, 
     Array.isArray(param) && param.length === 1 && param[0] === "ELETRA FOR"));
 });
 
+test("the Importer is a list like the others: narrowed by the other filters and not by its own", async t => {
+  const { app } = await followUpApp(t);
+  const get = async filters => (await app.inject({ method: "GET",
+    url: optionsUrl({ sheet: "pre", columns: "F,T", filters: JSON.stringify(filters) }) })).json().columns;
+  const byProduct = await get({ T: { values: ["P-2"] } });
+  assert.deepEqual(byProduct.F.items, [{ value: "ELETRA MATRIZ", rowCount: 1 }]);
+  const byImporter = await get({ F: { values: ["ELETRA FOR"], exclude: false } });
+  assert.deepEqual(byImporter.T.items, []);
+  assert.deepEqual(byImporter.F.items, [{ value: "ELETRA MATRIZ", rowCount: 3 }]);
+});
+
 test("the filter options refuse missing, malformed and unknown columns and broken filters", async t => {
   const { app } = await followUpApp(t);
   for (const query of [{ sheet: "pre" }, { sheet: "pre", columns: "" }, { sheet: "pre", columns: "g" },
@@ -357,7 +368,7 @@ test("historical invoices keep their total without a currency", async t => {
 });
 
 // What each filter field of the block shows: the column header it points to in the spreadsheet.
-const fieldHeaders = { po: "PO Totvs", ip: "IP Number", invoice: "Invoice", productCode: "Product Code", demand: "Demand",
+const fieldHeaders = { importer: "Importer", po: "PO Totvs", ip: "IP Number", invoice: "Invoice", productCode: "Product Code", demand: "Demand",
   priority: "Priority", purpose: "Finalidade", supplier: "Supplier", mode: "Mode", broker: "Broker", group: "Group", eta: "ETA",
   etd: "ETD", blDate: "BL Date", scApprovalDate: "SC Appr. Date", poDate: "PO Date", poApprovalDate: "PO Appr. Date",
   poSentDate: "PO Sent Date", arrival: "Arrival", deliveryDate: "Delivery Date" };
@@ -378,7 +389,7 @@ test("every filter field of the screen points to a column of its sheet with the 
 test("the queries of the web screen are accepted by the routes", async t => {
   const { followUpRowsQuery, followUpOptionsQuery, followUpUrlQuery, FOLLOW_UP_FIELDS } = await import("../../web/lib/follow-up.ts");
   const { app } = await followUpApp(t);
-  const view = { sheet: "pre", importer: "ELETRA MATRIZ", search: "P-", filters: { T: { values: ["P-1"], exclude: false },
+  const view = { sheet: "pre", search: "P-", filters: { F: { values: ["ELETRA MATRIZ"], exclude: false }, T: { values: ["P-1"], exclude: false },
     U: { text: "med" }, O: { from: "2026-06-01", to: "2026-06-30" } }, sort: { column: "W", direction: "desc" }, page: 1 };
   const rows = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(view)}` });
   assert.equal(rows.statusCode, 200, rows.body);
@@ -391,7 +402,7 @@ test("the queries of the web screen are accepted by the routes", async t => {
   assert.equal(scoped.statusCode, 200, scoped.body);
   assert.deepEqual(scoped.json().columns.G.items, [{ value: "MTS", rowCount: 2 }]);
   for (const sheet of ["pre", "post"]) {
-    const empty = { sheet, importer: "", search: "", filters: {}, sort: null, page: 1 };
+    const empty = { sheet, search: "", filters: {}, sort: null, page: 1 };
     const response = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(empty)}` });
     assert.equal(response.statusCode, 200, response.body);
     const lists = FOLLOW_UP_FIELDS[sheet].filter(field => field.kind === "list").map(field => field.column);
