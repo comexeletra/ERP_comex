@@ -100,7 +100,7 @@ const webRoutes = [
   ["GET", "/api/v1/quality/current"], ["POST", "/api/v1/quality/current/waivers"],
   ["POST", "/api/v1/quality/current/waivers/:id/revoke"], ["POST", "/api/v1/quality/current/fixes"],
   ["GET", "/api/v1/source-rows"], ["GET", "/api/v1/source-rows/column-values"],
-  ["GET", "/api/v1/follow-up/rows"], ["GET", "/api/v1/follow-up/column-values"],
+  ["GET", "/api/v1/follow-up/rows"], ["GET", "/api/v1/follow-up/filter-options"],
   ["GET", "/api/v1/reports/summary"],
   ["GET", "/api/v1/reports/pre-shipment/summary"], ["GET", "/api/v1/reports/pre-shipment/lines"],
   ["GET", "/api/v1/reports/pre-shipment/filter-options"],

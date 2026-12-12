@@ -1,33 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import ColumnFilterPopover, { columnFilterPosition, type FilterPosition } from "../../components/ColumnFilterPopover";
+import { FormEvent, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import FollowUpFilters from "../../components/FollowUpFilters";
 import { getMessages, useI18n } from "../../components/I18nProvider";
 import PageHeader from "../../components/PageHeader";
-import { SearchableSelect } from "../../components/SearchableSelect";
 import { Tooltip } from "../../components/Tooltip";
 import { useDebouncedValue } from "../../components/useDebouncedValue";
 import { apiFetch } from "../../lib/api";
-import { activeColumnFilters, hasColumnFilter, readColumnFilters, withColumnFilter, type ColumnFilter,
-  type ColumnFilters, type ColumnSort } from "../../lib/column-filters";
+import { activeColumnFilters, readColumnFilters, type ColumnFilters } from "../../lib/column-filters";
 import { formatUsDate } from "../../lib/date-format";
-import { FOLLOW_UP_SHEETS, followUpCellLink, followUpRowsQuery, followUpValuesQuery, readFollowUpView, type FollowUpCellType,
+import { formatRelativeSpec, parseRelativeSpec, resolveDateRange, type DateRangeValue } from "../../lib/date-range";
+import { e2eToday } from "../../lib/e2e-analysis";
+import { FOLLOW_UP_FIELDS, FOLLOW_UP_SHEETS, followUpCellLink, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
+  nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldValues, type FollowUpCellType, type FollowUpOptions,
   type FollowUpResult, type FollowUpSheet, type FollowUpView } from "../../lib/follow-up";
 import { formatCount } from "../../lib/format-count";
+import { effectiveSelection } from "../../lib/multi-select";
 
 type Importer = { code: string };
 
 const fetchDelayMs = 250;
 const initialView: FollowUpView = { sheet: "pre", importer: "", search: "", filters: {}, sort: null, page: 1 };
 
+/** The relative periods of the address that still name a period field of the sheet, with their dates counted from today. */
+function resolvePeriods(sheet: FollowUpSheet, filters: ColumnFilters, periods: Record<string, string>, today: string) {
+  let next = filters;
+  const kept: Record<string, string> = {};
+  for (const [column, spec] of Object.entries(periods)) {
+    const relative = parseRelativeSpec(spec);
+    if (!relative || !FOLLOW_UP_FIELDS[sheet].some(field => field.kind === "period" && field.column === column)) continue;
+    const { from, to } = resolveDateRange({ kind: "relative", ...relative }, today);
+    next = withFieldPeriod(next, column, from, to);
+    kept[column] = spec;
+  }
+  return { filters: next, periods: kept };
+}
+
+/** Every value of a list checked is the same as none, which keeps the address and the API short. */
+function effectiveFilters(filters: ColumnFilters, options: FollowUpOptions | undefined): ColumnFilters {
+  let next = filters;
+  for (const [column, filter] of Object.entries(filters)) {
+    if (!filter.values) continue;
+    const known = (options?.columns[column]?.items ?? []).map(item => item.value).filter(Boolean);
+    next = withFieldValues(next, column, effectiveSelection(filter.values, known));
+  }
+  return next;
+}
+
 const displayValue = (value: string | null, type: FollowUpCellType | undefined) =>
   value === null ? "" : type === "date" ? formatUsDate(value) : value;
 const withActiveFilters = (view: FollowUpView): FollowUpView => ({ ...view, filters: activeColumnFilters(view.filters) });
 
 /**
- * Live Follow Up: the current platform data in the layout of the Follow Up spreadsheet, with the column filters of the
- * source audit grid. The API calculates every row and filters, sorts and pages them (docs/PLANO_FOLLOW_UP_VIVO.md).
+ * Live Follow Up: the current platform data in the layout of the Follow Up spreadsheet, with a filter block above the
+ * table and the sort on the column titles. The API calculates every row and filters, sorts and pages them
+ * (docs/PLANO_FOLLOW_UP_VIVO.md, docs/PLANO_FOLLOW_UP_FILTROS.md).
  */
 export default function FollowUpPage() {
   const { m } = useI18n();
@@ -37,23 +65,25 @@ export default function FollowUpPage() {
   const [view, setView] = useState<FollowUpView>(initialView);
   const [draft, setDraft] = useState({ importer: "", search: "" });
   const [draftFilters, setDraftFilters] = useState<ColumnFilters>({});
-  const [draftSort, setDraftSort] = useState<ColumnSort>(null);
+  const [periods, setPeriods] = useState<Record<string, string>>({});
+  const [options, setOptions] = useState<FollowUpOptions>();
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const [importers, setImporters] = useState<Importer[]>([]);
   const [result, setResult] = useState<FollowUpResult>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [retry, setRetry] = useState(0);
-  const [activeColumn, setActiveColumn] = useState<string>();
-  const [filterPosition, setFilterPosition] = useState<FilterPosition>();
-  const filterTriggerRef = useRef<HTMLButtonElement | null>(null);
   const sheetTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const state = readFollowUpView(params, readColumnFilters(params.get("filters")));
-    setView(state);
+    const read = readFollowUpView(params, readColumnFilters(params.get("filters")));
+    // A relative period from a link counts from today, not from the day the link was made.
+    const resolved = resolvePeriods(read.sheet, read.filters, readFollowUpPeriods(params), e2eToday());
+    const state = { ...read, filters: resolved.filters };
+    setView(state); setPeriods(resolved.periods);
     setDraft({ importer: state.importer, search: state.search });
-    setDraftFilters(state.filters); setDraftSort(state.sort);
+    setDraftFilters(state.filters);
     setReady(true);
     apiFetch("/api/v1/importers", { cache: "no-store" }).then(async response => {
       if (!response.ok) return;
@@ -82,23 +112,47 @@ export default function FollowUpPage() {
     return () => controller.abort();
   }, [query, retry]);
 
-  function show(next: FollowUpView) {
-    setView(next);
-    window.history.replaceState(null, "", `/follow-up?${followUpRowsQuery(withActiveFilters(next))}`);
+  // The lists of the filter block come in one request per sheet; they do not depend on the filters.
+  useEffect(() => {
+    if (!ready) return undefined;
+    const controller = new AbortController();
+    apiFetch(`/api/v1/follow-up/filter-options?${followUpOptionsQuery(view.sheet)}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("options");
+        return await response.json() as FollowUpOptions;
+      })
+      .then(data => { if (!controller.signal.aborted) { setOptions(data); setOptionsFailed(false); } })
+      .catch(() => { if (!controller.signal.aborted) setOptionsFailed(true); });
+    return () => controller.abort();
+  }, [ready, view.sheet, retry]);
+
+  function show(next: FollowUpView, nextPeriods = periods) {
+    setView(next); setPeriods(nextPeriods);
+    window.history.replaceState(null, "", `/follow-up?${followUpUrlQuery(withActiveFilters(next), nextPeriods)}`);
   }
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    show({ ...view, importer: draft.importer, search: draft.search.trim(), filters: draftFilters, sort: draftSort, page: 1 });
+    const filters = effectiveFilters(draftFilters, options);
+    setDraftFilters(filters);
+    show({ ...view, importer: draft.importer, search: draft.search.trim(), filters, page: 1 });
   }
   function clearFilters() {
-    setDraft({ importer: "", search: "" }); setDraftFilters({}); setDraftSort(null);
-    show({ ...initialView, sheet: view.sheet });
+    setDraft({ importer: "", search: "" }); setDraftFilters({});
+    show({ ...initialView, sheet: view.sheet }, {});
   }
   function changeSheet(sheet: FollowUpSheet) {
     if (sheet === view.sheet) return;
-    // The columns differ between the sheets, so their filters and sort do not carry over.
-    setDraftFilters({}); setDraftSort(null); setResult(undefined);
-    show({ ...view, sheet, filters: {}, sort: null, page: 1 });
+    // The columns differ between the sheets, so their filters, periods and sort do not carry over.
+    setDraftFilters({}); setResult(undefined); setOptions(undefined); setOptionsFailed(false);
+    show({ ...view, sheet, filters: {}, sort: null, page: 1 }, {});
+  }
+  // The period picker has its own Apply, so its choice applies at once, keeping the texts and lists being edited.
+  function applyPeriod(column: string, value: DateRangeValue) {
+    const { from, to } = resolveDateRange(value, e2eToday());
+    const others = Object.fromEntries(Object.entries(periods).filter(([key]) => key !== column));
+    setDraftFilters(current => withFieldPeriod(current, column, from, to));
+    show({ ...view, filters: withFieldPeriod(view.filters, column, from, to), page: 1 },
+      value.kind === "relative" ? { ...others, [column]: formatRelativeSpec(value.range, value.excludeOpen) } : others);
   }
   function moveSheetTab(index: number, event: KeyboardEvent<HTMLButtonElement>) {
     const last = FOLLOW_UP_SHEETS.length - 1;
@@ -110,23 +164,7 @@ export default function FollowUpPage() {
     sheetTabRefs.current[next]?.focus();
     changeSheet(FOLLOW_UP_SHEETS[next]);
   }
-  function openColumnFilter(column: string, event: MouseEvent<HTMLButtonElement>) {
-    filterTriggerRef.current = event.currentTarget;
-    setFilterPosition(columnFilterPosition(event.currentTarget)); setActiveColumn(column);
-  }
-  const closeColumnFilter = useCallback((restoreFocus = true) => {
-    setActiveColumn(undefined);
-    if (restoreFocus) filterTriggerRef.current?.focus();
-  }, []);
-  function applyColumnFilter() {
-    show({ ...view, filters: draftFilters, sort: draftSort, page: 1 });
-    setActiveColumn(undefined);
-  }
-
   const columns = useMemo(() => result?.sheet === view.sheet ? result.columns : [], [result, view.sheet]);
-  const types = useMemo(() => new Map(columns.map(column => [column.key, column.type])), [columns]);
-  const headers = useMemo(() => new Map(columns.map(column => [column.key, column.header])), [columns]);
-  const activeFilterCount = Object.values(view.filters).filter(hasColumnFilter).length;
   const pages = result ? Math.ceil(result.totalCount / result.pageSize) : 0;
 
   return <main className="shell shell-wide">
@@ -145,18 +183,9 @@ export default function FollowUpPage() {
     </section>
 
     <div id="follow-up-panel" role="tabpanel" aria-labelledby={`follow-up-tab-${view.sheet}`} tabIndex={0}>
-      <section className="card source-audit-controls">
-        <form className="source-audit-filter follow-up-filter" onSubmit={applyFilters}>
-          <label>{m.processDirectory.importer}<SearchableSelect ariaLabel={m.processDirectory.importer} placeholder={s.allInScope}
-            value={draft.importer} onChange={importer => setDraft(value => ({ ...value, importer }))}
-            options={importers.map(importer => ({ value: importer.code, label: importer.code }))} /></label>
-          <label>{s.search}<input value={draft.search} placeholder={s.searchPlaceholder}
-            onChange={event => setDraft(value => ({ ...value, search: event.target.value }))} /></label>
-          <button className="button" type="submit">{m.productLines.apply}</button>
-          <button className="button secondary" type="button" onClick={clearFilters}>{m.processDirectory.clear}</button>
-        </form>
-        <p className="muted source-filter-hint">{s.filterHint(activeFilterCount)}</p>
-      </section>
+      <FollowUpFilters sheet={view.sheet} importers={importers.map(importer => importer.code)} draft={draft} onDraft={setDraft}
+        filters={draftFilters} onFilters={setDraftFilters} periods={periods} options={options?.columns} optionsFailed={optionsFailed}
+        applied={view} today={e2eToday()} onSubmit={applyFilters} onClear={clearFilters} onPeriod={applyPeriod} />
 
       <section className="card source-audit-grid-card" aria-live="polite">
         {loading && <p role="status">{t.loading}</p>}
@@ -171,23 +200,19 @@ export default function FollowUpPage() {
               <table className="source-grid">
                 <thead>
                   <tr className="source-grid-head">
-                    {columns.map(column => <Tooltip key={column.key}
-                      content={column.calculated ? `${s.excelColumn(column.key, column.header)} · ${t.calculated}` : s.excelColumn(column.key, column.header)}>
-                      <th scope="col">
-                        <span className="source-excel-col">{column.key}{column.calculated ? " · ƒ" : ""}</span>{column.header}
-                        {view.sort?.column === column.key && <span className="source-sort-indicator"
-                          aria-label={view.sort.direction === "asc" ? s.ascending : s.descending}>{view.sort.direction === "asc" ? " ▲" : " ▼"}</span>}
-                      </th>
-                    </Tooltip>)}
-                  </tr>
-                  <tr className="source-grid-filters">
-                    {columns.map(column => <th key={column.key}>
-                      <button type="button" className={hasColumnFilter(view.filters[column.key]) ? "source-filter-trigger active" : "source-filter-trigger"}
-                        aria-label={s.openFilter(column.key, column.header)} aria-expanded={activeColumn === column.key}
-                        onClick={event => openColumnFilter(column.key, event)}>
-                        <span aria-hidden="true">▼</span> {s.filter}{hasColumnFilter(view.filters[column.key]) ? " ·" : ""}
-                      </button>
-                    </th>)}
+                    {columns.map(column => {
+                      const sorted = view.sort?.column === column.key ? view.sort.direction : null;
+                      return <Tooltip key={column.key}
+                        content={column.calculated ? `${s.excelColumn(column.key, column.header)} · ${t.calculated}` : s.excelColumn(column.key, column.header)}>
+                        <th scope="col" aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}>
+                          <button type="button" className="follow-up-sort" aria-label={t.sortBy(column.key, column.header)}
+                            onClick={() => show({ ...view, sort: nextFollowUpSort(view.sort, column.key), page: 1 })}>
+                            <span className="source-excel-col">{column.key}{column.calculated ? " · ƒ" : ""}</span>{column.header}
+                            {sorted && <span className="source-sort-indicator" aria-hidden="true">{sorted === "asc" ? " ▲" : " ▼"}</span>}
+                          </button>
+                        </th>
+                      </Tooltip>;
+                    })}
                   </tr>
                 </thead>
                 <tbody>{result.items.map(row => <tr key={row.id}>
@@ -212,13 +237,5 @@ export default function FollowUpPage() {
       </section>
     </div>
 
-    {activeColumn && filterPosition && <ColumnFilterPopover key={activeColumn} column={activeColumn}
-      header={headers.get(activeColumn) ?? ""} position={filterPosition} filter={draftFilters[activeColumn]} sort={draftSort}
-      valuesUrl={valueSearch => `/api/v1/follow-up/column-values?${followUpValuesQuery(withActiveFilters(view), activeColumn, valueSearch)}`}
-      formatValue={value => displayValue(value, types.get(activeColumn))}
-      onFilterChange={(filter: ColumnFilter) => setDraftFilters(current => withColumnFilter(current, activeColumn, filter))}
-      onSortChange={setDraftSort}
-      onClear={() => setDraftFilters(current => { const next = { ...current }; delete next[activeColumn]; return next; })}
-      onApply={applyColumnFilter} onClose={closeColumnFilter} />}
   </main>;
 }

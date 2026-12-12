@@ -1,9 +1,4 @@
-/* Live Follow Up (app/follow-up/page.tsx): the source audit grid with a shorter filter form. */
-.source-audit-filter.follow-up-filter { grid-template-columns: minmax(190px, 1.1fr) minmax(220px, 2fr) auto auto; }
-
-@media (max-width: 1100px) {
-  .source-audit-filter.follow-up-filter { grid-template-columns: repeat(2, minmax(180px, 1fr)); }
-}
-@media (max-width: 760px) {
-  .source-audit-filter.follow-up-filter { grid-template-columns: 1fr; }
-}
+/* Live Follow Up (app/follow-up/page.tsx): the source audit grid with a filter block and the sort on the column titles. */
+.follow-up-sort { background: none; border: 0; border-radius: var(--radius-xs); color: inherit; cursor: pointer; display: block; font: inherit; letter-spacing: inherit; padding: 0; text-align: left; text-transform: inherit; width: 100%; }
+.follow-up-sort:hover { color: var(--color-primary-strong); }
+.follow-up-filter-notice { grid-column: 1 / -1; margin: 0; }

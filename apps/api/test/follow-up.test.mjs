@@ -79,7 +79,7 @@ async function followUpApp(t, { pre = preRows, post = postRows, docs = documents
 }
 
 const rowsUrl = query => `/api/v1/follow-up/rows?${new URLSearchParams(query)}`;
-const valuesUrl = query => `/api/v1/follow-up/column-values?${new URLSearchParams(query)}`;
+const optionsUrl = query => `/api/v1/follow-up/filter-options?${new URLSearchParams(query)}`;
 const cellsOf = body => body.items.map(item => item.cells);
 
 test("the columns follow the letters and headers of the Follow Up spreadsheet", () => {
@@ -193,24 +193,72 @@ test("invalid sheets, filters and sorts are refused", async t => {
     const response = await app.inject({ method: "GET", url: rowsUrl(query) });
     assert.equal(response.statusCode, 400, JSON.stringify(query));
   }
-  const values = await app.inject({ method: "GET", url: valuesUrl({ sheet: "post", column: "BE" }) });
-  assert.equal(values.statusCode, 400, values.body);
 });
 
-test("the values of a column ignore its own filter and follow the others", async t => {
+test("period filters keep the dates inside the range, with both ends, and drop the blanks", async t => {
   const { app } = await followUpApp(t);
-  const response = await app.inject({ method: "GET", url: valuesUrl({ sheet: "pre", column: "T",
-    filters: JSON.stringify({ T: { values: ["P-2", "P-9"] }, AB: { values: [""] } }) }) });
+  const total = async filters => {
+    const response = await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre", filters: JSON.stringify(filters) }) });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json().totalCount;
+  };
+  // Necessity: two lines on 2026-12-20 and one without date.
+  assert.equal(await total({ B: { from: "2026-12-01" } }), 2);
+  assert.equal(await total({ B: { from: "2026-12-21" } }), 0);
+  assert.equal(await total({ B: { to: "2026-12-19" } }), 0);
+  assert.equal(await total({ B: { to: "2026-12-20" } }), 2);
+  assert.equal(await total({ B: { from: "2026-12-20", to: "2026-12-20" } }), 2);
+  // A period on the calculated ETA, and on a column with no date in any row.
+  assert.equal(await total({ AJ: { from: "2026-10-26", to: "2026-10-26" } }), 1);
+  assert.equal(await total({ AJ: { from: "2026-10-27" } }), 0);
+  assert.equal(await total({ AO: { from: "2000-01-01" } }), 0);
+  // Combined with another column filter by AND.
+  assert.equal(await total({ O: { from: "2026-06-01", to: "2026-06-30" } }), 3);
+  assert.equal(await total({ O: { from: "2026-06-01", to: "2026-06-30" }, T: { values: ["P-2"] } }), 1);
+  const post = await app.inject({ method: "GET", url: rowsUrl({ sheet: "post",
+    filters: JSON.stringify({ U: { from: "2026-09-01", to: "2026-09-30" } }) }) });
+  assert.deepEqual(post.json().items.map(row => row.cells.B), ["IPH034A/2026"]);
+});
+
+test("a period filter is refused on a column without dates and with broken dates", async t => {
+  const { app } = await followUpApp(t);
+  for (const filters of [{ T: { from: "2026-01-01" } }, { B: { from: "01/12/2026" } }, { B: { from: "2026-02-31" } },
+    { B: { to: "2026-13-01" } }, { B: { from: "2026-12-31", to: "2026-12-01" } }, { B: { from: "2026-12-01", extra: "x" } }]) {
+    const response = await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre", filters: JSON.stringify(filters) }) });
+    assert.equal(response.statusCode, 400, JSON.stringify(filters));
+  }
+});
+
+test("the filter options list the values of every requested column in one calculation", async t => {
+  const { app, queries } = await followUpApp(t, { scopes: ["ELETRA FOR"] });
+  const response = await app.inject({ method: "GET", url: optionsUrl({ sheet: "pre", columns: "G,T,AD" }) });
   assert.equal(response.statusCode, 200, response.body);
-  const body = response.json();
-  // Without IP: one balance of P-1 and one of P-2; the chosen P-9 is not in the rows and comes with 0.
-  assert.deepEqual(body.items, [{ value: "P-1", rowCount: 1 }, { value: "P-2", rowCount: 1 }, { value: "P-9", rowCount: 0 }]);
-  assert.equal(body.totalCount, 2);
-  assert.equal(body.hasMore, false);
-  const blanks = (await app.inject({ method: "GET", url: valuesUrl({ sheet: "pre", column: "AB" }) })).json();
-  assert.deepEqual(blanks.items, [{ value: "IPH034A/2026", rowCount: 1 }, { value: "", rowCount: 2 }]);
-  const searched = (await app.inject({ method: "GET", url: valuesUrl({ sheet: "pre", column: "U", valueSearch: "med" }) })).json();
-  assert.deepEqual(searched.items, [{ value: "Medidor", rowCount: 2 }]);
+  assert.equal(response.headers["cache-control"], "no-store");
+  assert.deepEqual(response.json(), { sheet: "pre", columns: {
+    G: { items: [{ value: "MTS", rowCount: 2 }, { value: "Pós-venda", rowCount: 1 }], hasMore: false },
+    T: { items: [{ value: "P-1", rowCount: 2 }, { value: "P-2", rowCount: 1 }], hasMore: false },
+    AD: { items: [{ value: "SEA", rowCount: 1 }, { value: "", rowCount: 2 }], hasMore: false },
+  } });
+  // One calculation for all the columns, over the importers of the user.
+  const lineQueries = queries.filter(query => query.sql.includes("line_kind"));
+  assert.equal(lineQueries.length, 1);
+  assert.deepEqual(lineQueries[0].params[0], ["ELETRA FOR"]);
+  const post = (await app.inject({ method: "GET", url: optionsUrl({ sheet: "post", columns: "G,K,O" }) })).json();
+  assert.deepEqual(post.columns.G.items, [{ value: "EX000495", rowCount: 1 }, { value: "ZLINK", rowCount: 1 }]);
+  assert.deepEqual(post.columns.K.items, [{ value: "AIR", rowCount: 1 }, { value: "SEA", rowCount: 1 }]);
+  assert.deepEqual(post.columns.O.items, [{ value: "Broker 1", rowCount: 1 }, { value: "", rowCount: 1 }]);
+});
+
+test("the filter options refuse missing, malformed and unknown columns and any filter", async t => {
+  const { app } = await followUpApp(t);
+  for (const query of [{ sheet: "pre" }, { sheet: "pre", columns: "" }, { sheet: "pre", columns: "g" },
+    { sheet: "post", columns: "BE" }, { sheet: "all", columns: "G" }, { sheet: "pre", columns: "G", filters: "{}" },
+    { sheet: "pre", columns: "G", importer: "ELETRA MATRIZ" },
+    { sheet: "pre", columns: Array.from({ length: 21 }, () => "G").join(",") }]) {
+    const response = await app.inject({ method: "GET", url: optionsUrl(query) });
+    assert.equal(response.statusCode, 400, JSON.stringify(query));
+  }
+  assert.equal((await app.inject({ method: "GET", url: "/api/v1/follow-up/column-values?sheet=pre&column=T" })).statusCode, 404);
 });
 
 test("the Post sheet has one row per IP with its invoices, NFs and costs", async t => {
@@ -272,19 +320,43 @@ test("historical invoices keep their total without a currency", async t => {
   assert.equal(mixedIp.cells.J, "10 USD / 1235");
 });
 
+// What each filter field of the block shows: the column header it points to in the spreadsheet.
+const fieldHeaders = { po: "PO Totvs", ip: "IP Number", invoice: "Invoice", productCode: "Product Code", demand: "Demand",
+  priority: "Priority", purpose: "Finalidade", supplier: "Supplier", mode: "Mode", broker: "Broker", group: "Group", eta: "ETA",
+  etd: "ETD", blDate: "BL Date", scApprovalDate: "SC Appr. Date", poDate: "PO Date", poApprovalDate: "PO Appr. Date",
+  poSentDate: "PO Sent Date", arrival: "Arrival", deliveryDate: "Delivery Date" };
+
+test("every filter field of the screen points to a column of its sheet with the right kind", async () => {
+  const { FOLLOW_UP_FIELDS } = await import("../../web/lib/follow-up.ts");
+  for (const sheet of ["pre", "post"]) {
+    assert.ok(FOLLOW_UP_FIELDS[sheet].length > 0);
+    for (const field of FOLLOW_UP_FIELDS[sheet]) {
+      const column = FOLLOW_UP_COLUMNS[sheet].find(item => item.key === field.column);
+      assert.ok(column, `${sheet} ${field.id}: column ${field.column}`);
+      assert.equal(column.header, fieldHeaders[field.id], `${sheet} ${field.id}`);
+      assert.equal(column.type, field.kind === "period" ? "date" : "text", `${sheet} ${field.id}`);
+    }
+  }
+});
+
 test("the queries of the web screen are accepted by the routes", async t => {
-  const { followUpRowsQuery, followUpValuesQuery } = await import("../../web/lib/follow-up.ts");
+  const { followUpRowsQuery, followUpOptionsQuery, followUpUrlQuery, FOLLOW_UP_FIELDS } = await import("../../web/lib/follow-up.ts");
   const { app } = await followUpApp(t);
   const view = { sheet: "pre", importer: "ELETRA MATRIZ", search: "P-", filters: { T: { values: ["P-1"], exclude: false },
-    U: { text: "med" } }, sort: { column: "W", direction: "desc" }, page: 1 };
+    U: { text: "med" }, O: { from: "2026-06-01", to: "2026-06-30" } }, sort: { column: "W", direction: "desc" }, page: 1 };
   const rows = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(view)}` });
   assert.equal(rows.statusCode, 200, rows.body);
   assert.deepEqual(cellsOf(rows.json()).map(cells => cells.W), ["60", "40"]);
-  const values = await app.inject({ method: "GET", url: `/api/v1/follow-up/column-values?${followUpValuesQuery(view, "T", "p")}` });
-  assert.equal(values.statusCode, 200, values.body);
+  // The relative periods stay in the address of the screen and never reach the API.
+  assert.ok(followUpUrlQuery(view, { O: "month:0:0" }).get("periods"));
+  assert.equal(followUpRowsQuery(view).has("periods"), false);
   for (const sheet of ["pre", "post"]) {
     const empty = { sheet, importer: "", search: "", filters: {}, sort: null, page: 1 };
     const response = await app.inject({ method: "GET", url: `/api/v1/follow-up/rows?${followUpRowsQuery(empty)}` });
     assert.equal(response.statusCode, 200, response.body);
+    const lists = FOLLOW_UP_FIELDS[sheet].filter(field => field.kind === "list").map(field => field.column);
+    const options = await app.inject({ method: "GET", url: `/api/v1/follow-up/filter-options?${followUpOptionsQuery(sheet)}` });
+    assert.equal(options.statusCode, 200, options.body);
+    assert.deepEqual(Object.keys(options.json().columns).sort(), [...lists].sort());
   }
 });

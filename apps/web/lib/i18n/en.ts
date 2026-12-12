@@ -2654,7 +2654,7 @@ export const en: Messages = {
   },
   followUp: {
     title: "Follow Up",
-    intro: "The current platform data in the layout of the Follow Up spreadsheet: one tab per grain, columns in the Excel order and a filter on each header. The screen only queries; to change a value, open the PO or the IP of the row.",
+    intro: "The current platform data in the layout of the Follow Up spreadsheet: one tab per grain, columns in the Excel order and a filter block above the table. Click a column title to sort. The screen only queries; to change a value, open the PO or the IP of the row.",
     introCalculated: "Columns marked with ƒ are calculated by the platform with the spreadsheet rules, such as Alert, Status, ETA, ETE, lead times and rupture risk.",
     sheets: "Follow Up tabs",
     pre: "Pre-shipment",
@@ -2667,6 +2667,15 @@ export const en: Messages = {
     openPo: (po: string) => `Open PO ${po}`,
     openIp: (ip: string) => `Open IP ${ip}`,
     pages: "Follow Up pages",
+    filtersTitle: "Follow Up filters",
+    optionsFailed: "The options of the filter lists could not be loaded.",
+    sortBy: (column: string, header: string) => `Sort by column ${column} ${header}`,
+    fields: {
+      po: "PO", ip: "IP", invoice: "Invoice", productCode: "Product Code", demand: "Demand", priority: "Priority",
+      purpose: "Purpose", supplier: "Supplier", mode: "Mode", broker: "Broker", group: "Group", eta: "ETA", etd: "ETD",
+      blDate: "BL Date", scApprovalDate: "SC Appr. Date", poDate: "PO Date", poApprovalDate: "PO Appr. Date",
+      poSentDate: "PO Sent Date", arrival: "Arrival", deliveryDate: "Delivery Date",
+    },
   },
   sourceAudit: {
     allRows: "All rows",

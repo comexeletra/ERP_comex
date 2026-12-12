@@ -3,7 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { activeColumnFilters, hasColumnFilter, readColumnFilters, selectedOption, toggleColumnValue,
   withColumnFilter } from "../lib/column-filters.ts";
-import { FOLLOW_UP_PAGE_SIZE, followUpRowsQuery, followUpValuesQuery, readFollowUpView } from "../lib/follow-up.ts";
+import { FOLLOW_UP_FIELDS, FOLLOW_UP_PAGE_SIZE, followUpFilterCount, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
+  nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldText, withFieldValues } from "../lib/follow-up.ts";
 
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -35,8 +36,6 @@ test("the Follow Up queries carry the view the API reads", () => {
     sort: { column: "Q", direction: "desc" }, page: 3 };
   assert.deepEqual(Object.fromEntries(followUpRowsQuery(view)), { sheet: "post", importer: "ELETRA MATRIZ", search: "IPH",
     filters: JSON.stringify(view.filters), sortColumn: "Q", sortDirection: "desc", page: "3", pageSize: String(FOLLOW_UP_PAGE_SIZE) });
-  assert.deepEqual(Object.fromEntries(followUpValuesQuery(view, "K", " sea ")), { sheet: "post", importer: "ELETRA MATRIZ",
-    search: "IPH", filters: JSON.stringify(view.filters), column: "K", valueSearch: "sea" });
   const empty = { sheet: "pre", importer: "", search: "", filters: {}, sort: null, page: 1 };
   assert.deepEqual(Object.fromEntries(followUpRowsQuery(empty)), { sheet: "pre", page: "1", pageSize: String(FOLLOW_UP_PAGE_SIZE) });
   // The address falls back to the first page of the Pre sheet.
@@ -45,22 +44,91 @@ test("the Follow Up queries carry the view the API reads", () => {
     { sheet: "post", importer: "X", search: "", filters: {}, sort: { column: "Q", direction: "asc" }, page: 2 });
 });
 
-test("the Follow Up is an Operation screen with the source audit column filter", async () => {
-  const [sidebar, page, audit, popover, layout] = await Promise.all([source("lib/sidebar-menu.ts"),
-    source("app/follow-up/page.tsx"), source("app/source-audit/page.tsx"), source("components/ColumnFilterPopover.tsx"),
-    source("app/layout.tsx")]);
+test("the Follow Up is an Operation screen with a filter block and no column filter menu", async () => {
+  const [sidebar, page, filters, audit, layout, styles] = await Promise.all([source("lib/sidebar-menu.ts"),
+    source("app/follow-up/page.tsx"), source("components/FollowUpFilters.tsx"), source("app/source-audit/page.tsx"),
+    source("app/layout.tsx"), source("app/styles/features/follow-up.css")]);
   assert.match(sidebar, /const operationItems[\s\S]*?\{ label: "followUp", href: "\/follow-up", icon: "followUp" \}[\s\S]*?\n\];/u);
-  // One filter menu for both grids: neither page builds its own.
-  for (const grid of [page, audit]) {
-    assert.match(grid, /<ColumnFilterPopover key=\{activeColumn\}/u);
-    assert.doesNotMatch(grid, /createPortal|className="source-filter-popover"/u);
-  }
-  assert.match(popover, /className="source-filter-popover" role="dialog" aria-modal="true"/u);
+  // The filter menu of the column headers stays in the source audit; the Follow Up has the block instead.
+  assert.match(audit, /<ColumnFilterPopover key=\{activeColumn\}/u);
+  assert.doesNotMatch(page, /ColumnFilterPopover|source-grid-filters|source-filter-trigger|column-values/u);
+  assert.match(page, /<FollowUpFilters/u);
+  assert.match(filters, /<E2eCollapsible/u);
+  assert.match(filters, /<MultiSelectFilter/u);
+  assert.match(filters, /<DateRangeFilter/u);
   // Every request calculates all rows: the screen waits for the clicks to stop.
   assert.match(page, /useDebouncedValue\(ready \? followUpRowsQuery/u);
   assert.match(page, /\/api\/v1\/follow-up\/rows\?/u);
-  assert.match(page, /\/api\/v1\/follow-up\/column-values\?/u);
+  assert.match(page, /\/api\/v1\/follow-up\/filter-options\?/u);
+  // The sort moved to the column titles.
+  assert.match(page, /aria-sort=/u);
+  assert.match(page, /nextFollowUpSort\(/u);
   assert.match(layout, /import "\.\/styles\/features\/follow-up\.css";/u);
+  assert.match(styles, /\.follow-up-sort\b/u);
+});
+
+test("the filter block has the fields of each sheet, in order", () => {
+  const summary = sheet => FOLLOW_UP_FIELDS[sheet].map(field => [field.id, field.kind, field.column]);
+  assert.deepEqual(summary("pre"), [
+    ["po", "text", "N"], ["ip", "text", "AB"], ["invoice", "text", "AL"], ["productCode", "text", "T"],
+    ["demand", "list", "G"], ["priority", "list", "C"], ["purpose", "list", "K"], ["supplier", "list", "R"],
+    ["mode", "list", "AD"], ["broker", "list", "AF"], ["group", "list", "BE"],
+    ["eta", "period", "AJ"], ["etd", "period", "AI"], ["blDate", "period", "AN"], ["scApprovalDate", "period", "J"],
+    ["poDate", "period", "O"], ["poApprovalDate", "period", "P"], ["poSentDate", "period", "Q"], ["arrival", "period", "AO"],
+    ["deliveryDate", "period", "AX"],
+  ]);
+  // The Post sheet only has the fields of the IP.
+  assert.deepEqual(summary("post"), [
+    ["ip", "text", "B"], ["invoice", "text", "H"], ["priority", "list", "C"], ["supplier", "list", "G"], ["mode", "list", "K"],
+    ["broker", "list", "O"], ["eta", "period", "S"], ["etd", "period", "Q"], ["blDate", "period", "U"], ["arrival", "period", "AC"],
+    ["deliveryDate", "period", "AN"],
+  ]);
+  // One request brings the options of every list of the sheet.
+  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("pre")), { sheet: "pre", columns: "G,C,K,R,AD,AF,BE" });
+  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("post")), { sheet: "post", columns: "C,G,K,O" });
+});
+
+test("the fields write the column filters the API reads", () => {
+  assert.deepEqual(withFieldText({ G: { values: ["MTS"], exclude: false } }, "N", " 0302 "),
+    { G: { values: ["MTS"], exclude: false }, N: { text: "0302" } });
+  assert.deepEqual(withFieldText({ N: { text: "0302" } }, "N", "  "), {});
+  assert.deepEqual(withFieldValues({}, "G", ["MTS", "Pós-venda"]), { G: { values: ["MTS", "Pós-venda"], exclude: false } });
+  assert.deepEqual(withFieldValues({ G: { values: ["MTS"], exclude: false } }, "G", []), {});
+  assert.deepEqual(withFieldPeriod({}, "AJ", "2026-01-01", "2026-01-31"), { AJ: { from: "2026-01-01", to: "2026-01-31" } });
+  assert.deepEqual(withFieldPeriod({}, "AJ", "2026-01-01", ""), { AJ: { from: "2026-01-01" } });
+  assert.deepEqual(withFieldPeriod({}, "AJ", "", "2026-01-31"), { AJ: { to: "2026-01-31" } });
+  assert.deepEqual(withFieldPeriod({ AJ: { from: "2026-01-01" }, N: { text: "1" } }, "AJ", "", ""), { N: { text: "1" } });
+  const view = { sheet: "pre", importer: "ELETRA MATRIZ", search: "x", sort: null, page: 1,
+    filters: { N: { text: "1" }, G: { values: ["MTS"], exclude: false }, AJ: { from: "2026-01-01" } } };
+  assert.equal(followUpFilterCount(view), 5);
+  assert.equal(followUpFilterCount({ ...view, importer: "", search: " ", filters: {} }), 0);
+});
+
+test("a period filter is kept in the address and a relative period is re-resolved from its spec", () => {
+  assert.equal(hasColumnFilter({ from: "2026-01-01" }), true);
+  assert.equal(hasColumnFilter({ to: "2026-01-31" }), true);
+  assert.equal(hasColumnFilter({}), false);
+  assert.deepEqual(readColumnFilters(JSON.stringify({ AJ: { from: "2026-01-01", to: "2026-01-31" }, AN: { from: "01/02/2026" } })),
+    { AJ: { from: "2026-01-01", to: "2026-01-31" }, AN: {} });
+  assert.deepEqual(activeColumnFilters({ AJ: { from: "2026-01-01" }, AN: {} }), { AJ: { from: "2026-01-01" } });
+  assert.deepEqual(withColumnFilter({}, "AJ", { to: "2026-01-31" }), { AJ: { to: "2026-01-31" } });
+  const view = { sheet: "pre", importer: "", search: "", sort: null, page: 1, filters: { AJ: { from: "2026-12-01", to: "2026-12-31" } } };
+  const url = followUpUrlQuery(view, { AJ: "month:0:0" });
+  assert.deepEqual(readFollowUpPeriods(url), { AJ: "month:0:0" });
+  assert.equal(url.get("filters"), JSON.stringify(view.filters));
+  // The API query never carries them, and an address without periods (or a broken one) reads as none.
+  assert.equal(followUpUrlQuery(view, {}).has("periods"), false);
+  assert.deepEqual(readFollowUpPeriods(new URLSearchParams("periods=%7B")), {});
+  assert.deepEqual(readFollowUpPeriods(new URLSearchParams(`periods=${encodeURIComponent(JSON.stringify({ AJ: 3, zz: "x", AN: "week:-1:0" }))}`)),
+    { AN: "week:-1:0" });
+});
+
+test("a click on a column title cycles ascending, descending and no sort", () => {
+  const ascending = nextFollowUpSort(null, "W");
+  assert.deepEqual(ascending, { column: "W", direction: "asc" });
+  assert.deepEqual(nextFollowUpSort(ascending, "W"), { column: "W", direction: "desc" });
+  assert.equal(nextFollowUpSort({ column: "W", direction: "desc" }, "W"), null);
+  assert.deepEqual(nextFollowUpSort({ column: "W", direction: "desc" }, "AI"), { column: "AI", direction: "asc" });
 });
 
 test("the PO and IP cells open the PO and the IP, without a column outside the spreadsheet", async () => {

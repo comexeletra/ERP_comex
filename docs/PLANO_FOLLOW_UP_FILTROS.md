@@ -1,6 +1,6 @@
 # Tarefa: Bloco de filtros do Follow Up
 
-Rascunho para aprovação do usuário (2026-12-12). Complementa `docs/PLANO_FOLLOW_UP_VIVO.md`.
+Aprovado pelo usuário em 2026-12-12. Complementa `docs/PLANO_FOLLOW_UP_VIVO.md`.
 
 ## Objetivo
 

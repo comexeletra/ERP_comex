@@ -166,7 +166,7 @@ const postColumns: Column<PostIp>[] = [
 export const FOLLOW_UP_COLUMNS = { pre: preColumns, post: postColumns } as const;
 
 export type FollowUpRow = { id: string; purchaseOrderId: string | null; processId: string | null; cells: Record<string, Cell> };
-type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean };
+type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean; from?: string; to?: string };
 type ColumnFilters = Record<string, ColumnFilter>;
 type Sort = { column: string; direction: "asc" | "desc" } | null;
 
@@ -244,10 +244,17 @@ function searchable(value: Cell, type: CellType): string {
   return (type === "date" && /^\d{4}-\d{2}-\d{2}$/u.test(value) ? `${value} ${usDate(value)}` : value).toLocaleLowerCase("pt-BR");
 }
 
-function passes(row: FollowUpRow, columns: ReadonlyMap<string, CellType>, filters: ColumnFilters, skip?: string): boolean {
+/** A period keeps the dates from `from` to `to`, both included; a row without a date is outside it. */
+function inPeriod(value: Cell, filter: ColumnFilter): boolean {
+  if (!filter.from && !filter.to) return true;
+  if (value === null || !/^\d{4}-\d{2}-\d{2}$/u.test(value)) return false;
+  return (!filter.from || value >= filter.from) && (!filter.to || value <= filter.to);
+}
+
+function passes(row: FollowUpRow, columns: ReadonlyMap<string, CellType>, filters: ColumnFilters): boolean {
   return Object.entries(filters).every(([key, filter]) => {
-    if (key === skip) return true;
     const value = row.cells[key] ?? null;
+    if (!inPeriod(value, filter)) return false;
     const needle = filter.text?.trim().toLocaleLowerCase("pt-BR");
     if (needle && !searchable(value, columns.get(key) ?? "text").includes(needle)) return false;
     if (filter.values === undefined) return true;
@@ -265,12 +272,12 @@ function compareCells(left: Cell, right: Cell, type: CellType): number {
   return left.localeCompare(right, "pt-BR", { numeric: true, sensitivity: "base" });
 }
 
-/** Rows that pass the search and every column filter (except `skip`), in the spreadsheet order or the chosen sort. */
+/** Rows that pass the search and every column filter, in the spreadsheet order or the chosen sort. */
 export function selectFollowUpRows(sheet: FollowUpSheet, rows: readonly FollowUpRow[],
-  options: { search?: string; filters: ColumnFilters; sort?: Sort; skip?: string }): FollowUpRow[] {
+  options: { search?: string; filters: ColumnFilters; sort?: Sort }): FollowUpRow[] {
   const types = new Map(FOLLOW_UP_COLUMNS[sheet].map(item => [item.key, item.type] as const));
   const search = options.search?.trim().toLocaleLowerCase("pt-BR");
-  const selected = rows.filter(row => passes(row, types, options.filters, options.skip)
+  const selected = rows.filter(row => passes(row, types, options.filters)
     && (!search || Object.entries(row.cells).some(([key, value]) => searchable(value, types.get(key) ?? "text").includes(search))));
   const sort = options.sort;
   if (!sort) return selected;
@@ -285,26 +292,29 @@ export function selectFollowUpRows(sheet: FollowUpSheet, rows: readonly FollowUp
 }
 
 /** Distinct values of a column with their row counts, sorted, blank last; at most `limit` of them. */
-export function followUpColumnValues(sheet: FollowUpSheet, rows: readonly FollowUpRow[], key: string, valueSearch?: string,
-  limit = 200) {
+export function followUpColumnValues(sheet: FollowUpSheet, rows: readonly FollowUpRow[], key: string, limit: number) {
   const type = FOLLOW_UP_COLUMNS[sheet].find(item => item.key === key)?.type ?? "text";
   const counts = new Map<string, number>();
   for (const row of rows) {
     const value = row.cells[key] ?? "";
     counts.set(value, (counts.get(value) ?? 0) + 1);
   }
-  const needle = valueSearch?.trim().toLocaleLowerCase("pt-BR");
-  const items = [...counts].filter(([value]) => !needle || searchable(value || null, type).includes(needle))
-    .sort(([a], [b]) => compareCells(a || null, b || null, type))
+  const items = [...counts].sort(([a], [b]) => compareCells(a || null, b || null, type))
     .map(([value, rowCount]) => ({ value, rowCount }));
-  return { totalCount: items.length, items: items.slice(0, limit), hasMore: items.length > limit };
+  return { items: items.slice(0, limit), hasMore: items.length > limit };
 }
 
 const columnKey = z.string().regex(/^[A-Z]{1,2}$/u);
+/** A real calendar date as YYYY-MM-DD ("2026-02-31" is not one). */
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u).refine(value => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+});
 const columnFilterSchema = z.union([
   z.string().trim().min(1).max(200).transform(value => ({ text: value }) as ColumnFilter),
   z.object({ text: z.string().trim().max(200).optional(), values: z.array(z.string().max(500)).max(100).optional(),
-    exclude: z.boolean().optional() }).strict(),
+    exclude: z.boolean().optional(), from: isoDate.optional(), to: isoDate.optional() }).strict()
+    .refine(filter => !filter.from || !filter.to || filter.from <= filter.to),
 ]);
 const commonQuery = {
   sheet: z.enum(FOLLOW_UP_SHEETS), importer: z.string().trim().max(120).optional(),
@@ -314,7 +324,11 @@ const rowsQuery = z.object({
   ...commonQuery, sortColumn: columnKey.optional(), sortDirection: z.enum(["asc", "desc"]).optional(),
   page: z.coerce.number().int().min(1).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(50),
 }).strict();
-const valuesQuery = z.object({ ...commonQuery, column: columnKey, valueSearch: z.string().trim().max(160).optional() }).strict();
+// The lists of the filter block: the options of the columns of a sheet, whatever the filters (at most 20 columns).
+const optionsQuery = z.object({ sheet: z.enum(FOLLOW_UP_SHEETS),
+  columns: z.string().regex(/^[A-Z]{1,2}(,[A-Z]{1,2}){0,19}$/u) }).strict();
+/** Most values listed for a column; a longer list keeps the first ones and says so (`hasMore`). */
+const OPTION_LIMIT = 1000;
 
 function problem(request: FastifyRequest, reply: FastifyReply, status: number, code: string, detail: string) {
   return reply.code(status).send({ type: "about:blank", title: detail, status, detail,
@@ -328,8 +342,10 @@ function parseFilters(raw: string | undefined, sheet: FollowUpSheet): ColumnFilt
   try { value = JSON.parse(raw); } catch { return null; }
   const parsed = z.record(columnKey, columnFilterSchema).safeParse(value);
   if (!parsed.success) return null;
-  const keys = new Set(FOLLOW_UP_COLUMNS[sheet].map(item => item.key));
-  return Object.keys(parsed.data).every(key => keys.has(key)) ? parsed.data : null;
+  const types = new Map(FOLLOW_UP_COLUMNS[sheet].map(item => [item.key, item.type] as const));
+  // A period only makes sense on a date column.
+  return Object.entries(parsed.data).every(([key, filter]) => types.has(key) && (!(filter.from || filter.to) || types.get(key) === "date"))
+    ? parsed.data : null;
 }
 
 function hasColumn(sheet: FollowUpSheet, key: string) {
@@ -378,24 +394,23 @@ export async function registerFollowUpRoutes(app: FastifyInstance, pool: Pool,
       items: selected.slice((page - 1) * pageSize, page * pageSize) };
   });
 
-  app.get("/api/v1/follow-up/column-values", { config: permissionConfig("processes.read") }, async (request, reply) => {
-    const parsed = valuesQuery.safeParse(request.query);
-    if (!parsed.success || !hasColumn(parsed.data.sheet, parsed.data.column)) {
-      return problem(request, reply, 400, "INVALID_QUERY", "Revise a coluna e os filtros para listar os valores.");
+  app.get("/api/v1/follow-up/filter-options", { config: permissionConfig("processes.read") }, async (request, reply) => {
+    const parsed = optionsQuery.safeParse(request.query);
+    const keys = parsed.success ? [...new Set(parsed.data.columns.split(","))] : [];
+    if (!parsed.success || !keys.every(key => hasColumn(parsed.data.sheet, key))) {
+      return problem(request, reply, 400, "INVALID_QUERY", "Revise a aba e as colunas das opções de filtro.");
     }
-    const { sheet, importer, search, column: key, valueSearch } = parsed.data;
-    const filters = parseFilters(parsed.data.filters, sheet);
-    if (!filters) return problem(request, reply, 400, "INVALID_COLUMN_FILTER", "Um ou mais filtros de coluna são inválidos.");
+    const { sheet } = parsed.data;
     let rows;
-    try { rows = await load(request, reply, sheet, importer || undefined); } catch (error) {
+    try { rows = await load(request, reply, sheet, undefined); } catch (error) {
       if (error instanceof WorkCancelledError) return cancelled(request, reply);
       throw error;
     }
-    // The options follow the other filters but not the column's own, so a chosen value can be unchosen.
-    const result = followUpColumnValues(sheet, selectFollowUpRows(sheet, rows, { search, filters, skip: key }), key, valueSearch);
-    const known = new Set(result.items.map(option => option.value));
-    for (const value of filters[key]?.values ?? []) if (!known.has(value)) result.items.push({ value, rowCount: 0 });
+    // One calculation for every list of the block; the options do not follow the filters.
     reply.header("Cache-Control", "no-store");
-    return { column: key, ...result };
+    return { sheet, columns: Object.fromEntries(keys.map(key => {
+      const { items, hasMore } = followUpColumnValues(sheet, rows, key, OPTION_LIMIT);
+      return [key, { items, hasMore }];
+    })) };
   });
 }

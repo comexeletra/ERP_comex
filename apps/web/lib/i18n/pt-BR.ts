@@ -2657,7 +2657,7 @@ export const ptBR = {
   },
   followUp: {
     title: "Follow Up",
-    intro: "Os dados atuais da plataforma no layout da planilha Follow Up: uma aba por grão, colunas na ordem do Excel e um filtro em cada cabeçalho. A tela só consulta; para alterar um dado, abra a PO ou o IP da linha.",
+    intro: "Os dados atuais da plataforma no layout da planilha Follow Up: uma aba por grão, colunas na ordem do Excel e um bloco de filtros acima da tabela. Clique no título de uma coluna para ordenar. A tela só consulta; para alterar um dado, abra a PO ou o IP da linha.",
     introCalculated: "As colunas marcadas com ƒ são calculadas pela plataforma com as regras da planilha, como Alert, Status, ETA, ETE, prazos e risco de ruptura.",
     sheets: "Abas do Follow Up",
     pre: "Pré Embarque",
@@ -2670,6 +2670,15 @@ export const ptBR = {
     openPo: (po: string) => `Abrir a PO ${po}`,
     openIp: (ip: string) => `Abrir o IP ${ip}`,
     pages: "Páginas do Follow Up",
+    filtersTitle: "Filtros do Follow Up",
+    optionsFailed: "Não foi possível carregar as opções das listas de filtro.",
+    sortBy: (column: string, header: string) => `Ordenar pela coluna ${column} ${header}`,
+    fields: {
+      po: "PO", ip: "IP", invoice: "Invoice", productCode: "Product Code", demand: "Demand", priority: "Prioridade",
+      purpose: "Finalidade", supplier: "Supplier", mode: "Mode", broker: "Broker", group: "Group", eta: "ETA", etd: "ETD",
+      blDate: "BL Date", scApprovalDate: "SC Appr. Date", poDate: "PO Date", poApprovalDate: "PO Appr. Date",
+      poSentDate: "PO Sent Date", arrival: "Arrival", deliveryDate: "Delivery Date",
+    },
   },
   sourceAudit: {
     allRows: "Todas as linhas",
