@@ -17,6 +17,7 @@ Trocar o painel de período (atalhos + relativo + fixo) por um painel com De/At�
 7. Saem do filtro de data: atalhos (`dateRangePresets`), período relativo, `excludeOpen` e a parte `periods` da URL do Follow Up. Links antigos com período relativo na URL ignoram a parte relativa e não quebram.
 8. Textos nos três dicionários (pt-BR, en, zh-CN); nomes de mês pelo `Intl` do idioma.
 9. Acessibilidade e layout: teclado (setas abrem/fecham, espaço marca), `role="tree"`, tokens e classes do `components.css`, sem `title` nativo, sem `!important`.
+10. Calendário minimizável (pedido do usuário em 2026-12-12, depois de ver o painel num monitor baixo): um botão "Ocultar calendário" / "Mostrar calendário" (`aria-expanded`), logo abaixo de De/Até, esconde só o calendário; os campos De/Até continuam e valem igual. Com o calendário oculto o painel deixa de rolar inteiro (classe `is-compact` no corpo): a pesquisa e o rodapé ficam fixos e a lista de datas ocupa o espaço liberado, até a altura máxima do painel. Abre com o calendário visível; a escolha dura enquanto a tela não for recarregada. O botão é uma opção de `DateRangeFixed` (`calendarOpen`, `onToggleCalendar`): sem `onToggleCalendar` (filtro antigo das outras telas) o botão não aparece.
 
 ## Restrições
 
@@ -34,6 +35,7 @@ Trocar o painel de período (atalhos + relativo + fixo) por um painel com De/At�
 - E) Contrato web-API: a consulta de opções do Follow Up inclui as colunas de data (Pré e Pós) e a view lida da URL não tem mais `periods`.
 - F) Componente: não existem mais atalhos nem período relativo no painel do Follow Up (teste de fonte), e as classes novas têm regra de CSS (`layout-consistency`).
 - G) Ensaio no HML (só leitura): `rehearse-follow-up.mjs` confere que marcar um mês de ETA reduz as linhas e que a lista de Broker acompanha.
+- H) Calendário minimizável: os textos existem nos três idiomas e são diferentes entre si; `DateRangeFixed` só desenha o calendário quando aberto e mantém De/Até; o botão informa o estado em `aria-expanded`; o painel passa o estado e põe `is-compact` no corpo (`test/date-tree.test.mjs`).
 
 ## Fora do escopo
 
@@ -54,3 +56,30 @@ Etapa 2 — Pré Embarque, Pós Embarque e End to End: cada tela ganha a lista d
 ## Pontos em aberto (a confirmar)
 
 - Nenhum. Decididos em 2026-12-12: Follow Up primeiro e as demais telas depois; a lista tem a opção "(vazio)".
+
+## Situação (2026-12-12)
+
+Etapa 1 (Follow Up) entregue em homologação; etapa 2 não iniciada (precisa do aval do usuário e de uma publicação por tela).
+
+| Parte | Commits | Onde está |
+|---|---|---|
+| Especificação | `c63aa84` | este arquivo |
+| API: `dates`/`blank`, cascata das colunas de data, ensaio | `ff6cbe8` | `apps/api/src/follow-up.ts`, `apps/api/test/follow-up.test.mjs`, `deploy/hostinger/rehearse-follow-up.mjs`; API ativa na VPS HML no release `fccaf13` |
+| Web: árvore, De/Até fixo, "(Vazio)", sem atalhos nem `periods` | `fccaf13` | `components/DateTreeFilter.tsx`, `components/DateRangeFixed.tsx`, `lib/date-tree.ts`, `lib/column-filters.ts`, `lib/follow-up.ts`, `app/follow-up/page.tsx`, `FollowUpFilters.tsx` |
+| Registro do release | `dbe52ca` | `deploy/hostinger/README.md` |
+| Calendário minimizável (requisito 10) | `807e47e` | só web, sem release na VPS |
+
+Como o código se organiza:
+
+- **API** (`follow-up.ts`): `inDateItems` decide a linha pelo prefixo e por `blank`; o esquema valida o prefixo (regex e dia real) e `dates`/`blank` só valem em coluna de data. Em `filter-options` a coluna mantém só o `from`/`to` do próprio filtro; `dates` e `blank` dela são descartados.
+- **Modelo** (`lib/date-tree.ts`, funções puras): `buildDateTree` monta Ano > Mês > Dia com contagens; `toggleDateItems` reescreve a seleção a partir dos dias marcados (mês inteiro vira `YYYY-MM`, ano inteiro vira `YYYY`, tudo marcado com o vazio vira sem filtro; prefixos que não cobrem nenhuma data da lista atual são mantidos); `filterDateOptions` faz a pesquisa sem acento e sem diferenciar maiúsculas (data ISO, MM/DD/AAAA, MM/AAAA, nome do mês); `withinPeriod` aplica o De/Até do painel à lista antes do Aplicar; `dateTreeLabel` gera o texto do botão.
+- **Formato dos dias**: MM/DD/AAAA, como as tabelas da plataforma; meses pelo `Intl` do idioma (em zh-CN, numérico, "3月").
+- **Pesquisa**: tira o item "(Vazio)" e transforma "Selecionar tudo" em "Selecionar resultados", que age só nos dias mostrados.
+- **Link antigo** com `periods=` na URL abre normalmente; a parte relativa é ignorada.
+- **Compatibilidade web–API**: a web nova manda `dates`/`blank`, que a API anterior (`4d2e146`) recusa com 400; por isso web e API sobem e voltam juntas (rollback no README de deploy).
+
+Testes: `apps/api/test/follow-up.test.mjs` (itens, recusas, cascata), `apps/web/test/date-tree.test.mjs` (modelo, pesquisa, rótulos, calendário minimizável), `apps/web/test/follow-up.test.mjs` (contrato web–API e fonte da tela), `apps/web/test/e2e-lines-view.test.mjs` (o seletor antigo usa `DateRangeFixed`) e `deploy/hostinger/rehearse-follow-up.mjs` no HML. Alterações em testes existentes decorrem do novo desenho: colunas esperadas das opções passaram a incluir as de data, `withFieldPeriod` virou `withFieldDate`, a URL do Follow Up não tem mais `periods` e as verificações do calendário leem `DateRangeFixed`.
+
+Não verificado por mim: o Preview da Vercel (sem credenciais na sessão) e a tela num navegador; a validação visual é do usuário.
+
+Pendências combinadas: etapa 2 (Pré, Pós e End to End, uma por vez; no fim removem-se o `DateRangeFilter` antigo, `dateRangePresets`, o período relativo e as mensagens de atalho); depois da aprovação dos testes, Pull Request de `homologacao` para `main`.

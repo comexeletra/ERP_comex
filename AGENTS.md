@@ -188,6 +188,13 @@ Se algo essencial não estiver claro, pergunte antes de supor.
 - Itens de POs `CLOSED` ou `CANCELLED` são imutáveis pelo gatilho do ciclo de vida. Uma carga que precise alterá-los não desativa gatilhos: reabre a PO na mesma transação e devolve status, data, autor e motivo.
 - Ao gerar scripts pelo terminal, não escreva barra invertida em texto Python dentro de heredoc: a sequência pode chegar alterada ao arquivo. Grave o script com a ferramenta de escrita de arquivo.
 
+## Filtro de data do Follow Up (Ano > Mês > Dia)
+
+- Colunas de data do Follow Up usam `DateTreeFilter` (De/Até fixo, pesquisa e árvore Ano > Mês > Dia com a opção "(Vazio)"); não há mais atalhos ("Este ano" etc.), período relativo nem `periods` na URL. Regras, decisões e situação em `docs/PLANO_FILTRO_DATA_HIERARQUICO.md`. Pré Embarque, Pós Embarque e End to End ainda usam o `DateRangeFilter` antigo (etapa 2, uma tela por vez); `DateRangeFixed` (De/Até e calendário) é compartilhado pelos dois.
+- O filtro de coluna de data é `{from, to, dates, blank}` e os critérios se somam (AND). `dates` guarda prefixos `YYYY`, `YYYY-MM` ou `YYYY-MM-DD` (até 200; `dates` presente, mesmo vazio, ativa o filtro de itens) e só vale em coluna de data (`400 INVALID_COLUMN_FILTER` nas demais). Linha sem data só passa com `blank: true` e nunca cai num De/Até. Em `filter-options` a coluna respeita o De/Até dela, mas ignora os próprios `dates`/`blank`. A consulta de opções inclui as colunas de data, e o limite de 20 colunas por chamada já está no máximo na Pré (11 listas + 9 datas): coluna nova de lista ou data na Pré exige repartir a chamada.
+- A web nova manda `dates`/`blank`, que uma API anterior ao release `fccaf13` recusa com 400: web e API sobem e voltam juntas. Função de `lib/date-tree.ts` recebe `m: Messages` por parâmetro e não importa valores de outros módulos de `lib/`.
+- O calendário do painel pode ser ocultado (botão "Ocultar calendário", `is-compact`) para a lista de datas ocupar o espaço; De/Até continuam visíveis.
+
 ## Sem fluxo de solicitação antes do Protheus
 
 - A plataforma não tem pedido de importação nativo (decisão de 2026-11-26): um registro só entra depois de exportado do Protheus. A seção Solicitações (`/requests`, `/api/v1/requests`, permissões `requests.*`) foi removida; `test/no-native-requests.test.mjs` da web e `web-route-contract.test.mjs` da API falham se ela voltar. As tabelas `procurement.import_request*` (M011–M013) ficam no banco, sem uso, e ainda impedem excluir uma importadora que as cite. Não confunda com as Solicitações de Compra (SCs do Protheus, `/pcm`), que continuam.

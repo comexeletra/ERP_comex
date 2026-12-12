@@ -21,6 +21,8 @@ Release `/opt/import-erp/apps/api/hml-release-fccaf13` (`git -c core.autocrlf=fa
   API e worker ativos no `fccaf13`, RSS 140 MB.
 - **Rollback somente do código:** remova o drop-in `fccaf13`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
   `4d2e146`); mova o worker com `enable-homologation-export-worker.sh 4d2e146`. A web do Preview precisa voltar junto (`8cc7974`).
+- **Depois deste release:** o commit `807e47e` (botão para ocultar o calendário do filtro) só mexe na web e não pede release na VPS; a
+  API ativa continua a `fccaf13`.
 
 ## Cache curto das linhas do Follow Up no HML (2026-12-12)
 
