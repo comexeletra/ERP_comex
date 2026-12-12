@@ -6,6 +6,7 @@ import { useI18n } from "../../components/I18nProvider";
 import LanguageSwitcher from "../../components/LanguageSwitcher";
 import { Tooltip } from "../../components/Tooltip";
 import { useThemeToggle } from "../../components/useThemeToggle";
+import { homeHref } from "../../lib/sidebar-menu";
 
 export default function LoginPage() {
   const { m } = useI18n();
@@ -36,7 +37,7 @@ export default function LoginPage() {
         return;
       }
       const session = await response.json() as { mustChangePassword: boolean };
-      window.location.assign(session.mustChangePassword ? "/change-password" : "/");
+      window.location.assign(session.mustChangePassword ? "/change-password" : homeHref);
     } catch {
       setError(t.failed);
     } finally {

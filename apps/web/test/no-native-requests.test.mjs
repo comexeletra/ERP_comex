@@ -11,7 +11,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 const exists = path => access(new URL(path, import.meta.url)).then(() => true, () => false);
 
 test("the sidebar has no Solicitações item", async () => {
-  const sidebar = await read("../components/AppSidebar.tsx");
+  const sidebar = await read("../lib/sidebar-menu.ts");
   assert.doesNotMatch(sidebar, /href: "\/requests"/u);
   assert.doesNotMatch(sidebar, /label: "requests"/u);
 });

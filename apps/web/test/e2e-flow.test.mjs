@@ -9,7 +9,7 @@ import { zhCN } from "../lib/i18n/zh-CN.ts";
 const view = await readFile(new URL("../components/E2eLinesView.tsx", import.meta.url), "utf8");
 const panels = await readFile(new URL("../components/E2eModelPanels.tsx", import.meta.url), "utf8");
 const page = await readFile(new URL("../app/end-to-end/model/page.tsx", import.meta.url), "utf8");
-const sidebar = await readFile(new URL("../components/AppSidebar.tsx", import.meta.url), "utf8");
+const sidebar = await readFile(new URL("../lib/sidebar-menu.ts", import.meta.url), "utf8");
 const styles = await readFile(new URL("../app/styles/features/e2e.css", import.meta.url), "utf8");
 const tokens = await readFile(new URL("../app/styles/tokens.css", import.meta.url), "utf8");
 
@@ -81,7 +81,7 @@ test("the model lives on the first End to End screen, listed in the sidebar, wit
   // The old model address keeps working.
   assert.match(page, /redirect\("\/end-to-end"\)/u);
   assert.match(sidebar, /\{ label: "endToEnd", href: "\/end-to-end", icon: "flow" \}/u);
-  assert.equal(ptBR.sidebar.items.endToEnd, "End-to-end");
+  assert.equal(ptBR.sidebar.items.endToEnd, "End to End");
   assert.equal(ptBR.e2eTabs.model, "Modelo");
   assert.match(view, /<main className="shell e2e-flow"/u);
   assert.match(view, /<PageHeader eyebrow=\{t\.eyebrow\} title=\{t\.title\}>/u);

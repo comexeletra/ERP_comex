@@ -82,11 +82,11 @@ test("role names keep the API value and are translated only for display", () => 
 });
 
 test("the language selector is in the side menu and on the login page", async () => {
-  const sidebar = await source("components/AppSidebar.tsx");
+  const accountMenu = await source("components/AccountMenu.tsx");
   const login = await source("app/login/page.tsx");
   const layout = await source("app/layout.tsx");
   const switcher = await source("components/LanguageSwitcher.tsx");
-  assert.match(sidebar, /<LanguageSwitcher className="sidebar-language" \/>/u);
+  assert.match(accountMenu, /<LanguageSwitcher className="account-menu-language" \/>/u);
   assert.match(login, /<LanguageSwitcher className="auth-language" \/>/u);
   assert.match(layout, /<I18nProvider><AuthGate>\{children\}<\/AuthGate><\/I18nProvider>/u);
   assert.match(switcher, /aria-pressed=\{option\.locale === locale\}/u);

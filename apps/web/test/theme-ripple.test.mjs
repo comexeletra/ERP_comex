@@ -39,7 +39,7 @@ test("the theme toggle is in the side menu and on the login page, sharing one ho
   const hook = await readFile(new URL("../components/useThemeToggle.ts", import.meta.url), "utf8");
   const gate = await readFile(new URL("../components/AuthGate.tsx", import.meta.url), "utf8");
   const login = await readFile(new URL("../app/login/page.tsx", import.meta.url), "utf8");
-  const sidebar = await readFile(new URL("../components/AppSidebar.tsx", import.meta.url), "utf8");
+  const accountMenu = await readFile(new URL("../components/AccountMenu.tsx", import.meta.url), "utf8");
   assert.match(hook, /"erp-comex-theme"/u);
   for (const file of [gate, login]) {
     assert.match(file, /useThemeToggle\(\)/u);
@@ -48,5 +48,5 @@ test("the theme toggle is in the side menu and on the login page, sharing one ho
   assert.match(login, /className="auth-theme-toggle"[^>]*onClick=\{toggleTheme\}/u);
   assert.match(login, /aria-pressed=\{theme === "dark"\}/u);
   assert.match(login, /m\.theme\.(lightAria|darkAria)/u);
-  assert.match(sidebar, /m\.theme/u);
+  assert.match(accountMenu, /m\.theme/u);
 });

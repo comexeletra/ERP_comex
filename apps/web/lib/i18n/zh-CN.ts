@@ -44,7 +44,7 @@ export const zhCN: Messages = {
     expand: "展开",
     collapse: "收起菜单",
     navigation: "主导航",
-    groups: { start: "从这里开始", operation: "运营", management: "管理", admin: "系统管理", pcm: "PCM", analysis: "分析" },
+    groups: { operation: "运营", management: "管理", support: "支持" },
     items: {
       onboarding: "入门指南",
       preShipment: "装运前 · PO",
@@ -64,6 +64,8 @@ export const zhCN: Messages = {
       linesWithoutPo: "无 PO 的行",
     },
     account: "用户账户",
+    openAccount: "打开账户菜单",
+    closeAccount: "关闭账户菜单",
     authenticatedUser: "已登录用户",
     noRole: "未分配",
     allImporters: "全部（Master）",

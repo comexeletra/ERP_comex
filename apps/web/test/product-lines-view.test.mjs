@@ -4,7 +4,7 @@ import test from "node:test";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
 
 const view = await readFile(new URL("../components/ProductLinesView.tsx", import.meta.url), "utf8");
-const sidebar = await readFile(new URL("../components/AppSidebar.tsx", import.meta.url), "utf8");
+const sidebar = await readFile(new URL("../lib/sidebar-menu.ts", import.meta.url), "utf8");
 const exportHook = await readFile(new URL("../components/useProductLineExport.ts", import.meta.url), "utf8");
 
 test("the product lines view reads the API lines and exports the filtered lines to Excel", () => {

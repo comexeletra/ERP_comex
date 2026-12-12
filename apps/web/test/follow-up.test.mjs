@@ -46,10 +46,10 @@ test("the Follow Up queries carry the view the API reads", () => {
 });
 
 test("the Follow Up is an Operation screen with the source audit column filter", async () => {
-  const [sidebar, page, audit, popover, layout] = await Promise.all([source("components/AppSidebar.tsx"),
+  const [sidebar, page, audit, popover, layout] = await Promise.all([source("lib/sidebar-menu.ts"),
     source("app/follow-up/page.tsx"), source("app/source-audit/page.tsx"), source("components/ColumnFilterPopover.tsx"),
     source("app/layout.tsx")]);
-  assert.match(sidebar, /\{ label: "invoiceAudit", href: "\/invoices\/audit", icon: "audit" \},\s*\{ label: "followUp", href: "\/follow-up", icon: "sheet" \},\s*\] \}/u);
+  assert.match(sidebar, /const operationItems[\s\S]*?\{ label: "followUp", href: "\/follow-up", icon: "followUp" \}[\s\S]*?\n\];/u);
   // One filter menu for both grids: neither page builds its own.
   for (const grid of [page, audit]) {
     assert.match(grid, /<ColumnFilterPopover key=\{activeColumn\}/u);

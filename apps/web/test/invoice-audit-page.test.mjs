@@ -20,7 +20,7 @@ const shared = () => Promise.all(["../lib/china-invoice-mapping.ts", "../lib/inv
 test("the page is a route in the menu and only reads the session and the reference of the latest loads", async () => {
   const page = await source("../app/invoices/audit/page.tsx");
   const component = await source("../components/InvoiceAuditWorkbench.tsx");
-  const sidebar = await source("../components/AppSidebar.tsx");
+  const sidebar = await source("../lib/sidebar-menu.ts");
   assert.match(page, /<InvoiceAuditWorkbench \/>/u);
   assert.match(sidebar, /\{ label: "invoiceAudit", href: "\/invoices\/audit", icon: "audit" \}/u);
   assert.deepEqual(component.match(/apiFetch\([^)]*\)/gu),

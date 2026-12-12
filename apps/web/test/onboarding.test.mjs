@@ -15,7 +15,7 @@ const dictionaries = { ptBR, en, zhCN };
 const [header, help, sidebar, page, guide, process, screens, walkthrough, video, styles, layout, topic, catalogPage,
   valuesPage, stageChips] = await Promise.all([
   source("components/PageHeader.tsx"), source("components/ScreenHelpLink.tsx"),
-  source("components/AppSidebar.tsx"), source("app/onboarding/page.tsx"), source("components/OnboardingGuide.tsx"),
+  source("lib/sidebar-menu.ts"), source("app/onboarding/page.tsx"), source("components/OnboardingGuide.tsx"),
   source("components/OnboardingProcess.tsx"), source("components/OnboardingScreens.tsx"),
   source("components/OnboardingWalkthrough.tsx"), source("components/OnboardingVideo.tsx"),
   source("app/styles/features/onboarding.css"), source("app/layout.tsx"), source("components/OnboardingTopic.tsx"),
@@ -32,10 +32,10 @@ async function pngSize(url) {
 
 test("the guide opens from the top of the sidebar for every role", () => {
   assert.match(page, /<OnboardingGuide key=\{initialHelp \?\? ""\} initialHelp=\{initialHelp\} \/>/u);
-  assert.match(sidebar, /\{ label: "start", items: \[\s*\{ label: "onboarding", href: "\/onboarding", icon: "guide" \}/u);
-  assert.match(sidebar, /const groups: SidebarGroup\[\] = \[\s*\{ label: "start"/u);
+  assert.match(sidebar, /const startItems: SidebarItem\[\] = \[\s*\{ label: "indicators"[^\n]*\n\s*\{ label: "onboarding", href: "\/onboarding", icon: "guide" \}/u);
+  assert.match(sidebar, /return \[\s*\{ id: "start", items: startItems \}/u);
   for (const [name, m] of Object.entries(dictionaries)) {
-    assert.ok(m.sidebar.groups.start && m.sidebar.items.onboarding, name);
+    assert.ok(m.sidebar.items.onboarding, name);
   }
 });
 

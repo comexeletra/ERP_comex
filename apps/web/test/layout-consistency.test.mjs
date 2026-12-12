@@ -388,14 +388,17 @@ test("stylesheets load in cascade order from the root layout", async () => {
   assert.match(layout, /title: `\$\{productName\} \| Eletra`/u);
 });
 
-test("screens use the shared header, dialog and navigation", () => {
+test("screens use the shared header, dialog and navigation", async () => {
   for (const [path, source] of Object.entries(components)) {
     if (path !== "components/PageHeader.tsx") assert.doesNotMatch(source, /className="page-header/u, `${path} writes its own page header`);
     assert.doesNotMatch(source, /window\.confirm\(/u, `${path} uses the browser confirmation`);
   }
   const sidebar = components["components/AppSidebar.tsx"];
-  for (const href of ["/reports/pre", "/quality", "/source-audit", "/pending-import-items", "/unassigned-po-items"]) {
-    assert.match(sidebar, new RegExp(`href: "${href}"`, "u"));
+  const menu = await readFile(new URL("lib/sidebar-menu.ts", root), "utf8");
+  assert.match(menu, /export const homeHref = "\/reports\/pre";/u);
+  assert.match(menu, /label: "indicators", href: "\/reports\/pre"/u);
+  for (const href of ["/quality", "/source-audit", "/pending-import-items", "/unassigned-po-items"]) {
+    assert.ok(menu.includes(`href: "${href}"`), href);
   }
   assert.match(sidebar, /src="\/brand-mark\.png"/u);
   assert.match(components["components/ConfirmDialog.tsx"], /<dialog ref=\{dialogRef\}/u);
