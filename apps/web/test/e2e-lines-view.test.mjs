@@ -212,13 +212,16 @@ test("the filter form lists the available values with search and has the summary
 
 test("the period picker has every date, a fixed period on the calendar, a relative period and the shortcuts", async () => {
   const picker = await read("components/DateRangeFilter.tsx");
+  const fixedPeriod = await read("components/DateRangeFixed.tsx");
   const components = await read("app/styles/components.css");
   // Modes, the calendar, the unit tabs with the standard tabs and the shortcuts grouped by unit.
   assert.match(picker, /\{option\("all", t\.allTime\)\}/u);
   assert.match(picker, /\{option\("static", t\.staticPeriod\)\}/u);
   assert.match(picker, /\{option\("relative", t\.relativePeriod\)\}/u);
-  assert.match(picker, /calendarWeeks\(view\.year, view\.month\)/u);
-  assert.match(picker, /onClick=\{\(\) => setFixed\(pickCalendarDay\(fixed, day\.date\)\)\}/u);
+  // The fixed period (dates and calendar) is shared with the date filter of the Follow Up (components/DateRangeFixed.tsx).
+  assert.match(picker, /<DateRangeFixed value=\{fixed\} today=\{today\} onChange=\{setFixed\} \/>/u);
+  assert.match(fixedPeriod, /calendarWeeks\(view\.year, view\.month\)/u);
+  assert.match(fixedPeriod, /onClick=\{\(\) => onChange\(pickCalendarDay\(value, day\.date\)\)\}/u);
   assert.match(picker, /className="tabs date-range-units" role="tablist"/u);
   assert.match(picker, /className=\{unit === range\.unit \? "tab active" : "tab"\}/u);
   assert.match(picker, /dateRangePresets\.filter\(preset => preset\.range\.unit === unit\)/u);

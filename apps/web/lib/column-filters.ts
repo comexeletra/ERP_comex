@@ -3,7 +3,9 @@
  * the chosen (or excluded) values, and for a date column the period `from`/`to` (ISO dates, both ends included). The
  * API applies them with AND; a filter without text, values nor period is no filter.
  */
-export type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean; from?: string; to?: string };
+export type ColumnFilter = { text?: string; values?: string[]; exclude?: boolean; from?: string; to?: string;
+  /** Year, month or day prefixes chosen in the date tree (lib/date-tree.ts) and, with `blank`, the rows without date. */
+  dates?: string[]; blank?: boolean };
 export type ColumnFilters = Record<string, ColumnFilter>;
 export type ColumnSort = { column: string; direction: "asc" | "desc" } | null;
 
@@ -11,6 +13,7 @@ export type ColumnSort = { column: string; direction: "asc" | "desc" } | null;
 export const COLUMN_FILTER_VALUE_LIMIT = 100;
 
 const isoDate = (value: unknown): value is string => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value);
+const datePrefix = (value: unknown): value is string => typeof value === "string" && /^\d{4}(-(0[1-9]|1[0-2])(-\d{2})?)?$/u.test(value);
 
 /** The filters kept in the address; a plain string is the text filter of an older link. Anything else is dropped. */
 export function readColumnFilters(raw: string | null): ColumnFilters {
@@ -27,13 +30,16 @@ export function readColumnFilters(raw: string | null): ColumnFilters {
         ...(typeof filter.exclude === "boolean" ? { exclude: filter.exclude } : {}),
         ...(isoDate(filter.from) ? { from: filter.from } : {}),
         ...(isoDate(filter.to) ? { to: filter.to } : {}),
+        ...(Array.isArray(filter.dates) && filter.dates.every(datePrefix) ? { dates: filter.dates } : {}),
+        ...(filter.blank === true ? { blank: true } : {}),
       }]];
     }));
   } catch { return {}; }
 }
 
 export function hasColumnFilter(filter: ColumnFilter | undefined): boolean {
-  return Boolean(filter?.text?.trim()) || filter?.values !== undefined || Boolean(filter?.from) || Boolean(filter?.to);
+  return Boolean(filter?.text?.trim()) || filter?.values !== undefined || Boolean(filter?.from) || Boolean(filter?.to)
+    || filter?.dates !== undefined || filter?.blank === true;
 }
 
 /** Only the columns with a filter, as the API receives them. */

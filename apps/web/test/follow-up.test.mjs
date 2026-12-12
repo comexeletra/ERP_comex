@@ -4,7 +4,7 @@ import test from "node:test";
 import { activeColumnFilters, hasColumnFilter, readColumnFilters, selectedOption, toggleColumnValue,
   withColumnFilter } from "../lib/column-filters.ts";
 import { FOLLOW_UP_FIELDS, FOLLOW_UP_PAGE_SIZE, followUpFilterCount, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
-  nextFollowUpSort, readFollowUpPeriods, readFollowUpView, withFieldPeriod, withFieldText, withFieldValues,
+  nextFollowUpSort, readFollowUpView, withFieldDate, withFieldText, withFieldValues,
   readFollowUpRequested, withLegacyImporter } from "../lib/follow-up.ts";
 
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -71,7 +71,10 @@ test("the Follow Up is an Operation screen with a filter block and no column fil
   assert.match(page, /<FollowUpFilters/u);
   assert.match(filters, /<E2eCollapsible/u);
   assert.match(filters, /<MultiSelectFilter/u);
-  assert.match(filters, /<DateRangeFilter/u);
+  // The dates are the fixed period and the tree of the dates, with no shortcuts nor relative period (docs/PLANO_FILTRO_DATA_HIERARQUICO.md).
+  assert.match(filters, /<DateTreeFilter/u);
+  assert.doesNotMatch(filters, /DateRangeFilter|dateRangePresets|resolveDateRange/u);
+  assert.doesNotMatch(page, /periods|resolveDateRange|formatRelativeSpec|readFollowUpPeriods/u);
   // Every request calculates all rows: the screen waits for the clicks to stop.
   assert.match(page, /useDebouncedValue\(ready && requested \? followUpRowsQuery/u);
   // The table is only read after the first filter: until then the screen says so and asks for no rows.
@@ -103,13 +106,14 @@ test("the filter block has the fields of each sheet, in order", () => {
     ["deliveryDate", "period", "AN"],
   ]);
   // One request brings the options of every list of the sheet.
-  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("pre")), { sheet: "pre", columns: "F,N,AB,AL,G,C,K,R,AD,AF,BE" });
-  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("post")), { sheet: "post", columns: "F,B,H,C,G,K,O" });
+  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("pre")), { sheet: "pre",
+    columns: "F,N,AB,AL,G,C,K,R,AD,AF,BE,AJ,AI,AN,J,O,P,Q,AO,AX" });
+  assert.deepEqual(Object.fromEntries(followUpOptionsQuery("post")), { sheet: "post", columns: "F,B,H,C,G,K,O,S,Q,U,AC,AN" });
   // The lists follow what is being edited: search and the filters of the block, never the page or the sort.
   const scoped = followUpOptionsQuery("post", { search: " x ",
     filters: { K: { values: ["SEA"], exclude: false } } });
   assert.deepEqual(Object.fromEntries(scoped), { sheet: "post", search: "x",
-    filters: JSON.stringify({ K: { values: ["SEA"], exclude: false } }), columns: "F,B,H,C,G,K,O" });
+    filters: JSON.stringify({ K: { values: ["SEA"], exclude: false } }), columns: "F,B,H,C,G,K,O,S,Q,U,AC,AN" });
   assert.equal(scoped.has("page") || scoped.has("sortColumn"), false);
 });
 
@@ -119,33 +123,47 @@ test("the fields write the column filters the API reads", () => {
   assert.deepEqual(withFieldText({ N: { text: "0302" } }, "N", "  "), {});
   assert.deepEqual(withFieldValues({}, "G", ["MTS", "Pós-venda"]), { G: { values: ["MTS", "Pós-venda"], exclude: false } });
   assert.deepEqual(withFieldValues({ G: { values: ["MTS"], exclude: false } }, "G", []), {});
-  assert.deepEqual(withFieldPeriod({}, "AJ", "2026-01-01", "2026-01-31"), { AJ: { from: "2026-01-01", to: "2026-01-31" } });
-  assert.deepEqual(withFieldPeriod({}, "AJ", "2026-01-01", ""), { AJ: { from: "2026-01-01" } });
-  assert.deepEqual(withFieldPeriod({}, "AJ", "", "2026-01-31"), { AJ: { to: "2026-01-31" } });
-  assert.deepEqual(withFieldPeriod({ AJ: { from: "2026-01-01" }, N: { text: "1" } }, "AJ", "", ""), { N: { text: "1" } });
+  assert.deepEqual(withFieldDate({}, "AJ", { from: "2026-01-01", to: "2026-01-31" }), { AJ: { from: "2026-01-01", to: "2026-01-31" } });
+  assert.deepEqual(withFieldDate({}, "AJ", { from: "2026-01-01" }), { AJ: { from: "2026-01-01" } });
+  assert.deepEqual(withFieldDate({}, "AJ", { to: "2026-01-31" }), { AJ: { to: "2026-01-31" } });
+  assert.deepEqual(withFieldDate({ AJ: { from: "2026-01-01" }, N: { text: "1" } }, "AJ", {}), { N: { text: "1" } });
+  // The items of the date tree: the chosen prefixes (even none) and the blank are a filter of their own.
+  assert.deepEqual(withFieldDate({}, "AJ", { dates: ["2026-03"] }), { AJ: { dates: ["2026-03"] } });
+  assert.deepEqual(withFieldDate({}, "AJ", { dates: [], blank: true }), { AJ: { dates: [], blank: true } });
+  assert.deepEqual(withFieldDate({}, "AJ", { dates: [] }), { AJ: { dates: [] } });
+  assert.deepEqual(withFieldDate({}, "AJ", { blank: true, from: "2026-01-01" }), { AJ: { from: "2026-01-01", blank: true } });
+  assert.deepEqual(withFieldDate({ AJ: { dates: ["2026"] } }, "AJ", { to: "2026-12-31" }), { AJ: { to: "2026-12-31" } });
   const view = { sheet: "pre", search: "x", sort: null, page: 1,
     filters: { N: { text: "1" }, G: { values: ["MTS"], exclude: false }, AJ: { from: "2026-01-01" } } };
   assert.equal(followUpFilterCount(view), 4);
   assert.equal(followUpFilterCount({ ...view, search: " ", filters: {} }), 0);
 });
 
-test("a period filter is kept in the address and a relative period is re-resolved from its spec", () => {
+test("the date filter of a column is kept in the address, and the relative periods of older links are ignored", () => {
   assert.equal(hasColumnFilter({ from: "2026-01-01" }), true);
   assert.equal(hasColumnFilter({ to: "2026-01-31" }), true);
+  assert.equal(hasColumnFilter({ dates: [] }), true);
+  assert.equal(hasColumnFilter({ blank: true }), true);
+  assert.equal(hasColumnFilter({ blank: false }), false);
   assert.equal(hasColumnFilter({}), false);
   assert.deepEqual(readColumnFilters(JSON.stringify({ AJ: { from: "2026-01-01", to: "2026-01-31" }, AN: { from: "01/02/2026" } })),
     { AJ: { from: "2026-01-01", to: "2026-01-31" }, AN: {} });
-  assert.deepEqual(activeColumnFilters({ AJ: { from: "2026-01-01" }, AN: {} }), { AJ: { from: "2026-01-01" } });
+  // The chosen dates are year, month or day prefixes; anything else drops the item filter.
+  assert.deepEqual(readColumnFilters(JSON.stringify({ AJ: { dates: ["2026", "2026-03", "2026-03-10"], blank: true }, AN: { dates: ["26"] },
+    AO: { dates: [3] }, AI: { dates: ["2026-13"] }, J: { blank: "x" } })),
+  { AJ: { dates: ["2026", "2026-03", "2026-03-10"], blank: true }, AN: {}, AO: {}, AI: {}, J: {} });
+  assert.deepEqual(activeColumnFilters({ AJ: { from: "2026-01-01" }, AN: {}, AO: { dates: [] }, AI: { blank: true } }),
+    { AJ: { from: "2026-01-01" }, AO: { dates: [] }, AI: { blank: true } });
   assert.deepEqual(withColumnFilter({}, "AJ", { to: "2026-01-31" }), { AJ: { to: "2026-01-31" } });
-  const view = { sheet: "pre", search: "", sort: null, page: 1, filters: { AJ: { from: "2026-12-01", to: "2026-12-31" } } };
-  const url = followUpUrlQuery(view, { AJ: "month:0:0" });
-  assert.deepEqual(readFollowUpPeriods(url), { AJ: "month:0:0" });
+  const view = { sheet: "pre", search: "", sort: null, page: 1, filters: { AJ: { from: "2026-12-01", dates: ["2026-12"], blank: true } } };
+  const url = followUpUrlQuery(view);
   assert.equal(url.get("filters"), JSON.stringify(view.filters));
-  // The API query never carries them, and an address without periods (or a broken one) reads as none.
-  assert.equal(followUpUrlQuery(view, {}).has("periods"), false);
-  assert.deepEqual(readFollowUpPeriods(new URLSearchParams("periods=%7B")), {});
-  assert.deepEqual(readFollowUpPeriods(new URLSearchParams(`periods=${encodeURIComponent(JSON.stringify({ AJ: 3, zz: "x", AN: "week:-1:0" }))}`)),
-    { AN: "week:-1:0" });
+  assert.equal(url.has("periods"), false);
+  // An address with the old relative periods reads the same view, and the filters it already carries are the ones that count.
+  const old = new URLSearchParams(url);
+  old.set("periods", JSON.stringify({ AJ: "month:0:0" }));
+  assert.deepEqual(readFollowUpView(old, readColumnFilters(old.get("filters"))).filters, view.filters);
+  assert.equal(followUpFilterCount(view), 1);
 });
 
 test("a click on a column title cycles ascending, descending and no sort", () => {

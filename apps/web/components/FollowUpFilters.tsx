@@ -2,10 +2,10 @@
 
 import type { FormEvent } from "react";
 import type { ColumnFilters } from "../lib/column-filters";
-import { dateRangeValue, type DateRangeValue } from "../lib/date-range";
+import type { DateItemsFilter } from "../lib/date-tree";
 import { FOLLOW_UP_FIELDS, followUpFilterCount, withFieldText, withFieldValues, type FollowUpField, type FollowUpOptions,
   type FollowUpSheet } from "../lib/follow-up";
-import DateRangeFilter from "./DateRangeFilter";
+import DateTreeFilter from "./DateTreeFilter";
 import E2eCollapsible from "./E2eCollapsible";
 import { useI18n } from "./I18nProvider";
 import { MultiSelectFilter } from "./MultiSelectFilter";
@@ -14,18 +14,18 @@ type Draft = { search: string };
 
 /**
  * The filter block of the Follow Up (docs/PLANO_FOLLOW_UP_FILTROS.md): the general search and one field per main column
- * of the sheet, the importer among them. Texts and lists wait for Apply; a period applies at once, as in the Pre-shipment panel.
+ * of the sheet, the importer among them. Texts and lists wait for Apply; a date filter has its own Apply and applies at once.
  * Every field writes the column filter of its column, so the API reads the block as it reads the column filters.
  */
-export default function FollowUpFilters({ sheet, draft, onDraft, filters, onFilters, periods, options, optionsFailed,
-  applied, today, onSubmit, onClear, onPeriod }: {
+export default function FollowUpFilters({ sheet, draft, onDraft, filters, onFilters, options, optionsFailed,
+  applied, today, onSubmit, onClear, onDate }: {
   sheet: FollowUpSheet; draft: Draft; onDraft: (draft: Draft) => void;
-  filters: ColumnFilters; onFilters: (filters: ColumnFilters) => void; periods: Record<string, string>;
+  filters: ColumnFilters; onFilters: (filters: ColumnFilters) => void;
   options: FollowUpOptions["columns"] | undefined; optionsFailed: boolean;
   /** The applied view: the counter shows what the table is using, not what is being typed. */
   applied: { search: string; filters: ColumnFilters };
   today: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void; onClear: () => void;
-  onPeriod: (column: string, value: DateRangeValue) => void;
+  onDate: (column: string, value: DateItemsFilter) => void;
 }) {
   const { m } = useI18n();
   const t = m.followUp;
@@ -45,10 +45,8 @@ export default function FollowUpFilters({ sheet, draft, onDraft, filters, onFilt
         values={filters[field.column]?.values ?? []} options={choices}
         onChange={values => onFilters(withFieldValues(filters, field.column, values))} /></label>;
     }
-    const period = filters[field.column];
-    return <label key={field.id}>{label}<DateRangeFilter ariaLabel={label} today={today}
-      value={dateRangeValue(periods[field.column] ?? "", period?.from ?? "", period?.to ?? "")}
-      onApply={value => onPeriod(field.column, value)} /></label>;
+    return <label key={field.id}>{label}<DateTreeFilter ariaLabel={label} today={today} value={filters[field.column] ?? {}}
+      options={options?.[field.column]?.items} onApply={value => onDate(field.column, value)} /></label>;
   }
 
   return <E2eCollapsible title={t.filtersTitle} storageKey="erp-comex-follow-up-filters-collapsed" icon="filter"

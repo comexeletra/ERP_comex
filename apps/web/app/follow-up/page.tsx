@@ -10,30 +10,16 @@ import { useDebouncedValue } from "../../components/useDebouncedValue";
 import { apiFetch } from "../../lib/api";
 import { activeColumnFilters, readColumnFilters, type ColumnFilters } from "../../lib/column-filters";
 import { formatUsDate } from "../../lib/date-format";
-import { formatRelativeSpec, parseRelativeSpec, resolveDateRange, type DateRangeValue } from "../../lib/date-range";
+import type { DateItemsFilter } from "../../lib/date-tree";
 import { e2eToday } from "../../lib/e2e-analysis";
-import { FOLLOW_UP_FIELDS, FOLLOW_UP_SHEETS, followUpCellLink, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
-  nextFollowUpSort, readFollowUpPeriods, readFollowUpRequested, readFollowUpView, withFieldPeriod, withFieldValues, withLegacyImporter, type FollowUpCellType, type FollowUpOptions,
+import { FOLLOW_UP_SHEETS, followUpCellLink, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
+  nextFollowUpSort, readFollowUpRequested, readFollowUpView, withFieldDate, withFieldValues, withLegacyImporter, type FollowUpCellType, type FollowUpOptions,
   type FollowUpResult, type FollowUpSheet, type FollowUpView } from "../../lib/follow-up";
 import { formatCount } from "../../lib/format-count";
 import { effectiveSelection } from "../../lib/multi-select";
 
 const fetchDelayMs = 250;
 const initialView: FollowUpView = { sheet: "pre", search: "", filters: {}, sort: null, page: 1 };
-
-/** The relative periods of the address that still name a period field of the sheet, with their dates counted from today. */
-function resolvePeriods(sheet: FollowUpSheet, filters: ColumnFilters, periods: Record<string, string>, today: string) {
-  let next = filters;
-  const kept: Record<string, string> = {};
-  for (const [column, spec] of Object.entries(periods)) {
-    const relative = parseRelativeSpec(spec);
-    if (!relative || !FOLLOW_UP_FIELDS[sheet].some(field => field.kind === "period" && field.column === column)) continue;
-    const { from, to } = resolveDateRange({ kind: "relative", ...relative }, today);
-    next = withFieldPeriod(next, column, from, to);
-    kept[column] = spec;
-  }
-  return { filters: next, periods: kept };
-}
 
 /** Every value of a list checked is the same as none, which keeps the address and the API short. */
 function effectiveFilters(filters: ColumnFilters, options: FollowUpOptions | undefined): ColumnFilters {
@@ -63,7 +49,6 @@ export default function FollowUpPage() {
   const [view, setView] = useState<FollowUpView>(initialView);
   const [draft, setDraft] = useState({ search: "" });
   const [draftFilters, setDraftFilters] = useState<ColumnFilters>({});
-  const [periods, setPeriods] = useState<Record<string, string>>({});
   const [options, setOptions] = useState<FollowUpOptions>();
   const [optionsFailed, setOptionsFailed] = useState(false);
   const [result, setResult] = useState<FollowUpResult>();
@@ -77,12 +62,9 @@ export default function FollowUpPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const read = readFollowUpView(params, withLegacyImporter(params, readColumnFilters(params.get("filters"))));
-    // A relative period from a link counts from today, not from the day the link was made.
-    const resolved = resolvePeriods(read.sheet, read.filters, readFollowUpPeriods(params), e2eToday());
-    const state = { ...read, filters: resolved.filters };
-    setView(state); setPeriods(resolved.periods); setRequested(readFollowUpRequested(params));
-    setDraft({ search: state.search });
-    setDraftFilters(state.filters);
+    setView(read); setRequested(readFollowUpRequested(params));
+    setDraft({ search: read.search });
+    setDraftFilters(read.filters);
     setReady(true);
   }, []);
 
@@ -125,10 +107,10 @@ export default function FollowUpPage() {
   }, [optionsQuery, retry]);
 
   /** Shows the view and, unless `read` is false, reads its table; the address keeps only the sheet while there is no table. */
-  function show(next: FollowUpView, nextPeriods = periods, read = true) {
-    setView(next); setPeriods(nextPeriods); setRequested(read);
+  function show(next: FollowUpView, read = true) {
+    setView(next); setRequested(read);
     if (read) setLoading(true); else { setResult(undefined); setError(undefined); setLoading(false); }
-    window.history.replaceState(null, "", `/follow-up?${read ? followUpUrlQuery(withActiveFilters(next), nextPeriods)
+    window.history.replaceState(null, "", `/follow-up?${read ? followUpUrlQuery(withActiveFilters(next))
       : new URLSearchParams({ sheet: next.sheet })}`);
   }
   function applyFilters(event: FormEvent<HTMLFormElement>) {
@@ -139,21 +121,18 @@ export default function FollowUpPage() {
   }
   function clearFilters() {
     setDraft({ search: "" }); setDraftFilters({});
-    show({ ...initialView, sheet: view.sheet }, {}, false);
+    show({ ...initialView, sheet: view.sheet }, false);
   }
   function changeSheet(sheet: FollowUpSheet) {
     if (sheet === view.sheet) return;
-    // The columns differ between the sheets, so their filters, periods and sort do not carry over.
+    // The columns differ between the sheets, so their filters and sort do not carry over.
     setDraftFilters({}); setDraft({ search: "" }); setOptions(undefined); setOptionsFailed(false);
-    show({ ...view, sheet, search: "", filters: {}, sort: null, page: 1 }, {}, false);
+    show({ ...view, sheet, search: "", filters: {}, sort: null, page: 1 }, false);
   }
-  // The period picker has its own Apply, so its choice applies at once, keeping the texts and lists being edited.
-  function applyPeriod(column: string, value: DateRangeValue) {
-    const { from, to } = resolveDateRange(value, e2eToday());
-    const others = Object.fromEntries(Object.entries(periods).filter(([key]) => key !== column));
-    setDraftFilters(current => withFieldPeriod(current, column, from, to));
-    show({ ...view, filters: withFieldPeriod(view.filters, column, from, to), page: 1 },
-      value.kind === "relative" ? { ...others, [column]: formatRelativeSpec(value.range, value.excludeOpen) } : others);
+  // The date filter has its own Apply, so its choice applies at once, keeping the texts and lists being edited.
+  function applyDate(column: string, value: DateItemsFilter) {
+    setDraftFilters(current => withFieldDate(current, column, value));
+    show({ ...view, filters: withFieldDate(view.filters, column, value), page: 1 });
   }
   function moveSheetTab(index: number, event: KeyboardEvent<HTMLButtonElement>) {
     const last = FOLLOW_UP_SHEETS.length - 1;
@@ -185,8 +164,8 @@ export default function FollowUpPage() {
 
     <div id="follow-up-panel" role="tabpanel" aria-labelledby={`follow-up-tab-${view.sheet}`} tabIndex={0}>
       <FollowUpFilters sheet={view.sheet} draft={draft} onDraft={setDraft}
-        filters={draftFilters} onFilters={setDraftFilters} periods={periods} options={options?.columns} optionsFailed={optionsFailed}
-        applied={view} today={e2eToday()} onSubmit={applyFilters} onClear={clearFilters} onPeriod={applyPeriod} />
+        filters={draftFilters} onFilters={setDraftFilters} options={options?.columns} optionsFailed={optionsFailed}
+        applied={view} today={e2eToday()} onSubmit={applyFilters} onClear={clearFilters} onDate={applyDate} />
 
       <section className="card source-audit-grid-card" aria-live="polite">
         {!requested && <div className="notice" role="status"><p>{t.notRequested}</p><p>{t.notRequestedHint}</p></div>}

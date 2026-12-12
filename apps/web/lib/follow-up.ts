@@ -11,8 +11,8 @@ export const FOLLOW_UP_PAGE_SIZE = 50;
 
 /**
  * A field of the filter block: the column it filters, as a text (part of the value), a list (values chosen from the
- * options of the column, with a search inside the list, as PO, IP and Invoice) or a period (dates of a date column).
- * `id` names the label in the dictionaries.
+ * options of the column, with a search inside the list, as PO, IP and Invoice) or a date (a date column: De/Até and the
+ * tree of its dates, docs/PLANO_FILTRO_DATA_HIERARQUICO.md). `id` names the label in the dictionaries.
  */
 export type FollowUpFieldKind = "text" | "list" | "period";
 export type FollowUpFieldId = "importer" | "po" | "ip" | "invoice" | "productCode" | "demand" | "priority" | "purpose" | "supplier" | "mode"
@@ -59,13 +59,13 @@ export function followUpRowsQuery(view: FollowUpView): URLSearchParams {
 }
 
 /**
- * The options of every list field of the sheet, in one request: `GET /api/v1/follow-up/filter-options`. Given the
+ * The options of every list and date field of the sheet, in one request: `GET /api/v1/follow-up/filter-options`. Given the
  * search and the filters being edited, each list only has the values left by the other fields, as the
  * column filters of a spreadsheet do.
  */
 export function followUpOptionsQuery(sheet: FollowUpSheet, scope: Pick<FollowUpView, "search" | "filters"> =
   { search: "", filters: {} }): URLSearchParams {
-  const columns = FOLLOW_UP_FIELDS[sheet].filter(item => item.kind === "list").map(item => item.column);
+  const columns = FOLLOW_UP_FIELDS[sheet].filter(item => item.kind !== "text").map(item => item.column);
   const params = common({ sheet, search: scope.search, filters: scope.filters });
   params.set("columns", columns.join(","));
   return params;
@@ -73,40 +73,28 @@ export function followUpOptionsQuery(sheet: FollowUpSheet, scope: Pick<FollowUpV
 export type FollowUpOptions = { sheet: FollowUpSheet;
   columns: Record<string, { items: { value: string; rowCount: number }[]; hasMore: boolean }> };
 
-/**
- * The query kept in the address of the screen: the one of the API plus the relative periods (column → spec such as
- * `month:0:0`), which are recalculated from today when the link is opened. The API never receives `periods`.
- */
-export function followUpUrlQuery(view: FollowUpView, periods: Record<string, string>): URLSearchParams {
-  const params = followUpRowsQuery(view);
-  if (Object.keys(periods).length) params.set("periods", JSON.stringify(periods));
-  return params;
-}
-
-/** The relative periods of the address; anything that is not a column → text map reads as none. */
-export function readFollowUpPeriods(params: URLSearchParams): Record<string, string> {
-  try {
-    const parsed: unknown = JSON.parse(params.get("periods") ?? "{}");
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
-    return Object.fromEntries(Object.entries(parsed).filter(([column, spec]) => /^[A-Z]{1,2}$/u.test(column) && typeof spec === "string"));
-  } catch { return {}; }
-}
+/** The query kept in the address of the screen: the one of the API. A `periods=` of an older link (relative periods) is ignored. */
+export const followUpUrlQuery = (view: FollowUpView): URLSearchParams => followUpRowsQuery(view);
 
 // Same rule as hasColumnFilter of lib/column-filters.ts, which lib modules cannot import as a value.
-const isActive = (filter: ColumnFilter) => Boolean(filter.text?.trim()) || filter.values !== undefined || Boolean(filter.from) || Boolean(filter.to);
+const isActive = (filter: ColumnFilter) => Boolean(filter.text?.trim()) || filter.values !== undefined || Boolean(filter.from) || Boolean(filter.to)
+  || filter.dates !== undefined || filter.blank === true;
 
 function withFilter(filters: ColumnFilters, column: string, filter: ColumnFilter): ColumnFilters {
   const next = { ...filters };
   if (isActive(filter)) next[column] = filter; else delete next[column];
   return next;
 }
-/** The field filters of the block: a blank text, no values or no dates remove the filter of the column. */
+/** The field filters of the block: a blank text or no values remove the filter of the column. */
 export const withFieldText = (filters: ColumnFilters, column: string, text: string) =>
   withFilter(filters, column, { text: text.trim() });
 export const withFieldValues = (filters: ColumnFilters, column: string, values: readonly string[]) =>
   withFilter(filters, column, values.length ? { values: [...values], exclude: false } : {});
-export const withFieldPeriod = (filters: ColumnFilters, column: string, from: string, to: string) =>
-  withFilter(filters, column, { ...from ? { from } : {}, ...to ? { to } : {} });
+/** The date filter of a column: De/Até and the items of the tree; none of them removes the filter. */
+export const withFieldDate = (filters: ColumnFilters, column: string,
+  date: Pick<ColumnFilter, "from" | "to" | "dates" | "blank">) =>
+  withFilter(filters, column, { ...date.from ? { from: date.from } : {}, ...date.to ? { to: date.to } : {},
+    ...date.dates !== undefined ? { dates: date.dates } : {}, ...date.blank ? { blank: true } : {} });
 
 /** Number of filters the block applies: the search and each column with a filter (the importer is the list of column F). */
 export function followUpFilterCount(view: Pick<FollowUpView, "search" | "filters">): number {
