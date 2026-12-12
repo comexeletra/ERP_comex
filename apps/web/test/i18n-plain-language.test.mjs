@@ -50,3 +50,16 @@ test("pt-BR: no text talks about re-reading data", () => {
   const found = texts(ptBR).filter(([, text]) => /releitura|relid/iu.test(text)).map(([path]) => path);
   assert.deepEqual(found, []);
 });
+
+/** Screen intros and help lines: the long explanations live in the onboarding guide, not above the table. */
+const introKeys = new Set(["intro", "introValues", "currentIntro", "help", "helpSave", "description", "productFillHelp"]);
+const maxIntroLength = 260;
+
+for (const [locale, dictionary] of Object.entries(dictionaries)) {
+  test(`${locale}: screen intros and help lines stay short`, () => {
+    const tooLong = texts(dictionary)
+      .filter(([path, text]) => !path.startsWith("onboarding") && introKeys.has(path.split(".").at(-1)) && text.length > maxIntroLength)
+      .map(([path, text]) => `${path} (${text.length})`);
+    assert.deepEqual(tooLong, []);
+  });
+}
