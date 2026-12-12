@@ -206,7 +206,7 @@ Cada exportação Excel passa a conter só as colunas da tabela da sua tela, na 
 5. **Testes do web** (`test(web): ...`): A7, A8 e o espelho usado em A6.
 6. **Catálogo, diálogo e telas** (`feat(web): ...`): `lib/export-columns.ts`, `ExportColumnsDialog`, os três botões, estilos e os três dicionários. Ciclo completo do web (`pnpm test`, `pnpm lint`, `pnpm exec tsc --noEmit`, `pnpm build`; não commitar `next-env.d.ts`).
 7. **Preview**: `git push production homologacao`, confirmar o deployment `Ready` da branch e do commit, e validar A11 no domínio estável.
-8. **Documentação**: atualizar `docs/EXPORTACAO_CARTEIRA.md` (colunas por tela, obrigatórias, padrão e a regra D10) e o status deste plano. A regra D10 já está no `AGENTS.md`; revise o texto de lá se a implementação mudar nomes de arquivos ou de testes.
+8. **Documentação**: atualizar o status deste plano (colunas por tela, obrigatórias, padrão e a regra D10 ficam nos catálogos `export-columns.ts`). A regra D10 já está no `AGENTS.md`; revise o texto de lá se a implementação mudar nomes de arquivos ou de testes.
 
 ## 6. Arquivos afetados
 
@@ -225,7 +225,7 @@ Cada exportação Excel passa a conter só as colunas da tabela da sua tela, na 
 | `apps/web/lib/i18n/pt-BR.ts`, `en.ts`, `zh-CN.ts` | textos novos |
 | `apps/web/test/export-columns.test.mjs` | novo (A7) |
 | `apps/web/test/export-download.test.mjs`, `product-lines-view.test.mjs`, `e2e-lines-view.test.mjs` | A8 |
-| `docs/EXPORTACAO_CARTEIRA.md`, `deploy/hostinger/README.md` | documentação e registro do release |
+| `deploy/hostinger/README.md` | registro do release |
 
 ## 7. Riscos e cuidados
 
