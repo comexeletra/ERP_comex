@@ -71,10 +71,13 @@ try {
   const all = async sheet => {
     const first = await timed(`/api/v1/follow-up/rows?sheet=${sheet}&pageSize=100`);
     const items = [...first.body.items];
+    let nextPageMs = null;
     for (let page = 2; items.length < first.body.totalCount; page++) {
-      items.push(...(await timed(`/api/v1/follow-up/rows?sheet=${sheet}&pageSize=100&page=${page}`)).body.items);
+      const next = await timed(`/api/v1/follow-up/rows?sheet=${sheet}&pageSize=100&page=${page}`);
+      nextPageMs ??= next.ms;
+      items.push(...next.body.items);
     }
-    return { ...first, items };
+    return { ...first, items, nextPageMs };
   };
 
   // Pre: one row per active allocation of an active or closed PO, plus the balances, as the product lines screen.
@@ -146,6 +149,8 @@ try {
     postRowPerIp: post.body.totalCount === dbIps.length && ipMismatches.length === 0,
     preIpsInPost: preIpsOutsidePost.length === 0,
     withoutIpFilterKeepsBalances: filtered.body.totalCount === pre.body.totalCount - preAllocations.length,
+    // The next page of the same sheet reuses the calculation of the first one (cache of a few seconds).
+    cacheReusesCalculation: pre.nextPageMs !== null && pre.nextPageMs < Math.max(500, pre.ms / 2),
     optionsMatchDatabase: JSON.stringify(sortedModes(options.body.columns.K.items)) === JSON.stringify(sortedModes(dbModes)),
     optionsFollowOtherFilters: JSON.stringify(sortedModes(seaOptions.body.columns.O.items)) === JSON.stringify(sortedModes(dbSeaBrokers))
       && JSON.stringify(sortedModes(seaOptions.body.columns.K.items)) === JSON.stringify(sortedModes(dbModes)),
@@ -156,7 +161,7 @@ try {
   const result = {
     scopes: scopes.length, checks, before, after, queries: stats.queries,
     pre: { rows: pre.body.totalCount, allocations: preAllocations.length, balances: pre.body.totalCount - preAllocations.length,
-      firstPageMs: pre.ms, sample: poChecks },
+      firstPageMs: pre.ms, nextPageMs: pre.nextPageMs, sample: poChecks },
     post: { rows: post.body.totalCount, ips: dbIps.length, withInvoice: withInvoice.length,
       withInvoiceWithoutTotal: withInvoice.filter(row => row.cells.J === null).length, mismatches: ipMismatches.slice(0, 20),
       firstPageMs: post.ms },

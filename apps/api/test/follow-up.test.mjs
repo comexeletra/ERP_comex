@@ -53,7 +53,7 @@ const postRows = [
     transport_mode: "AIR", etd: "2026-08-01", bl_date: null, arrival_date: null, delivery_date: null },
 ];
 
-async function followUpApp(t, { pre = preRows, post = postRows, docs = documents, scopes = ["ELETRA MATRIZ", "ELETRA FOR"] } = {}) {
+async function followUpApp(t, { pre = preRows, post = postRows, docs = documents, scopes = ["ELETRA MATRIZ", "ELETRA FOR"], cache } = {}) {
   const queries = [];
   const pool = {
     async query(sql, params = []) {
@@ -74,7 +74,7 @@ async function followUpApp(t, { pre = preRows, post = postRows, docs = documents
   app.addHook("onRequest", async request => {
     request.authContext = { issuer: "ci", subject: "reader", userId: actorId, displayName: null, sessionToken: "ci" };
   });
-  await registerFollowUpRoutes(app, pool);
+  await registerFollowUpRoutes(app, pool, undefined, cache);
   return { app, queries };
 }
 
@@ -254,6 +254,29 @@ test("the filter options list the values of every requested column in one calcul
   assert.deepEqual(post.columns.G.items, [{ value: "EX000495", rowCount: 1 }, { value: "ZLINK", rowCount: 1 }]);
   assert.deepEqual(post.columns.K.items, [{ value: "AIR", rowCount: 1 }, { value: "SEA", rowCount: 1 }]);
   assert.deepEqual(post.columns.O.items, [{ value: "Broker 1", rowCount: 1 }, { value: "", rowCount: 1 }]);
+});
+
+test("the rows and the options of a burst share one calculation for a few seconds", async t => {
+  let time = 0;
+  const { app, queries } = await followUpApp(t, { cache: { ttlMs: 15000, now: () => time } });
+  const calculations = () => queries.filter(query => query.sql.includes("line_kind")).length;
+  await Promise.all([app.inject({ method: "GET", url: rowsUrl({ sheet: "pre" }) }),
+    app.inject({ method: "GET", url: optionsUrl({ sheet: "pre", columns: "G" }) })]);
+  assert.equal(calculations(), 1);
+  // Other filters, sorts and pages read the same rows.
+  const filtered = await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre", sortColumn: "W", sortDirection: "asc",
+    filters: JSON.stringify({ G: { values: ["MTS"] } }) }) });
+  assert.deepEqual(cellsOf(filtered.json()).map(cells => cells.W), ["40", "60"]);
+  assert.equal(calculations(), 1);
+  // Another sheet or another importer is another calculation.
+  await app.inject({ method: "GET", url: rowsUrl({ sheet: "post" }) });
+  await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre", importer: "ELETRA FOR" }) });
+  assert.equal(calculations(), 2);
+  assert.equal(queries.filter(query => query.sql.includes("follow_up_ip")).length, 1);
+  // After the time the rows are calculated again.
+  time = 15000;
+  await app.inject({ method: "GET", url: rowsUrl({ sheet: "pre" }) });
+  assert.equal(calculations(), 3);
 });
 
 test("the options of each column follow the other filters, search and importer, but not its own filter", async t => {

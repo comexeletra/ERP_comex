@@ -5,6 +5,7 @@ import { permissionConfig } from "./authorization.js";
 import { calculateFollowup, invoiceTotals, moneyProduct, todayInBrasilia } from "./followup-calculations.js";
 import { loadE2eTargetSets } from "./e2e-targets.js";
 import { E2E_CALCULATION_CONCURRENCY, queryAllShipmentLines, type ShipmentLine } from "./shipment-lines.js";
+import { createSharedCache } from "./shared-cache.js";
 import { createWorkGate, WorkCancelledError, type WorkGate } from "./work-gate.js";
 
 /**
@@ -332,6 +333,9 @@ const optionsQuery = z.object({ ...commonQuery, columns: z.string().regex(/^[A-Z
  * Invoice lists of the block, whose search only finds the values that were listed.
  */
 const OPTION_LIMIT = 10000;
+/** How long the rows of a sheet are reused, and how many sheet, importer and scope combinations are kept (memory is shared with the API). */
+const ROWS_CACHE_MS = 15_000;
+const ROWS_CACHE_ENTRIES = 4;
 
 function problem(request: FastifyRequest, reply: FastifyReply, status: number, code: string, detail: string) {
   return reply.code(status).send({ type: "about:blank", title: detail, status, detail,
@@ -363,14 +367,21 @@ function clientGone(reply: FastifyReply): AbortSignal {
 }
 
 /**
- * Both routes calculate every row of the user's importers, so they wait in the gate of the End to End and the
+ * The routes calculate every row of the user's importers, so they wait in the gate of the End to End and the
  * dashboards (server.ts shares it).
  */
 export async function registerFollowUpRoutes(app: FastifyInstance, pool: Pool,
-  gate: WorkGate = createWorkGate(E2E_CALCULATION_CONCURRENCY)): Promise<void> {
+  gate: WorkGate = createWorkGate(E2E_CALCULATION_CONCURRENCY),
+  cacheOptions: { ttlMs?: number; now?: () => number } = {}): Promise<void> {
+  // The block asks for the rows and for the options of its lists in a burst, all from the same calculation: requests with
+  // the same sheet, importer and importers of the user share it for a few seconds, so the data are at most that old.
+  const calculations = createSharedCache<FollowUpRow[]>({ ttlMs: cacheOptions.ttlMs ?? ROWS_CACHE_MS, maxEntries: ROWS_CACHE_ENTRIES,
+    ...cacheOptions.now ? { now: cacheOptions.now } : {} });
   const load = (request: FastifyRequest, reply: FastifyReply, sheet: FollowUpSheet, importer: string | undefined) => {
     const scopes = request.authorizationContext?.importerScopes ?? [];
-    return gate.run(() => sheet === "pre" ? preRows(pool, scopes, importer) : postRows(pool, scopes, importer), clientGone(reply));
+    const key = JSON.stringify([sheet, importer ?? null, [...new Set(scopes)].sort()]);
+    return calculations.get(key, signal => gate.run(() => sheet === "pre" ? preRows(pool, scopes, importer) : postRows(pool, scopes, importer), signal),
+      clientGone(reply));
   };
   const cancelled = (request: FastifyRequest, reply: FastifyReply) => problem(request, reply, 503, "REQUEST_CANCELLED",
     "A tela fez uma consulta mais nova antes desta ser processada.");
