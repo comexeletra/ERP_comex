@@ -1,5 +1,27 @@
 # API ERP na VPS Hostinger
 
+## Filtro de data com árvore Ano > Mês > Dia no HML (2026-12-12)
+
+Os commits `ff6cbe8` (API) e `fccaf13` (web) dão ao filtro de coluna de data do Follow Up os campos `dates` (prefixos `YYYY`, `YYYY-MM`
+ou `YYYY-MM-DD`, até 200) e `blank` (linhas sem data), que somam com `from`/`to`, e `filter-options` passa a aceitar as colunas de data:
+a lista de uma coluna de data respeita o De/Até dela, mas não os itens que ela mesma já marcou (`docs/PLANO_FILTRO_DATA_HIERARQUICO.md`).
+Só leitura; sem migration (ledger 82). A web nova manda `dates`/`blank`, que a API do release `4d2e146` recusa com 400: web e API vão juntas.
+
+Release `/opt/import-erp/apps/api/hml-release-fccaf13` (`git -c core.autocrlf=false archive HEAD:apps/api`, `api.tar` SHA-256
+`0a115d60…`, nenhuma fonte com CR), com o `node_modules` de `hml-release-4d2e146` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `follow-up` (18), `shared-cache` (7), `work-gate` (5), `shipment-lines` (21), `followup-calculations` (26),
+  `pre-shipment-dashboard` (12), `web-route-contract` (2) e `api-error-response` (2), sem falhas; os dois testes que importam a web
+  rodaram no repositório.
+- **Ensaio só leitura** contra o HML: todas as conferências anteriores iguais e as três novas: `dateItemsMatchDatabase` (um ano e o
+  vazio escolhidos no ETD do Pós dão as mesmas linhas do banco), `dateOptionsMatchDatabase` (a lista de datas do ETD é a do banco, com o
+  vazio, mesmo com o ano já marcado) e `dateItemsRefusedOnText` (400 em coluna de texto). Primeira página da Pré em 3,1 s, rajada de 5
+  chamadas em 8 ms pelo cache, heap 96 MB.
+- **Ativação:** drop-in de 89 `z` `…-release-fccaf13.conf`; worker movido com `enable-homologation-export-worker.sh fccaf13`. Drop-ins
+  anteriores: `/var/backups/import-erp/hml-follow-up-dates-fccaf13-predeploy`. `/health/live` 200, `/api/v1/follow-up/rows` sem sessão 401,
+  API e worker ativos no `fccaf13`, RSS 140 MB.
+- **Rollback somente do código:** remova o drop-in `fccaf13`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `4d2e146`); mova o worker com `enable-homologation-export-worker.sh 4d2e146`. A web do Preview precisa voltar junto (`8cc7974`).
+
 ## Cache curto das linhas do Follow Up no HML (2026-12-12)
 
 O commit `c6b77dd` (a API é igual no `4d2e146`, que só acrescenta a tela sem tabela inicial) guarda por 15 s as linhas calculadas de cada
