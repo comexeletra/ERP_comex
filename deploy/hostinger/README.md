@@ -1,5 +1,21 @@
 # API ERP na VPS Hostinger
 
+## Status do IP sem a regra da invoice no HML (2026-12-14)
+
+O commit `eca70cb` tira a invoice do status do IP (decisão do usuário): entrega, BL e chegada, nesta ordem; sem nenhum dos três,
+é AGUARDANDO PRODUÇÃO quando o Status informado é WAITING PRODUCTION e AGUARDANDO EMBARQUE nos demais casos. Só leituras da API;
+sem migration (ledger 82) e sem mudança na web.
+
+Release `/opt/import-erp/apps/api/hml-release-eca70cb` (`git -c core.autocrlf=false archive eca70cb:apps/api`, `api.tar` SHA-256
+`616a0b06…6760`, nenhuma fonte com CR), com o `node_modules` de `hml-release-9ad5d14` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `follow-up` (18), `shared-cache` (7), `work-gate` (5), `shipment-lines` (22), `followup-calculations` (27),
+  `pre-shipment-dashboard` (12), `web-route-contract` (2) e `api-error-response` (2), sem falhas.
+- **Ensaio só leitura** (`rehearse-ip-status.mjs`, regra anterior e nova contra o HML): 234 IPs e 6.324 alocações, nenhum status
+  mudou; resumos do End to End (em aberto e todos) e do Pré Embarque iguais; nenhum IP diverge do Status da planilha; SQL e
+  cálculo da API iguais.
+- **Ativação:** drop-in de 91 `z` `…-release-eca70cb.conf`; worker movido com `enable-homologation-export-worker.sh eca70cb`. Drop-ins
+  anteriores em `/var/backups/import-erp/hml-ip-status-eca70cb-predeploy`. Health 200, rota sem sessão 401, API e worker ativos.
+
 ## Status Rupture no End to End no HML (2026-12-14)
 
 Os commits `9014a68` e `d3491c0` (API) e `504bf99` (web) trazem o quadro Status Rupture (`overview.rupture` no resumo de
