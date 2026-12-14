@@ -1,5 +1,25 @@
 # API ERP na VPS Hostinger
 
+## Status Rupture no End to End no HML (2026-12-14)
+
+Os commits `9014a68` e `d3491c0` (API) e `504bf99` (web) trazem o quadro Status Rupture (`overview.rupture` no resumo de
+`/api/v1/purchase-order-lines/e2e-stages`) e a regra de "No limite" de -10 a 0 dias
+(`docs/superpowers/specs/2026-12-14-resumo-por-prazo-design.md`). Só leitura; sem migration (ledger 82). A web nova sem a API nova
+só deixa de mostrar o quadro.
+
+Release `/opt/import-erp/apps/api/hml-release-9ad5d14` (`git -c core.autocrlf=false archive 9ad5d14:apps/api`, `api.tar` SHA-256
+`c6e60f3a…9855`, nenhuma fonte com CR), com o `node_modules` de `hml-release-fccaf13` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `follow-up` (18), `shared-cache` (7), `work-gate` (5), `shipment-lines` (22), `followup-calculations` (26),
+  `pre-shipment-dashboard` (12), `web-route-contract` (2) e `api-error-response` (2), sem falhas.
+- **Ensaio só leitura** (`rehearse-status-rupture.mjs`, resumo do release anterior e do novo contra o HML): o quadro bate com o
+  gráfico Prazo total, só mudou a divisão entre "No prazo" e "No limite", e etapas e demais gráficos ficaram iguais. Em aberto,
+  "No prazo" passou de 65,6 mi de itens (426 linhas) para 27,1 mi (248) e "No limite" de 0 para 38,5 mi (178). Heap 83 MB.
+- **Ativação:** drop-in de 90 `z` `…-release-9ad5d14.conf`; worker movido com `enable-homologation-export-worker.sh 9ad5d14`. Drop-ins
+  anteriores: `/var/backups/import-erp/hml-status-rupture-9ad5d14-predeploy`. `/health/live` 200, rota do resumo sem sessão 401, API e
+  worker ativos no `9ad5d14`, RSS 140 MB. Script, ensaio e log em `/root/claude-release-9ad5d14`.
+- **Rollback somente do código:** remova o drop-in `9ad5d14`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta
+  ao `fccaf13`); mova o worker com `enable-homologation-export-worker.sh fccaf13`.
+
 ## Filtro de data com árvore Ano > Mês > Dia no HML (2026-12-12)
 
 Os commits `ff6cbe8` (API) e `fccaf13` (web) dão ao filtro de coluna de data do Follow Up os campos `dates` (prefixos `YYYY`, `YYYY-MM`
