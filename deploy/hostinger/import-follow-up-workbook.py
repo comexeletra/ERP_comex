@@ -33,12 +33,16 @@ IMPORTERS = {
     "ELETRA MATRIZ": "ELETRA INDUSTRIA E COMERCIO DE MEDIDORES ELETRICOS L",
     "ELETRA CWB": "ELETRA CURITIBA",
     "ELETRA FOR": "ELETRA INDUSTRIA E COMERCIO( GALPAO-FORTALEZA )",
+    "ELETRA FILIAL": "ELETRA FILIAL",
 }
+# Importers of the workbook that the catalog does not have yet: registered by name only, as ELETRA MAO is.
+NEW_IMPORTERS = ("ELETRA FILIAL",)
 # The Pre sheet disagrees on these POs; the decisions are recorded in the plan.
 PO_SUPPLIER_DECISIONS = {"018223": "HEXING", "018751": "ZLINK"}
 # Workbook of 2026-11-12: the Post sheet has 0 as the supplier of this IP; the user kept the supplier of the first load.
-IP_SUPPLIER_DECISIONS = {"D-FLOW01/2026": "D-FLOW"}
-NEW_SUPPLIERS = ("INFOVISTA", "D-FLOW")
+# Workbook of 2026-12-14: the Post sheet has ZLINK for 037A/2026, whose PO and Pre lines are HEXING.
+IP_SUPPLIER_DECISIONS = {"D-FLOW01/2026": "D-FLOW", "037A/2026": "HEXING"}
+NEW_SUPPLIERS = ("INFOVISTA", "D-FLOW", "NEXARA", "AETHERFORG", "CHRONIX", "ECHOSPHERE", "JIAHONG XIE", "HONG KONG")
 ANALYSTS = {"NATHALIA": "Nathália"}
 
 # Column keys every reader of migration.source_row uses (the approved 2026 layout), by header.
@@ -78,6 +82,16 @@ SELECTOR_DECISIONS = {
 }
 # Zero was typed as "nothing" in these columns.
 ZERO_IS_EMPTY = {"CATEGORY", "BROKER", "INCOTERM", "PORT_LOADING", "PORT_DISCHARGE"}
+
+# Notes and typing errors found in list columns of the workbook of 2026-12-14: left empty by decision of the user. The
+# original cell stays in file_values. A date or an Excel error in a list column is empty too.
+SELECTOR_IGNORED = {
+    "DEMAND": {"27/11: MR DAI INFORMS PAUSE", "27/11: APRIL PO SUSPENSA",
+               "27.11 - SUNNY / HOLD ON - DON'T GET THE 200000PCS DN15 FIRM ORDER FROM COPASA"},
+    "PORT_LOADING": {"POL"},
+    "INCOTERM": {"DHL"},
+}
+EXCEL_ERRORS = {"#N/A", "#N/D", "#VALUE!", "#REF!", "#DIV/0!", "#NAME?"}
 
 
 def stable_id(*parts: object) -> UUID:
@@ -185,7 +199,9 @@ class Selectors:
         self.new: dict[str, list[str]] = defaultdict(list)
 
     def resolve(self, entity: str, value: object) -> str | None:
-        raw = "" if is_blank_error(value) else text(value)
+        raw = "" if isinstance(value, (date, datetime)) else text(value)
+        if raw.upper() in EXCEL_ERRORS or parity_key(raw) in {parity_key(item) for item in SELECTOR_IGNORED.get(entity, set())}:
+            return None
         if not raw or (entity in ZERO_IS_EMPTY and raw == "0"):
             return None
         decided = SELECTOR_DECISIONS.get(entity, {}).get(raw.upper(), raw)
@@ -577,7 +593,9 @@ def build_load(pre_rows: list[tuple[int, dict]], post_rows: list[tuple[int, dict
             "requests": list(requests.values()), "orders": list(orders.values()), "processes": processes,
             "observations": observations, "items": items, "allocations": allocations, "links": list(links.values()),
             "documents": documents, "costs": costs, "issues": issues, "new_values": dict(selectors.new),
-            "new_suppliers": [name for name in NEW_SUPPLIERS if name not in {code.upper() for code in suppliers}]}
+            "new_suppliers": [name for name in NEW_SUPPLIERS if name not in {code.upper() for code in suppliers}],
+            "new_importers": [name for name in NEW_IMPORTERS
+                              if name.upper() not in {value.upper() for value in registered.get("IMPORTER", [])}]}
 
 
 def summary(load: dict) -> dict:
@@ -595,7 +613,7 @@ def summary(load: dict) -> dict:
         "importProcesses": len(load["processes"]), "allocations": len(load["allocations"]), "links": len(load["links"]),
         "documents": dict(Counter(document["kind"] for document in load["documents"])), "costs": len(load["costs"]),
         "issues": dict(Counter(issue["code"] for issue in load["issues"])), "newValues": load["new_values"],
-        "newSuppliers": load["new_suppliers"],
+        "newSuppliers": load["new_suppliers"], "newImporters": load["new_importers"],
         "orderTotals": {f"{order['importer']}|{order['number']}": str(sum(item["quantity"] for item in load["items"]
                                                                           if item["po_id"] == order["id"]))
                         for order in load["orders"]},
@@ -696,7 +714,7 @@ END $empty$;""")
         parts.append("INSERT INTO catalog.entry (id, importer, kind, code, name, status, provenance, evidence, created_by, updated_by) "
                      f"SELECT {sql_text(stable_id('SUPPLIER', name))}, NULL, 'SUPPLIER', {sql_text(name)}, {sql_text(name)}, 'ACTIVE', "
                      f"'MANUAL_REVIEW', 'Fornecedor do histórico da planilha Follow Up, sem código EX.', {creator}, {creator};")
-    for entity, values in sorted(load["new_values"].items()):
+    for entity, values in sorted({**load["new_values"], "IMPORTER": load["new_importers"]}.items()):
         for value in values:
             parts.append("INSERT INTO catalog.operational_value (id, entity_key, value, created_by) "
                          f"SELECT {sql_text(stable_id('VALUE', entity, value))}, {sql_text(entity)}, {sql_text(value)}, {creator};")

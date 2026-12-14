@@ -199,6 +199,39 @@ O aceite pelas rotas reais e a conferência do T0 passaram. A alocação criada 
 tabela e foi apagada com a aprovação do usuário. Fica registrada uma divergência da planilha: o IP `H-CWB010A/2026` está sem
 Status (o sistema calcula AGUARDANDO EMBARQUE). Detalhes, backup e rollback em `deploy/hostinger/README.md`.
 
+## Recarga de 2026-12-14
+
+Pedido do usuário: atualizar o HML com o Follow Up mais recente. Arquivo: `Follow Up Import 2026 (2).xlsx` (SHA-256
+`eddd57711865f95191b841fb2dd2854fe658b57a6cfde43a90e4730973f92b3d`). O T0 usou o mesmo `FUP POS - MRP (1).xlsx` da recarga
+anterior. A aba Pré trocou de lugar as colunas `PO Totvs` e `PO Date`; o carregador lê pelo cabeçalho.
+
+| Tema | Decisão do usuário |
+|---|---|
+| `ELETRA FILIAL` (POs 034695 e 034696) | Criar o importador, só com o nome |
+| IP 037A/2026 (`ZLINK` na aba Pós) | Fica HEXING, como a PO 029720 e a aba Pré |
+| NEXARA, AETHERFORG, CHRONIX, ECHOSPHERE, JIAHONG XIE, HONG KONG | Criar os seis, sem código EX |
+| Anotações em `Demand`, `#VALUE!`, `POL` no porto, data no tipo de contêiner, `DHL` no Incoterm | Ficam vazios; a célula continua em `file_values` |
+| Demais valores novos de lista | Entram no cadastro |
+
+| Verificação | Resultado |
+|---|---|
+| Linhas de origem | 8.512 (8.259 Pré + 253 Pós) |
+| POs | 420: 45 `CANCELLED`, 258 `CLOSED`, 117 `ACTIVE`; 4 MTS |
+| Itens, IPs e alocações | 8.233, 256 e 6.864 |
+| SCs e documentos | 405 (com a 020328, criada pelo T0) e 465 |
+| Pendências de qualidade | 44: 26 `MISSING_PO`, 10 `INVALID_DATE`, 5 `SC_MULTIPLE_SUPPLIERS`, 2 `PO_WITHOUT_SUPPLIER`, 1 `PO_IP_SUPPLIER_DIVERGENCE` |
+| T0 | 144 SCs e 6.306 linhas (127 pela coluna `Q`, 17 pela PO) |
+| Estimativas de desembaraço | 204 IPs |
+
+A trava de repetição do T0 passou a contar só a auditoria posterior à última carga do Follow Up: a auditoria sobrevive à
+limpeza e recusava a mesma planilha MRP.
+
+Diferenças das conferências, sem alteração no sistema:
+
+- `Z-027G/2026` está `WAITING PRODUCTION` na planilha e tem BL Date de 27/11/2026, por isso aparece como AGUARDANDO CHEGADA.
+- A PO 031362 tem 53 linhas nesta planilha; `verify-commercial-plan-dates.mjs` ainda espera as 51 da primeira carga.
+- O aceite não achou item com preço sem moeda para testar o preenchimento de moeda: a planilha não tem mais nenhum.
+
 ## Data do plano comercial (T0)
 
 Arquivo: `FUP POS - MRP.xlsx`, aba `Status PO's`, SHA-256 `af53694122423aedcbe34649e4062a605081427fc56b0e901fabf31ef98544bf`.

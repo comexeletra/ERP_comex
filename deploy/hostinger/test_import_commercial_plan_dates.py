@@ -81,6 +81,14 @@ class Sql(unittest.TestCase):
         self.assertIn("ALREADY_PROMOTED", sql)
         self.assertIn("does not replace dates already recorded", sql)
 
+    def test_a_reload_of_the_follow_up_allows_the_same_sheet_again(self):
+        # The audit of a load survives the wipe of a Follow Up reload: only entries after the last one count.
+        sql = self.render()
+        self.assertIn("occurred_at >= COALESCE((SELECT max(promoted_at) FROM migration.import_batch", sql)
+        self.assertIn("mapping_version LIKE 'follow-up%'", sql)
+        by_po = loader.render_by_po_sql(self.plan, "a" * 64, 20, 5, False)
+        self.assertEqual(by_po.count("occurred_at >= COALESCE("), 2)
+
     def test_the_date_goes_to_the_sc_and_to_its_lines(self):
         sql = self.render()
         self.assertIn("UPDATE procurement.purchase_request AS request\n   SET commercial_plan_received_date = plan.received", sql)

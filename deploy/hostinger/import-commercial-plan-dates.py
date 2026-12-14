@@ -100,6 +100,13 @@ SELECT gen_random_uuid(), 'PURCHASE_ORDER', id, 'PURCHASE_ORDER', id, 'HISTORICA
   FROM procurement.purchase_order WHERE normalized_number = {sql_text(po)};"""
 
 
+def audited_since_last_load(correlation_id: str) -> str:
+    """A reload of the Follow Up wipes the dates but keeps the audit: only entries after it mean already loaded."""
+    return (f"SELECT 1 FROM audit.audit_log WHERE correlation_id = {sql_text(correlation_id)}::uuid AND occurred_at >= "
+            "COALESCE((SELECT max(promoted_at) FROM migration.import_batch WHERE state = 'PROMOTED' "
+            "AND mapping_version LIKE 'follow-up%'), '-infinity'::timestamptz)")
+
+
 def render_header(guards: str) -> list[str]:
     return ["\\set ON_ERROR_STOP on", "BEGIN;", "SET LOCAL lock_timeout = '30s';", f"SET LOCAL app.actor_id = {sql_text(ACTOR)};",
             f"""DO $guard$
@@ -157,10 +164,10 @@ END $reconcile$;"""]
 def render_by_po_sql(plan: list[dict], digest: str, expected_items: int, expected_requests: int, commit: bool) -> str:
     """Second step, approved by the user: an SC outside column Q takes the date its PO has in the sheet."""
     first_id, batch_id = str(uuid5(NAMESPACE, digest)), str(uuid5(NAMESPACE, f"{digest}|by-po"))
-    parts = render_header(f"""  IF NOT EXISTS (SELECT 1 FROM audit.audit_log WHERE correlation_id = {sql_text(first_id)}::uuid) THEN
+    parts = render_header(f"""  IF NOT EXISTS ({audited_since_last_load(first_id)}) THEN
     RAISE EXCEPTION 'The dates by SC must be loaded first';
   END IF;
-  IF EXISTS (SELECT 1 FROM audit.audit_log WHERE correlation_id = {sql_text(batch_id)}::uuid) THEN
+  IF EXISTS ({audited_since_last_load(batch_id)}) THEN
     RAISE EXCEPTION 'ALREADY_PROMOTED: the dates by PO were already loaded';
   END IF;""")
     parts.append(render_plan_rows(plan))
@@ -209,7 +216,7 @@ END $resolved$;""")
 def render_sql(plan: list[dict], digest: str, expected_items: int, commit: bool) -> str:
     batch_id = str(uuid5(NAMESPACE, digest))
     requests = len({entry["sc"] for entry in plan})
-    parts = render_header(f"""  IF EXISTS (SELECT 1 FROM audit.audit_log WHERE correlation_id = {sql_text(batch_id)}::uuid) THEN
+    parts = render_header(f"""  IF EXISTS ({audited_since_last_load(batch_id)}) THEN
     RAISE EXCEPTION 'ALREADY_PROMOTED: this workbook was already loaded';
   END IF;
   IF EXISTS (SELECT 1 FROM procurement.purchase_request WHERE commercial_plan_received_date IS NOT NULL)

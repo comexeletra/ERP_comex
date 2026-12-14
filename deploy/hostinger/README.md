@@ -299,6 +299,17 @@ O release `/opt/import-erp/apps/api/hml-release-c1c04f6` (`git -c core.autocrlf=
 
 Script de release, ensaio, entradas, respostas (`eval-candidates.json` e `eval-candidates-fup.json`) e log em `/root/claude-release-c1c04f6`. Nada foi gravado no banco. Produção, `main` e as variáveis da Vercel não foram alteradas.
 
+## Recarga do Follow Up, do T0 e das estimativas de desembaraço no HML (2026-12-14)
+
+`Follow Up Import 2026 (2).xlsx` (SHA-256 `eddd5771…2b3d`) e `FUP POS - MRP (1).xlsx` (SHA-256 `1499264c…bd3a3`). Decisões e totais em `docs/PLANO_CARGA_HISTORICA_PLANILHA.md`. API (`hml-release-4c1ebf9`), web, produção e `main` não mudaram.
+
+- **Antes da limpeza:** desde 12/11 só havia o teste de invoice do usuário (IP `IPH037D/2026`) e as rotinas automáticas de NCM.
+- **Backup antes:** `/var/backups/import-erp/erp_po_totvs_hml_pre_follow_up_reload_20261214T161313Z.dump` (475.777.365 bytes, 62 tabelas com dados, SHA-256 `fbd64d6f…de40`). Rollback do banco: restaurar esse arquivo.
+- **Ensaio com ROLLBACK e gravação:** 16 s e 11 s. T0 pela SC: 127 SCs e 6.265 linhas; pela PO: 144 e 6.306. Estimativas: 204 IPs.
+- **Conferências:** uma diferença em cada verificador, explicada no plano. O aceite deixou a alocação `CANCELLED` `62095dc2-ecef-4b0a-a609-7ebb91d42640` (IP NH-011/2026, PO 006256).
+
+Scripts, SQL e logs em `/root/claude-fup-reload-20261214`.
+
 ## Recarga do Follow Up, do T0 e das estimativas de desembaraço no HML (2026-11-12)
 
 Pedido do usuário: dados atualizados e sem os testes no HML, para testar com invoices reais. Arquivos em `invoices_tests/` (fora do Git): `Follow Up Import 2026 (4).xlsx` (SHA-256 `46086299…e9962`) e `FUP POS - MRP (1).xlsx` (SHA-256 `1499264c…bd3a3`). API, web e banco de produção não mudaram; o release ativo continuou `hml-release-f7cfbb8`.

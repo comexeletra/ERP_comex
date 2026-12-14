@@ -183,7 +183,8 @@ class Suppliers(unittest.TestCase):
         self.assertEqual(load["orders"][0]["supplier"], "D-FLOW")
         self.assertEqual(len(load["allocations"]), 1)
         self.assertEqual(issues(load, "PO_WITHOUT_SUPPLIER"), [])
-        self.assertEqual(load["new_suppliers"], ["INFOVISTA", "D-FLOW"])
+        self.assertEqual(load["new_suppliers"], ["INFOVISTA", "D-FLOW", "NEXARA", "AETHERFORG", "CHRONIX", "ECHOSPHERE",
+                                                 "JIAHONG XIE", "HONG KONG"])
 
     def test_the_ip_supplier_decision_replaces_a_zero_in_the_post_sheet(self):
         # Workbook of 2026-11-12: the Post sheet has 0 as the supplier of D-FLOW01/2026; the user kept D-FLOW.
@@ -210,6 +211,46 @@ class Suppliers(unittest.TestCase):
     def test_an_unregistered_supplier_stops_the_load(self):
         with self.assertRaises(ValueError):
             build([pre_row(Supplier="DESCONHECIDO")])
+
+
+class Reload20261214(unittest.TestCase):
+    """Decisions of the user for the workbook of 2026-12-14."""
+
+    def test_eletra_filial_is_loaded_and_registered_once(self):
+        load = build([pre_row(Importer="ELETRA FILIAL")])
+        self.assertEqual(load["orders"][0]["importer"], "ELETRA FILIAL")
+        self.assertEqual(load["new_importers"], ["ELETRA FILIAL"])
+        sql = loader.render_sql(load, commit=False, wipe_simulation=False)
+        self.assertIn("'IMPORTER', 'ELETRA FILIAL'", sql)
+        registered = loader.build_load(list(enumerate([pre_row()], 4)), [], PRE_HEADERS, POST_HEADERS,
+                                       {**REGISTERED, "IMPORTER": ["Eletra Filial"]}, SUPPLIERS, "a" * 64, set(), "planilha.xlsx")
+        self.assertEqual(registered["new_importers"], [])
+
+    def test_the_new_suppliers_of_the_workbook_are_accepted(self):
+        for number, name in enumerate(("NEXARA", "AETHERFORG", "CHRONIX", "ECHOSPHERE", "JIAHONG XIE", "HONG KONG"), 1):
+            load = build([pre_row(Supplier=name, **{"PO Totvs": number})])
+            self.assertEqual(load["orders"][0]["supplier"], name)
+            self.assertIn(name, load["new_suppliers"])
+
+    def test_the_ip_037a_is_hexing_although_the_post_sheet_says_zlink(self):
+        load = build([pre_row(**{"PO Totvs": 29720, "IP Number": "037A/2026"})],
+                     [post_row(**{"IP Number": "037A/2026", "Supplier": "ZLINK"})])
+        self.assertEqual(load["processes"][0]["supplier"], "HEXING")
+        self.assertEqual(issues(load, "PO_IP_SUPPLIER_DIVERGENCE"), [])
+
+    def test_invalid_list_values_are_empty_and_stay_in_the_file_values(self):
+        selectors = loader.Selectors(REGISTERED)
+        for entity, value in (("DEMAND", "27/11: Mr Dai informs pause"), ("DEMAND", "27/11: April PO suspensa"),
+                              ("DEMAND", "27.11 - Sunny / hold on - don't get the 200000pcs DN15 firm order from Copasa"),
+                              ("DEMAND", "27/11: Sunny - hold on - don't get the 200000pcs DN15 firm order from Copasa"),
+                              ("PORT_DISCHARGE", "#VALUE!"), ("PORT_LOADING", "POL"), ("INCOTERM", "DHL"),
+                              ("CONTAINER_TYPE", datetime(1900, 2, 9))):
+            self.assertIsNone(selectors.resolve(entity, value), (entity, value))
+        self.assertEqual(dict(selectors.new), {})
+        self.assertEqual(selectors.resolve("BROKER", "UPS"), "UPS")
+        load = build([pre_row(Demand="27/11: April PO suspensa")])
+        self.assertIsNone(load["items"][0]["demand"])
+        self.assertEqual(load["sources"][0]["file_values"][PRE["Demand"]], "27/11: April PO suspensa")
 
 
 class Lines(unittest.TestCase):
