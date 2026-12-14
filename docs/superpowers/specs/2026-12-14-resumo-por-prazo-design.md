@@ -1,4 +1,4 @@
-# Tarefa: indicador "Resumo por prazo" no End to End
+# Tarefa: indicador "Status Rupture" no End to End
 
 ## Objetivo
 
@@ -51,7 +51,7 @@ Cartão de largura inteira abaixo dos três gráficos, com os blocos lado a lado
 tela estreita):
 
 ```
-RESUMO POR PRAZO
+STATUS RUPTURE
 ● Atrasado (atraso > 0)      ● No limite (-10 a 0)     ● No prazo (< -10)     Total
 PO: 9 | Itens: 47.687.566    ...                       ...                    ...
 Embarcado: 8 PO (88,89%) | 47.637.566 itens (99,90%)
@@ -63,7 +63,7 @@ Não MTS: 7 PO | 29.402.060 itens
 - Quantidades por extenso, sem casas decimais; percentuais com duas casas.
 - Clicar num bloco filtra o restante pela situação, como no donut (Ctrl+clique soma ou tira);
   o Total não é clicável. O quadro ignora o próprio filtro de situação, como o donut.
-- Textos nos três idiomas. O guia de primeiros passos passa a citar o quadro.
+- O título é "Status Rupture" nos três idiomas; os demais textos são traduzidos. O guia de primeiros passos passa a citar o quadro.
 - A contagem de "gráficos ocultos" do painel recolhido passa de 3 para 4.
 
 ## Restrições
