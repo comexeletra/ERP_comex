@@ -4,7 +4,8 @@ import test from "node:test";
 import Fastify from "fastify";
 import { registerAuthorization } from "../dist/authorization.js";
 import { z } from "zod";
-import { registerShipmentLineRoutes, shipmentLineQuery, shipmentLineStatuses, shipmentStatusSql } from "../dist/shipment-lines.js";
+import { registerShipmentLineRoutes, shipmentLineQuery, shipmentLineStatuses, shipmentStatusSql,
+  summarizeE2eStages } from "../dist/shipment-lines.js";
 
 const actorId = "00000000-0000-4000-8000-000000000001";
 const poId = "00000000-0000-4000-8000-000000000041";
@@ -368,12 +369,44 @@ test("the E2E stage summary counts stages and exact item quantities by status an
   assert.deepEqual(body.overview.byStatus.ENTREGUE, { quantity: "1", lines: 1 });
   assert.deepEqual(body.overview.byDeadline.noData, { quantity: "5", lines: 1 });
   assert.deepEqual(body.overview.byDeadline.late, { quantity: "1.3", lines: 3 });
+  // The card sums the same lines as the donut: 1.3 late and 5 without total delay.
+  assert.equal(body.overview.rupture.total.quantity, "6.3");
   assert.equal(Object.values(body.overview.byStatus).reduce((sum, part) => sum + part.lines, 0), body.totalCount);
   assert.equal(Object.values(body.overview.byDeadline).reduce((sum, part) => sum + part.lines, 0), body.totalCount);
   assert.ok(queries.filter(query => query.sql.includes("line_kind")).at(-1).params.includes("IP"));
   // The charts follow the table, so the summary takes the stage filters too; an unknown stage is refused.
   const invalid = await app.inject({ method: "GET", url: "/api/v1/purchase-order-lines/e2e-stages?stage=T9" });
   assert.equal(invalid.statusCode, 400, invalid.body);
+});
+
+test("Status Rupture counts POs and quantities by deadline status, as the Power BI card does", () => {
+  const line = (po, quantity, totalDelayDays, status, demandType) =>
+    ({ quantity, purchaseOrder: { id: po }, calculated: { status, e2e: { totalDelayDays, demandType, currentStage: null, currentStageLate: false,
+      stages: Object.fromEntries(["T0", "T1", "T2", "T3", "T4", "T5"].map(code => [code, { source: null, delayDays: null }])) } } });
+  const lines = [
+    line("A", "0.10000000", 3, "AGUARDANDO CHEGADA", "mts"),
+    line("A", "0.20000000", 1, "AGUARDANDO CHEGADA", "notMts"),
+    line("A", "5", -2, "AGUARDANDO EMBARQUE", "unknown"),
+    line("B", "7", 4, "DESEMBARAÇO", "notMts"),
+    line("C", "2", 9, "AGUARDANDO PRODUÇÃO", "mts"),
+    line("D", "100", 2, "CANCELADO", "notMts"),
+  ];
+  const part = (pos, quantity) => ({ pos, quantity });
+  const none = part(0, "0");
+  const empty = { ...none, shipped: none, notShipped: none, notMts: none };
+  const { rupture } = summarizeE2eStages(lines).overview;
+  // Shipped is only on water; clearance counts in the block but in neither column.
+  assert.deepEqual(rupture.late, { ...part(3, "9.3"), shipped: part(1, "0.3"), notShipped: part(1, "2"), notMts: part(2, "7.2") });
+  // A line without demand type is not MTS.
+  assert.deepEqual(rupture.onLimit, { ...part(1, "5"), shipped: none, notShipped: part(1, "5"), notMts: part(1, "5") });
+  assert.deepEqual(rupture.onTime, empty);
+  assert.deepEqual(rupture.noData, empty);
+  // PO A is late and on limit: it counts in both blocks and once in the total. The cancelled PO D never shows.
+  assert.deepEqual(rupture.total, { ...part(3, "14.3"), shipped: part(1, "0.3"), notShipped: part(2, "7"),
+    notMts: part(2, "12.2") });
+  // Like the donut, the card ignores its own deadline filter and follows the status one.
+  assert.deepEqual(summarizeE2eStages(lines, { deadline: ["onLimit"] }).overview.rupture, rupture);
+  assert.equal(summarizeE2eStages(lines, { status: ["DESEMBARAÇO"] }).overview.rupture.total.quantity, "7");
 });
 
 test("product lines filter by the total deadline status after the calculation", async t => {

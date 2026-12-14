@@ -234,14 +234,40 @@ function quantityTotals<Key extends string>(keys: readonly Key[], lines: Shipmen
   })) as Record<Key, { quantity: string; lines: number }>;
 }
 
+type RupturePart = { pos: number; quantity: string };
+type RuptureBlock = RupturePart & { shipped: RupturePart; notShipped: RupturePart; notMts: RupturePart };
+
+/** Distinct POs and exact item quantity of some lines. */
+function rupturePart(lines: ShipmentLine[]): RupturePart {
+  return { pos: new Set(lines.map(line => line.purchaseOrder.id)).size,
+    quantity: decimalQuantity(lines.reduce((sum, line) => sum + scaledQuantity(line.quantity), 0n)) };
+}
+
+/** A block of the Power BI "Card Rupture": shipped is on water only; clearance and delivered are in neither column. */
+function ruptureBlock(lines: ShipmentLine[]): RuptureBlock {
+  return { ...rupturePart(lines),
+    shipped: rupturePart(lines.filter(line => lineStatus(line) === "AGUARDANDO CHEGADA")),
+    notShipped: rupturePart(lines.filter(line => ["AGUARDANDO PRODUÇÃO", "AGUARDANDO EMBARQUE"].includes(lineStatus(line)))),
+    notMts: rupturePart(lines.filter(line => lineE2e(line)?.demandType !== "mts")) };
+}
+
+/** One block per total deadline status and the total; a PO in two statuses counts once in the total. */
+function ruptureTotals(lines: ShipmentLine[]) {
+  const blocks = deadlineStatuses.map(status =>
+    [status, ruptureBlock(lines.filter(line => e2eDeadlineStatus(lineE2e(line)) === status))] as const);
+  return Object.fromEntries([...blocks, ["total", ruptureBlock(lines)] as const]) as
+    Record<E2eDeadlineStatus | "total", RuptureBlock>;
+}
+
 /**
  * Lines in each E2E stage and lines that already passed it, with the late ones, for the animated flow,
- * and the item quantities by line status, by total deadline status and by total delay range.
+ * the item quantities by line status, by total deadline status and by total delay range, and the
+ * Status Rupture card.
  * - The demand type and transport mode filter everything.
  * - The charts show the lines of the table: they follow the stage, the view and the late toggle,
  *   which the stage cards ignore so that they keep the count of every stage.
  * - The charts cross-filter: each one ignores its own filter (status, deadline or delay range) and
- *   follows the others; the stage cards follow all of them.
+ *   follows the others (Status Rupture splits by deadline, as the donut); the stage cards follow all of them.
  */
 export function summarizeE2eStages(lines: ShipmentLine[], filters: Partial<ShipmentLineFilters> = {}) {
   const { status, deadline, delayRange, stage, view, late } = filters;
@@ -258,14 +284,15 @@ export function summarizeE2eStages(lines: ShipmentLine[], filters: Partial<Shipm
     return [stage, { current: count("current"), currentLate: count("current", "true"),
       reached: count("reached"), reachedLate: count("reached", "true") }];
   })) as Record<E2eStageCode, { current: number; currentLate: number; reached: number; reachedLate: number }>;
+  const byDeadlineLines = charts.filter(line => ofStatus(line) && ofDelayRange(line));
   const delivered = selected.filter(line => { const e2e = lineE2e(line); return e2e !== null && e2e.currentStage === null; }).length;
   return { totalCount: selected.length, delivered, stages, overview: {
     byStatus: quantityTotals(overviewStatuses, charts.filter(line => ofDeadline(line) && ofDelayRange(line)),
       line => lineStatus(line) as typeof overviewStatuses[number]),
-    byDeadline: quantityTotals(deadlineStatuses, charts.filter(line => ofStatus(line) && ofDelayRange(line)),
-      line => e2eDeadlineStatus(lineE2e(line))),
+    byDeadline: quantityTotals(deadlineStatuses, byDeadlineLines, line => e2eDeadlineStatus(lineE2e(line))),
     byDelayRange: quantityTotals(E2E_DELAY_RANGES, charts.filter(line => ofStatus(line) && ofDeadline(line)),
       line => e2eDelayRange(lineE2e(line))),
+    rupture: ruptureTotals(byDeadlineLines),
   } };
 }
 
