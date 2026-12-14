@@ -1,5 +1,22 @@
 # API ERP na VPS Hostinger
 
+## Atraso total do End to End pela soma das etapas no HML (2026-12-14)
+
+O commit `4c1ebf9` calcula o atraso total como o `SOMA` da coluna `Total Delay Days` da aba `End-to-End` (decisão do usuário):
+uma data ausente tira só a sua etapa. "Sem dados" fica para a linha sem nenhum desvio. Só leituras da API; sem migration
+(ledger 82) e sem mudança na web.
+
+Release `/opt/import-erp/apps/api/hml-release-4c1ebf9` (`git -c core.autocrlf=false archive 4c1ebf9:apps/api`, `api.tar` SHA-256
+`fd561d89…5d00`, nenhuma fonte com CR), com o `node_modules` de `hml-release-eca70cb` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `follow-up` (18), `shared-cache` (7), `work-gate` (5), `shipment-lines` (22), `followup-calculations` (28),
+  `pre-shipment-dashboard` (12), `web-route-contract` (2) e `api-error-response` (2), sem falhas.
+- **Ensaio só leitura** (`rehearse-e2e-total-delay.mjs`, release anterior e novo contra o HML): nenhuma etapa mudou e quem já tinha
+  total ficou com o mesmo valor. Em aberto (2.256 linhas), "Sem dados" caiu de 1.312 para 178 linhas, "Atrasado" foi de 518
+  para 1.098, "No limite" de 178 para 592 e "No prazo" de 248 para 388. Em todas (7.235), "Sem dados" caiu de 3.917 para 178.
+  Heap 78 MB.
+- **Ativação:** drop-in de 92 `z` `…-release-4c1ebf9.conf`; worker movido com `enable-homologation-export-worker.sh 4c1ebf9`. Drop-ins
+  anteriores em `/var/backups/import-erp/hml-total-delay-4c1ebf9-predeploy`. Health 200, rota sem sessão 401, API e worker ativos.
+
 ## Status do IP sem a regra da invoice no HML (2026-12-14)
 
 O commit `eca70cb` tira a invoice do status do IP (decisão do usuário): entrega, BL e chegada, nesta ordem; sem nenhum dos três,
