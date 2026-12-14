@@ -200,6 +200,11 @@ Se algo essencial não estiver claro, pergunte antes de supor.
 
 - A plataforma não tem pedido de importação nativo (decisão de 2026-11-26): um registro só entra depois de exportado do Protheus. A seção Solicitações (`/requests`, `/api/v1/requests`, permissões `requests.*`) foi removida; `test/no-native-requests.test.mjs` da web e `web-route-contract.test.mjs` da API falham se ela voltar. As tabelas `procurement.import_request*` (M011–M013) ficam no banco, sem uso, e ainda impedem excluir uma importadora que as cite. Não confunda com as Solicitações de Compra (SCs do Protheus, `/pcm`), que continuam.
 
+## End to End: situação do prazo e Status Rupture
+
+- A situação do prazo total segue a regra do Power BI (`e2eDeadlineStatus`): Atrasado acima de 0 dias, No limite de -10 a 0, No prazo abaixo de -10. Ela vale para o donut, o filtro da tabela, a exportação e o quadro. No gráfico de faixa de atraso, "No prazo" continua sendo atraso 0.
+- O quadro Status Rupture (`overview.rupture` de `/purchase-order-lines/e2e-stages`) copia o "Card Rupture" do BI: Embarcado é só AGUARDANDO CHEGADA, Não embarcado é AGUARDANDO PRODUÇÃO ou EMBARQUE (desembaraço e entregue contam no total e em nenhum dos dois), Não MTS inclui PO sem tipo, e PO em duas situações conta uma vez no Total. O nome é "Status Rupture" nos três idiomas; no Follow Up, "Ruptura" é outra regra (ETE contra a necessidade). Especificação em `docs/superpowers/specs/2026-12-14-resumo-por-prazo-design.md`.
+
 ## Tipo de demanda (MTS / Não MTS)
 
 - O tipo de demanda é da PO, não do produto: a HQ planeja o pedido inteiro a partir do estoque (MTS, 30 dias no T3) ou sob encomenda (Não MTS, 45 dias). Ele fica só em `procurement.purchase_order.demand_type` (M071), e todo produto da PO o herda nas leituras (`po.demand_type`). Não volte a gravá-lo no produto nem a oferecê-lo como campo do produto; as rotas de produto o recusam.

@@ -3586,7 +3586,7 @@ export const en: Messages = {
             "Click a stage (T0 to T5) to see the deadline, the owner and the lines in it.",
             "The ruler shows the horizon up to the need date; below, the active stage and the milestones with their deadlines.",
             "Filter the portfolio by PO, importer, product, status, stage, MTS and dates.",
-            "The charts summarise the quantity by status, by deadline situation and by delay range.",
+            "The charts summarise the quantity by status, by deadline situation and by delay range. The Status Rupture card shows, by deadline situation, POs and items shipped, not shipped and Non-MTS.",
             "The table shows, per stage, the deadline, actual date, target, days and delay of each line; export it with Export Excel.",
           ],
         },

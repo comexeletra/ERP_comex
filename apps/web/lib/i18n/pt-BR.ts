@@ -3589,7 +3589,7 @@ export const ptBR = {
             "Clique numa etapa (T0 a T5) para ver o prazo, o responsável e as linhas que estão nela.",
             "A régua mostra o horizonte até a data de necessidade; abaixo, a fase ativa e os marcos com as datas-limite.",
             "Filtre a carteira por PO, importador, produto, status, etapa, MTS e datas.",
-            "Os gráficos resumem a quantidade por status, por situação do prazo e por faixa de atraso.",
+            "Os gráficos resumem a quantidade por status, por situação do prazo e por faixa de atraso. O quadro Status Rupture mostra, por situação do prazo, POs e itens embarcados, não embarcados e Não MTS.",
             "A tabela traz, por etapa, prazo, data real, meta, dias e atraso de cada linha; exporte com Exportar Excel.",
           ],
         },
