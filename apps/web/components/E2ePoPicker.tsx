@@ -7,6 +7,7 @@ import { matchesPurchaseOrderNumber } from "../lib/portfolio-query";
 import E2eTabs from "./E2eTabs";
 import { getMessages, useI18n } from "./I18nProvider";
 import PageHeader from "./PageHeader";
+import ReportTabs from "./ReportTabs";
 
 type PurchaseOrderChoice = { id: string; number: string; importer: string };
 
@@ -35,7 +36,8 @@ export default function E2ePoPicker() {
   }
 
   return <main className="shell e2e-flow">
-    <PageHeader eyebrow={m.e2eLines.eyebrow} title={m.e2eLines.title} />
+    <PageHeader eyebrow={m.reports.eyebrow} title={m.e2eLines.title} />
+    <ReportTabs current="endToEnd" />
     <E2eTabs current="po" />
     <section className="card e2e-picker" aria-labelledby="e2e-picker-title">
       <div className="e2e-panel-heading"><h2 id="e2e-picker-title">{t.pickerTitle}</h2><span className="muted">{t.pickerHelp}</span></div>
@@ -47,7 +49,7 @@ export default function E2ePoPicker() {
       {matches && !matches.length && <p className="muted" role="status">{t.noMatch}</p>}
       {matches && matches.length > 0 && <ul className="e2e-picker-list" aria-label={t.matches}>
         {matches.map(order => <li key={order.id}>
-          <Link className="button secondary" href={`/end-to-end/po?id=${encodeURIComponent(order.id)}`}>{t.analyze(order.number, order.importer)}</Link>
+          <Link className="button secondary" href={`/reports/end-to-end/po?id=${encodeURIComponent(order.id)}`}>{t.analyze(order.number, order.importer)}</Link>
         </li>)}
       </ul>}
     </section>

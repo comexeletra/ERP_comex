@@ -6,6 +6,7 @@ import { e2eToday, formatE2eDate } from "../lib/e2e-analysis";
 import E2eTabs from "./E2eTabs";
 import { getMessages, useI18n } from "./I18nProvider";
 import PageHeader from "./PageHeader";
+import ReportTabs from "./ReportTabs";
 
 const fieldKeys = ["t0Days", "t1Days", "t2Days", "t3MtsDays", "t3NotMtsDays", "t4SeaDays", "t4AirDays", "t5Days"] as const;
 type FieldKey = typeof fieldKeys[number];
@@ -67,7 +68,8 @@ export default function E2eTargetsView() {
   }
 
   return <main className="shell e2e-flow">
-    <PageHeader eyebrow={m.e2eLines.eyebrow} title={t.title}><p>{t.intro}</p></PageHeader>
+    <PageHeader eyebrow={m.reports.eyebrow} title={t.title}><p>{t.intro}</p></PageHeader>
+    <ReportTabs current="endToEnd" />
     <E2eTabs current="targets" />
     {!canManage && sets && <div className="notice"><p>{t.readOnly}</p></div>}
     {error && <div className="notice error" role="alert"><p>{error}</p></div>}

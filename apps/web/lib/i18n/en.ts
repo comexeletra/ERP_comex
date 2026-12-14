@@ -2310,7 +2310,6 @@ export const en: Messages = {
     targets: "Targets",
   },
   e2eLines: {
-    eyebrow: "Supply chain Brazil ⇄ China",
     title: "End to End",
     intro: "One line per product and IP: deadline, actual date, target and delay per stage. T0 is due 4 months before the need date plus 4 days; later stages, at the previous actual end plus the target. Delay = actual days − target. Italics: forecast (ETD, ETA, ETE).",
     necessity: "Need date",
@@ -3572,7 +3571,7 @@ export const en: Messages = {
           summary: "The T0–T5 flow of each product and IP: deadline, actual date, target and delay at every stage.",
           when: "To see which stage each import is at and which stages are late.",
           steps: [
-            "The tabs separate the Model, the Analysis per PO and the Targets.",
+            "Open Indicators and the End to End tab; the second row separates the Model, the Analysis per PO and the Targets.",
             "Choose the product (MTS or Non-MTS), the transport mode and the view; use Late only or Animate to walk through the stages.",
             "Click a stage (T0 to T5) to see the deadline, the owner and the lines in it.",
             "The ruler shows the horizon up to the need date; below, the active stage and the milestones with their deadlines.",
@@ -3586,7 +3585,7 @@ export const en: Messages = {
           summary: "Pre- and post-shipment dashboards, with cards, charts and tables, following the BI model.",
           when: "To follow results: volumes, deadlines, lead time and clearance estimates.",
           steps: [
-            "Choose Pre-shipment or Post-shipment.",
+            "Choose Pre-shipment or Post-shipment; the third tab opens End to End.",
             "Open Dashboard filters to filter by date, importer, supplier and others.",
             "Cards and charts show products by status, the aging since the PO was sent and the share of each status; hover over them for details.",
             "Below, the table of POs, with export to Excel.",

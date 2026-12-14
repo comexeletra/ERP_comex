@@ -2313,7 +2313,6 @@ export const ptBR = {
     targets: "Metas",
   },
   e2eLines: {
-    eyebrow: "Supply chain Brasil ⇄ China",
     title: "End to End",
     intro: "Uma linha por produto e IP, com prazo, data real, meta e atraso de cada etapa. O T0 vence 4 meses antes da necessidade mais 4 dias; as etapas seguintes vencem no fim real da anterior mais a meta. Atraso = dias reais − meta. Itálico: previsão (ETD, ETA e ETE).",
     necessity: "Necessidade",
@@ -3575,7 +3574,7 @@ export const ptBR = {
           summary: "O fluxo T0–T5 de cada produto e IP: prazo, data real, meta e atraso em cada etapa.",
           when: "Para ver em que etapa está cada importação e quais etapas estão atrasadas.",
           steps: [
-            "As abas separam o Modelo, a Análise por PO e as Metas.",
+            "Abra Indicadores e a aba End to End; a segunda linha separa o Modelo, a Análise por PO e as Metas.",
             "Escolha o produto (MTS ou Não MTS), o modal e a visão; use Só atrasados ou Animar para percorrer as etapas.",
             "Clique numa etapa (T0 a T5) para ver o prazo, o responsável e as linhas que estão nela.",
             "A régua mostra o horizonte até a data de necessidade; abaixo, a fase ativa e os marcos com as datas-limite.",
@@ -3589,7 +3588,7 @@ export const ptBR = {
           summary: "Painéis de Pré e Pós Embarque, com cartões, gráficos e tabelas, no mesmo modelo do BI.",
           when: "Para acompanhar resultados: volumes, prazos, lead time e estimativas de desembaraço.",
           steps: [
-            "Escolha Pré Embarque ou Pós Embarque.",
+            "Escolha Pré Embarque ou Pós Embarque; a terceira aba abre o End to End.",
             "Abra Filtros do painel para filtrar por data, importadora, fornecedor e outros.",
             "Cartões e gráficos mostram os produtos por status, o aging desde o envio da PO e a participação de cada status; passe o mouse para ver detalhes.",
             "Abaixo, a tabela de POs, com exportação para Excel.",

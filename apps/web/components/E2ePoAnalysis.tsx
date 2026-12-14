@@ -9,6 +9,7 @@ import { statusLabel } from "../lib/i18n/labels";
 import E2eTabs from "./E2eTabs";
 import { getMessages, useI18n } from "./I18nProvider";
 import PageHeader from "./PageHeader";
+import ReportTabs from "./ReportTabs";
 import { Tooltip } from "./Tooltip";
 
 type PurchaseOrderFollowup = E2eAnalysisInput & { id: string; number: string; importer: string };
@@ -48,7 +49,7 @@ export default function E2ePoAnalysis({ id }: { id: string }) {
 
   const analysis = useMemo(() => data ? analyzePurchaseOrderE2e(data, e2eToday()) : undefined, [data]);
   const date = (value: string | null | undefined) => formatE2eDate(value, locale);
-  const back = { href: "/end-to-end/po", label: t.backToModel };
+  const back = { href: "/reports/end-to-end/po", label: t.backToModel };
 
   if (error || !data || !analysis) return <main className="shell e2e-flow">
     <PageHeader back={back} title={t.title("…")} />
@@ -72,6 +73,7 @@ export default function E2ePoAnalysis({ id }: { id: string }) {
       actions={<Link className="button secondary" href={`/purchase-orders/${encodeURIComponent(data.id)}`}>{t.openPo}</Link>}>
       <p>{t.intro}</p>
     </PageHeader>
+    <ReportTabs current="endToEnd" />
     <E2eTabs current="po" />
 
     {!analysis.necessityDate && <div className="notice warning"><p>{t.noNeed}</p></div>}

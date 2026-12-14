@@ -10,6 +10,7 @@ import E2eCollapsible from "./E2eCollapsible";
 import PageHeader from "./PageHeader";
 import PostShipmentDashboard from "./PostShipmentDashboard";
 import PreShipmentDashboard from "./PreShipmentDashboard";
+import ReportTabs from "./ReportTabs";
 
 // Sheet names of the historical spreadsheet, used as filter values in the source audit.
 const preShipmentSheet = "Pré Embarque"; // i18n-ignore: data value
@@ -65,10 +66,7 @@ export default function ReportsView({ scope, initialQuery = "" }: { scope: Repor
 
   return <main className="shell">
     <PageHeader eyebrow={t.eyebrow} title={scope === "pre" ? t.pre : t.post}><p>{t.intro}</p></PageHeader>
-    <nav className="tabs" aria-label={t.scopeTabs}>
-      <Link className={scope === "pre" ? "tab active" : "tab"} aria-current={scope === "pre" ? "page" : undefined} href="/reports/pre">{t.pre}</Link>
-      <Link className={scope === "post" ? "tab active" : "tab"} aria-current={scope === "post" ? "page" : undefined} href="/reports/post">{t.post}</Link>
-    </nav>
+    <ReportTabs current={scope} />
 
     {error && <div className="notice error" role="alert"><p>{error}</p>
       <button className="button" onClick={() => { setError(""); setRetry(value => value + 1); }}>{m.common.retry}</button></div>}

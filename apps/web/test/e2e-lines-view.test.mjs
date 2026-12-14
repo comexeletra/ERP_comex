@@ -11,7 +11,7 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const [view, overview, panels, parts, tabs, page, modelPage, styles, flowLib] = await Promise.all([
   read("components/E2eLinesView.tsx"), read("components/E2eOverviewCharts.tsx"),
   read("components/E2eModelPanels.tsx"), read("components/E2eFlowParts.tsx"),
-  read("components/E2eTabs.tsx"), read("app/end-to-end/page.tsx"), read("app/end-to-end/model/page.tsx"),
+  read("components/E2eTabs.tsx"), read("app/reports/end-to-end/page.tsx"), read("next.config.ts"),
   read("app/styles/features/e2e.css"), read("lib/e2e-flow.ts")]);
 
 test("the current status column takes the colours of the status chart", () => {
@@ -274,10 +274,10 @@ test("the overview numbers count to their new values and every category keeps it
 
 test("the first End to End screen shows the model and the product lines together", async () => {
   assert.match(page, /<E2eLinesView initialQuery=\{query\.toString\(\)\} \/>/u);
-  assert.match(modelPage, /redirect\("\/end-to-end"\)/u);
+  assert.match(modelPage, /source: "\/end-to-end\/model", destination: "\/reports\/end-to-end"/u);
   await assert.rejects(read("components/E2eFlowDemo.tsx"), { code: "ENOENT" });
   // One tab for the model and the lines, pointing to the first screen.
-  assert.match(tabs, /\{ key: "model", href: "\/end-to-end" \}/u);
+  assert.match(tabs, /\{ key: "model", href: "\/reports\/end-to-end" \}/u);
   assert.doesNotMatch(tabs, /key: "lines"/u);
   assert.match(view, /<E2eTabs current="model" \/>/u);
   // The scenario toggles change only the model; the stage drives both the model and the lines.

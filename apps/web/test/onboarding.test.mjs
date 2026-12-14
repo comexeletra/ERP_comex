@@ -12,8 +12,8 @@ import { focusBadgePlacement, isAllowedVideoUrl, isOnboardingStage, ONBOARDING_C
 
 const source = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const dictionaries = { ptBR, en, zhCN };
-const [header, help, sidebar, page, guide, process, screens, walkthrough, video, styles, layout, topic, catalogPage,
-  valuesPage, stageChips] = await Promise.all([
+const [reportTabs, header, help, sidebar, page, guide, process, screens, walkthrough, video, styles, layout, topic, catalogPage,
+  valuesPage, stageChips] = await Promise.all([source("components/ReportTabs.tsx"),
   source("components/PageHeader.tsx"), source("components/ScreenHelpLink.tsx"),
   source("lib/sidebar-menu.ts"), source("app/onboarding/page.tsx"), source("components/OnboardingGuide.tsx"),
   source("components/OnboardingProcess.tsx"), source("components/OnboardingScreens.tsx"),
@@ -46,9 +46,13 @@ test("the guide has five chapters in order: purpose, process, screens, Cadastros
   }
 });
 
-test("each screen of the guide is the sidebar item with the same name and address", () => {
+test("each screen of the guide is the sidebar item, or the Indicadores tab, with the same name and address", () => {
   assert.deepEqual(ONBOARDING_SCREENS.map(screen => screen.key), [...ONBOARDING_SCREEN_KEYS]);
   for (const screen of ONBOARDING_SCREENS) {
+    if (screen.href.startsWith("/reports/") && screen.key !== "indicators") {
+      assert.match(reportTabs, new RegExp(`\\{ key: "${screen.key}", href: "${screen.href}" \\}`, "u"), screen.key);
+      continue;
+    }
     assert.match(sidebar, new RegExp(`\\{ label: "${screen.key}", href: "${screen.href.replace(/\//gu, "\\/")}"`, "u"), screen.key);
   }
 });
@@ -57,7 +61,7 @@ test("each screen of the guide is found from its address, detail pages included,
   const cases = {
     "/": "preShipment", "/purchase-orders/abc-123": "preShipment", "/purchase-orders/new": "preShipment",
     "/purchase-orders/lines": "productPortfolio", "/processes": "postShipment", "/processes/abc-123": "postShipment",
-    "/invoices/audit": "invoiceAudit", "/end-to-end": "endToEnd", "/end-to-end/po": "endToEnd",
+    "/invoices/audit": "invoiceAudit", "/reports/end-to-end": "endToEnd", "/reports/end-to-end/po": "endToEnd",
     "/reports/pre": "indicators", "/reports/post": "indicators", "/quality": "dataQuality",
     "/onboarding": null, "/requests": null, "/purchase-orders-old": null, "/qualityx": null,
     // NCM rates is only about NCM; the other Cadastros pages open the Cadastros chapter, and pass `help="ncm"`

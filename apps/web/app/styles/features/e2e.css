@@ -15,7 +15,12 @@
 .e2e-flow[data-side="cn"] { --e2e-marker: var(--e2e-cn); --e2e-marker-on: var(--e2e-cn-on); --e2e-marker-text: var(--e2e-cn-text); }
 .e2e-flow .side-br { --e2e-side: var(--e2e-br); --e2e-side-text: var(--e2e-br-text); --e2e-side-soft: var(--e2e-br-soft); --e2e-side-tint: var(--e2e-br-tint); --e2e-side-border: var(--e2e-br-border); --e2e-side-on: var(--e2e-br-on); }
 .e2e-flow .side-cn { --e2e-side: var(--e2e-cn); --e2e-side-text: var(--e2e-cn-text); --e2e-side-soft: var(--e2e-cn-soft); --e2e-side-tint: var(--e2e-cn-tint); --e2e-side-border: var(--e2e-cn-border); --e2e-side-on: var(--e2e-cn-on); }
-.e2e-flow .page-header { margin: 18px 0 6px; }
+/* This page is a column with a gap: these margins keep header and tabs spaced as in the other Indicadores tabs. */
+.e2e-flow .page-header { margin: 18px 0 12px; }
+.e2e-flow .tabs { margin: 0; }
+/* The views of End to End: a smaller second row, without the line, under the Indicadores tabs. */
+.e2e-flow .e2e-subtabs { border-bottom: 0; margin-top: -10px; }
+.e2e-subtabs .tab { font-size: var(--fs-md); padding: 6px 12px; }
 .e2e-flow .card { margin: 0; overflow: visible; }
 .e2e-flow h2 { font-size: var(--fs-base); letter-spacing: -.015em; margin: 0; }
 .e2e-label { color: var(--color-text-muted); font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .055em; text-transform: uppercase; }

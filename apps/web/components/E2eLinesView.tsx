@@ -25,6 +25,7 @@ import ExportColumnsDialog from "./ExportColumnsDialog";
 import { getMessages, useI18n } from "./I18nProvider";
 import { MultiSelectFilter } from "./MultiSelectFilter";
 import PageHeader from "./PageHeader";
+import ReportTabs from "./ReportTabs";
 import { Tooltip } from "./Tooltip";
 import { useDebouncedValue } from "./useDebouncedValue";
 import { useProductLineExport } from "./useProductLineExport";
@@ -181,7 +182,7 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
   function syncUrl(filters: ProductLineFilters, nextStage: E2eStageFilter, nextPage: number) {
     const url = productLineQuery(filters, nextPage, pageSize, nextStage);
     if (filters.necessityPeriod) url.set("necessityPeriod", filters.necessityPeriod);
-    window.history.replaceState(null, "", `/end-to-end?${url}`);
+    window.history.replaceState(null, "", `/reports/end-to-end?${url}`);
   }
   function applyFilters(filters: ProductLineFilters, nextStage = stage) {
     setApplied(filters); setCache({}); setSummaries({});
@@ -273,7 +274,8 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
   const statusOptions: SearchableOption[] = productLineStatuses.map(status => ({ value: status, label: statusLabel(m, status) }));
 
   return <main className="shell e2e-flow" data-side={current === null ? undefined : model.phases[current].side}>
-    <PageHeader eyebrow={t.eyebrow} title={t.title}><p>{t.intro}</p></PageHeader>
+    <PageHeader eyebrow={m.reports.eyebrow} title={t.title}><p>{t.intro}</p></PageHeader>
+    <ReportTabs current="endToEnd" />
     <E2eTabs current="model" />
 
     <section className="e2e-toolbar" aria-label={flow.label}>
@@ -445,7 +447,7 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
             const e2e = line.calculated.e2e;
             return <tr key={`${line.lineKind}-${line.lineId}`}>
               <td>{date(line.item.necessityDate)}</td>
-              <td><Link className="text-link" href={`/end-to-end/po?id=${encodeURIComponent(line.purchaseOrder.id)}`}>{line.purchaseOrder.number}</Link></td>
+              <td><Link className="text-link" href={`/reports/end-to-end/po?id=${encodeURIComponent(line.purchaseOrder.id)}`}>{line.purchaseOrder.number}</Link></td>
               <td>{line.item.scNumber ?? "—"}</td>
               <td>{line.process ? <Link className="text-link" href={`/processes/${line.process.id}`}>{line.process.ipNumber}</Link>
                 : <span className="po-ip-pending">{m.followup.noIp}</span>}</td>

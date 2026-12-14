@@ -11,7 +11,7 @@ export type OnboardingChapter = typeof ONBOARDING_CHAPTERS[number];
 export const ONBOARDING_STAGES = ["T0", "T1", "T2", "T3", "T4", "T5"] as const;
 export type OnboardingStage = typeof ONBOARDING_STAGES[number];
 
-/** Same keys as the sidebar items, so the guide names each screen exactly as the menu does. */
+/** Same keys as the sidebar items, so the guide names each screen exactly as the menu (or the Indicadores tab) does. */
 export const ONBOARDING_SCREEN_KEYS = ["preShipment", "productPortfolio", "postShipment", "invoiceAudit",
   "endToEnd", "indicators", "dataQuality"] as const;
 export type OnboardingScreenKey = typeof ONBOARDING_SCREEN_KEYS[number];
@@ -143,7 +143,7 @@ export const ONBOARDING_SCREENS: readonly OnboardingScreen[] = [
     ],
   },
   {
-    key: "endToEnd", href: "/end-to-end", stages: ["T0", "T1", "T2", "T3", "T4", "T5"],
+    key: "endToEnd", href: "/reports/end-to-end", stages: ["T0", "T1", "T2", "T3", "T4", "T5"],
     steps: [
       { shot: "e2e-stages", box: { x: 1.5, y: 23.6, w: 18.4, h: 4.8 } },
       { shot: "e2e-stages", box: { x: 1.5, y: 32.1, w: 98.3, h: 4.9 } },
@@ -209,14 +209,14 @@ export function parseOnboardingHelp(value: string | string[] | undefined): Onboa
 }
 
 // Address prefixes of each screen, detail pages included; the first match wins, so longer prefixes come first
-// (product lines before POs, NCM rates before Cadastros). Cadastros and entity values pass `help="ncm"` to the
-// header while NCM is the open choice.
+// (product lines before POs, End to End before the other Indicadores tabs, NCM rates before Cadastros).
+// Cadastros and entity values pass `help="ncm"` to the header while NCM is the open choice.
 const screenPaths: readonly [string, OnboardingHelpTopic][] = [
   ["/purchase-orders/lines", "productPortfolio"],
   ["/purchase-orders", "preShipment"],
   ["/processes", "postShipment"],
   ["/invoices/audit", "invoiceAudit"],
-  ["/end-to-end", "endToEnd"],
+  ["/reports/end-to-end", "endToEnd"],
   ["/reports", "indicators"],
   ["/quality", "dataQuality"],
   ["/catalog/ncm-rates", "ncm"],

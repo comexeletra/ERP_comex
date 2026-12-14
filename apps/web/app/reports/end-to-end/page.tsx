@@ -1,4 +1,4 @@
-import E2eLinesView from "../../components/E2eLinesView";
+import E2eLinesView from "../../../components/E2eLinesView";
 
 export default async function EndToEndPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;

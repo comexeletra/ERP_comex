@@ -23,7 +23,7 @@ test("the platform opens on Indicadores, and the brand and the login lead there"
 test("the menu starts with Indicadores and the guide, then the operation in process order, Cadastros and Apoio", () => {
   assert.deepEqual(keys(visibleSidebarGroups(regular)), [
     ["start", ["indicators", "onboarding"]],
-    ["operation", ["preShipment", "productPortfolio", "postShipment", "followUp", "endToEnd", "invoiceAudit"]],
+    ["operation", ["preShipment", "productPortfolio", "postShipment", "followUp", "invoiceAudit"]],
     ["management", ["catalog"]],
     ["support", ["dataQuality", "sourceAudit", "linesWithoutIp", "linesWithoutPo"]],
   ]);
@@ -69,6 +69,7 @@ test("each item and heading has its text in the three languages", () => {
       for (const item of group.items) assert.ok(m.sidebar.items[item.label], `${name} item ${item.label}`);
     }
   }
+  // End to End is a tab of Indicadores, not a menu item; its name still labels the tab and the guide.
   assert.equal(ptBR.sidebar.items.endToEnd, "End to End");
   assert.equal(en.sidebar.items.endToEnd, "End to End");
 });
@@ -77,6 +78,8 @@ test("an item is active on its own pages, and the portfolio is not active on the
   const items = Object.fromEntries(visibleSidebarGroups(master).flatMap(group => group.items).map(item => [item.label, item]));
   assert.ok(isSidebarItemActive("/reports/pre", items.indicators));
   assert.ok(isSidebarItemActive("/reports/post", items.indicators));
+  assert.ok(isSidebarItemActive("/reports/end-to-end/po", items.indicators));
+  assert.equal(items.endToEnd, undefined);
   assert.ok(isSidebarItemActive("/", items.preShipment));
   assert.ok(isSidebarItemActive("/purchase-orders/abc", items.preShipment));
   assert.ok(!isSidebarItemActive("/purchase-orders/lines", items.preShipment));

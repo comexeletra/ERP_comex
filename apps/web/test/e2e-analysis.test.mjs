@@ -115,18 +115,17 @@ test("a PO without lines yields an empty analysis instead of failing", () => {
   assert.equal(empty.timeline.start, null);
 });
 
-test("the end-to-end screens are routed under /end-to-end and the PO links to its analysis", async () => {
+test("the end-to-end screens are routed under /reports/end-to-end and the PO links to its analysis", async () => {
   const read = path => readFile(new URL(`../${path}`, import.meta.url), "utf8");
-  const [lines, po, model, targets, view, picker, workspace] = await Promise.all([read("app/end-to-end/page.tsx"),
-    read("app/end-to-end/po/page.tsx"), read("app/end-to-end/model/page.tsx"), read("app/end-to-end/targets/page.tsx"),
+  const [lines, po, targets, view, picker, workspace] = await Promise.all([read("app/reports/end-to-end/page.tsx"),
+    read("app/reports/end-to-end/po/page.tsx"), read("app/reports/end-to-end/targets/page.tsx"),
     read("components/E2ePoAnalysis.tsx"), read("components/E2ePoPicker.tsx"), read("components/PurchaseOrderWorkspace.tsx")]);
   assert.match(lines, /<E2eLinesView initialQuery=\{query\.toString\(\)\} \/>/u);
   assert.match(po, /typeof id === "string" && id \? <E2ePoAnalysis id=\{id\} \/> : <E2ePoPicker \/>/u);
-  assert.match(model, /redirect\("\/end-to-end"\)/u);
   assert.match(targets, /<E2eTargetsView \/>/u);
-  assert.match(picker, /href=\{`\/end-to-end\/po\?id=\$\{encodeURIComponent\(order\.id\)\}`\}/u);
+  assert.match(picker, /href=\{`\/reports\/end-to-end\/po\?id=\$\{encodeURIComponent\(order\.id\)\}`\}/u);
   // The analysis reads the same follow-up route as the PO screen (listed in the API web-route contract).
   assert.match(view, /\/api\/v1\/purchase-orders\/\$\{encodeURIComponent\(id\)\}\/followup/u);
   assert.match(view, /analyzePurchaseOrderE2e\(data, e2eToday\(\)\)/u);
-  assert.match(workspace, /href=\{`\/end-to-end\/po\?id=\$\{encodeURIComponent\(id\)\}`\}>\{t\.openE2e\}/u);
+  assert.match(workspace, /href=\{`\/reports\/end-to-end\/po\?id=\$\{encodeURIComponent\(id\)\}`\}>\{t\.openE2e\}/u);
 });

@@ -1,6 +1,6 @@
 import type { Messages } from "./i18n/pt-BR";
 
-export type SidebarIconName = "guide" | "orders" | "ship" | "flow" | "reports" | "portfolio" | "followUp" | "catalog"
+export type SidebarIconName = "guide" | "orders" | "ship" | "reports" | "portfolio" | "followUp" | "catalog"
   | "sc" | "noIp" | "noPo" | "quality" | "audit" | "sourceAudit" | "users" | "events";
 
 export type SidebarItem = {
@@ -25,13 +25,12 @@ const startItems: SidebarItem[] = [
   { label: "onboarding", href: "/onboarding", icon: "guide" },
 ];
 
-// Same order as the work: portfolio of POs, product lines, IPs, Follow Up, End to End, invoice.
+// Same order as the work: portfolio of POs, product lines, IPs, Follow Up, invoice. End to End is a tab of Indicadores.
 const operationItems: SidebarItem[] = [
   { label: "preShipment", href: "/", icon: "orders", match: ["/purchase-orders"], exclude: ["/purchase-orders/lines"] },
   { label: "productPortfolio", href: "/purchase-orders/lines", icon: "portfolio" },
   { label: "postShipment", href: "/processes", icon: "ship" },
   { label: "followUp", href: "/follow-up", icon: "followUp" },
-  { label: "endToEnd", href: "/end-to-end", icon: "flow" },
   { label: "invoiceAudit", href: "/invoices/audit", icon: "audit" },
 ];
 
