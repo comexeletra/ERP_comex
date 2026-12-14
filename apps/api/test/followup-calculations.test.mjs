@@ -20,7 +20,9 @@ test("classifies the End to End total deadline status", () => {
   assert.equal(e2eDeadlineStatus({ totalDelayDays: null }), "noData");
   assert.equal(e2eDeadlineStatus({ totalDelayDays: 1 }), "late");
   assert.equal(e2eDeadlineStatus({ totalDelayDays: 0 }), "onLimit");
-  assert.equal(e2eDeadlineStatus({ totalDelayDays: -1 }), "onTime");
+  assert.equal(e2eDeadlineStatus({ totalDelayDays: -1 }), "onLimit");
+  assert.equal(e2eDeadlineStatus({ totalDelayDays: -10 }), "onLimit");
+  assert.equal(e2eDeadlineStatus({ totalDelayDays: -11 }), "onTime");
 });
 
 test("calculates price exactly and keeps unknown dates empty", () => {

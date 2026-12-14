@@ -120,11 +120,11 @@ export const E2E_STAGE_CODES = ["T0", "T1", "T2", "T3", "T4", "T5"] as const;
 export type E2eStageCode = typeof E2E_STAGE_CODES[number];
 export type E2eDeadlineStatus = "onTime" | "onLimit" | "late" | "noData";
 
-/** Power BI's in_time_late rule, applied to the total End to End delay. */
+/** Power BI's in_time_late rule on the total End to End delay: late above 0, on limit from -10 to 0, on time below -10. */
 export function e2eDeadlineStatus(e2e: { totalDelayDays: number | null } | null): E2eDeadlineStatus {
   if (e2e?.totalDelayDays === null || e2e === null) return "noData";
   if (e2e.totalDelayDays > 0) return "late";
-  if (e2e.totalDelayDays === 0) return "onLimit";
+  if (e2e.totalDelayDays >= -10) return "onLimit";
   return "onTime";
 }
 
