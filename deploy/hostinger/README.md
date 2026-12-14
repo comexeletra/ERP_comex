@@ -306,7 +306,7 @@ Script de release, ensaio, entradas, respostas (`eval-candidates.json` e `eval-c
 - **Antes da limpeza:** desde 12/11 só havia o teste de invoice do usuário (IP `IPH037D/2026`) e as rotinas automáticas de NCM.
 - **Backup antes:** `/var/backups/import-erp/erp_po_totvs_hml_pre_follow_up_reload_20261214T161313Z.dump` (475.777.365 bytes, 62 tabelas com dados, SHA-256 `fbd64d6f…de40`). Rollback do banco: restaurar esse arquivo.
 - **Ensaio com ROLLBACK e gravação:** 16 s e 11 s. T0 pela SC: 127 SCs e 6.265 linhas; pela PO: 144 e 6.306. Estimativas: 204 IPs.
-- **Conferências:** uma diferença em cada verificador, explicada no plano. O aceite deixou a alocação `CANCELLED` `62095dc2-ecef-4b0a-a609-7ebb91d42640` (IP NH-011/2026, PO 006256).
+- **Conferências:** uma diferença em cada verificador, explicada no plano. O aceite deixou a alocação `CANCELLED` `62095dc2-ecef-4b0a-a609-7ebb91d42640` (IP NH-011/2026, PO 006256), apagada com a aprovação do usuário numa transação que conferiu IP, status e o total de 6.864 alocações.
 
 Scripts, SQL e logs em `/root/claude-fup-reload-20261214`.
 
