@@ -305,7 +305,8 @@ test("E2E of a balance without IP plans the HQ shipment from the PO and leaves l
   assert.equal(e2e.stages.T3.deadline, "2026-09-23");
   assert.equal(e2e.stages.T3.actual, null);
   assert.equal(e2e.stages.T4.deadline, null);
-  assert.equal(e2e.totalActualDays, null);
+  // T0 to T2 are known: their days and delays are summed, the shipment stages are left out.
+  assert.deepEqual([e2e.totalActualDays, e2e.totalDelayDays, e2e.totalTargetDays], [19, -4, null]);
   assert.equal(e2e.bottleneck, "T1");
   // Without the commercial plan date the chain cannot start.
   const noPlan = calculateE2e({ ...resistor, commercialPlanReceivedDate: null }, {}, "AGUARDANDO PRODUÇÃO", DEFAULT_E2E_TARGET_SET, null);
@@ -340,11 +341,27 @@ test("E2E lines delivered or cancelled leave the flow; a stage without deadline 
   assert.deepEqual([noNeed.currentStage, noNeed.stages.T0.deadline, noNeed.currentStageLate], ["T0", null, false]);
 });
 
-test("E2E accumulated delay adds the stage delays from T0 and stops at the first unknown delay", () => {
+test("E2E accumulated delay adds the known stage delays from T0 on", () => {
   const { e2e } = calculateFollowup(resistor, shippedBySea, invoice, "2026-10-26");
   assert.deepEqual(["T0", "T1", "T2", "T3", "T4", "T5"].map(code => e2e.stages[code].accumulatedDelayDays), [-10, 0, -4, 3, 1, 1]);
   const noMode = calculateFollowup(resistor, { ...shippedBySea, transportMode: null }, invoice, "2026-10-26").e2e;
-  assert.deepEqual(["T3", "T4", "T5"].map(code => noMode.stages[code].accumulatedDelayDays), [3, null, null]);
+  assert.deepEqual(["T3", "T4", "T5"].map(code => noMode.stages[code].accumulatedDelayDays), [3, 3, 3]);
+});
+
+test("E2E total delay is the sum of the stage delays that exist, as SOMA on the End-to-End sheet", () => {
+  // Without the SC approval, T1 and T2 cannot be counted; T0, T3, T4 and T5 still are.
+  const { e2e } = calculateFollowup({ ...resistor, scApprovalDate: null }, shippedBySea, invoice, "2026-10-26");
+  assert.deepEqual(["T0", "T1", "T2", "T3", "T4", "T5"].map(code => e2e.stages[code].delayDays), [-10, null, null, 7, -2, 0]);
+  assert.deepEqual([e2e.totalTargetDays, e2e.totalActualDays, e2e.totalDelayDays], [118, 98, -5]);
+  assert.deepEqual(["T0", "T1", "T2", "T3", "T4", "T5"].map(code => e2e.stages[code].accumulatedDelayDays),
+    [-10, -10, -10, -3, -5, -5]);
+  // The first row of the sheet: only T0 is filled and the total is its delay.
+  const onlyPlan = calculateE2e({ necessityDate: "2026-01-01", commercialPlanReceivedDate: "2025-08-05" }, {},
+    "AGUARDANDO PRODUÇÃO", DEFAULT_E2E_TARGET_SET, null, "2026-10-26");
+  assert.equal(onlyPlan.totalDelayDays, -39);
+  // With no stage at all there is nothing to sum: the line stays without data.
+  const nothing = calculateE2e({}, {}, "AGUARDANDO PRODUÇÃO", DEFAULT_E2E_TARGET_SET, null, "2026-10-26");
+  assert.deepEqual([nothing.totalActualDays, nothing.totalDelayDays, nothing.stages.T5.accumulatedDelayDays], [null, null, null]);
 });
 
 test("E2E T0 is due four months before the need date plus four days, as on the End-to-End sheet", () => {

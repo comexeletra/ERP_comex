@@ -167,7 +167,9 @@ function demandTypeKind(value: unknown): "mts" | "notMts" | "unknown" {
  * End to End stages of the original spreadsheet for one product line. T0 is due four months
  * before the need date plus four days; every later stage is due at the previous stage's actual end plus its
  * target. Stages not reached yet end at the forecast (ETD, ETA, ETE) and say so in `source`.
- * Delay = actual days − target days (T0: actual days = plan received − T0 deadline).
+ * Delay = actual days − target days (T0: actual days = plan received − T0 deadline). The total delay, the total
+ * actual days and the accumulated delay sum the stages that have a value, as SOMA on the sheet: a missing date
+ * leaves out its stage, not the line. They are empty only when no stage has one.
  * The line is in the stage after its last actual date (a missing date in the middle does not
  * pull it back) and late there once `today` passes that stage's deadline. Delivered and
  * cancelled lines have no current stage.
@@ -191,7 +193,7 @@ export function calculateE2e(item: Row, process: Row, status: string, targets: E
     demandType === "mts" ? targets.t3MtsDays : targets.t3NotMtsDays,
     air === null ? null : air ? targets.t4AirDays : targets.t4SeaDays, targets.t5Days];
   let previousEnd: string | null = null;
-  let accumulated: number | null = 0;
+  let accumulated: number | null = null;
   const stages = Object.fromEntries(E2E_STAGE_CODES.map((code, index) => {
     const [actualEnd, forecastEnd] = ends[index];
     const end = actualEnd ?? forecastEnd;
@@ -199,7 +201,7 @@ export function calculateE2e(item: Row, process: Row, status: string, targets: E
     const deadline = index === 0 ? addDays(monthShift(item.necessityDate, -4), 4) : target === null ? null : addDays(previousEnd, target);
     const actualDays = index === 0 ? daysBetween(deadline, end) : daysBetween(previousEnd, end);
     const delayDays = actualDays === null || target === null ? null : actualDays - target;
-    accumulated = accumulated === null || delayDays === null ? null : accumulated + delayDays;
+    if (delayDays !== null) accumulated = (accumulated ?? 0) + delayDays;
     const stage = { deadline, actual: end, source: actualEnd ? "actual" : forecastEnd ? "forecast" : null, targetDays: target,
       actualDays, delayDays, accumulatedDelayDays: accumulated };
     previousEnd = end;
@@ -212,11 +214,12 @@ export function calculateE2e(item: Row, process: Row, status: string, targets: E
   const currentDeadline = currentStage ? stages[currentStage].deadline : null;
   const values = Object.values(stages);
   const totalTargetDays = values.every(stage => stage.targetDays !== null) ? values.reduce((sum, stage) => sum + stage.targetDays!, 0) : null;
-  const totalActualDays = values.every(stage => stage.actualDays !== null) ? values.reduce((sum, stage) => sum + stage.actualDays!, 0) : null;
+  const knownDays = values.flatMap(stage => stage.actualDays ?? []);
+  const totalActualDays = knownDays.length ? knownDays.reduce((sum, days) => sum + days, 0) : null;
   const delayed = E2E_STAGE_CODES.filter(code => (stages[code].delayDays ?? 0) > 0);
   return {
     targetSetValidFrom: targets.validFrom, demandType, air, stages, totalTargetDays, totalActualDays,
-    totalDelayDays: totalTargetDays === null || totalActualDays === null ? null : totalActualDays - totalTargetDays,
+    totalDelayDays: accumulated,
     bottleneck: delayed.sort((a, b) => stages[b].delayDays! - stages[a].delayDays!)[0] ?? null,
     currentStatus: status, arrivalYearMonth: stages.T4.actual?.slice(0, 7) ?? null,
     currentStage, currentStageLate: currentDeadline !== null && today > currentDeadline,
