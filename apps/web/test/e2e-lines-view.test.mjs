@@ -376,3 +376,23 @@ test("the stage columns use the company names shown on the model cards", () => {
   assert.equal(en.e2eLines.stageTitles.T4, "T4 · Transport");
   assert.equal(zhCN.e2eLines.stageTitles.T4, "T4 · 运输");
 });
+
+test("the Status Rupture card follows the deadline statuses and selects like the donut", () => {
+  assert.match(overview, /rupture\?: Record<E2eDeadlineStatus \| "total", RuptureBlock>/u);
+  // An API older than the card leaves it out, and the collapsed panel counts only the charts it has.
+  assert.match(overview, /\{overview\.rupture && <RuptureCard/u);
+  assert.match(overview, /o\.chartsHidden\(2 \+ \(overview\.byDelayRange \? 1 : 0\) \+ \(overview\.rupture \? 1 : 0\), total\)/u);
+  assert.match(overview, /const ruptureStatuses = \["late", "onLimit", "onTime", "noData"\] as const;/u);
+  assert.match(overview, /ruptureStatuses\.filter\(key => key !== "noData" \|\| rupture\[key\]\.pos > 0\)/u);
+  assert.match(overview, /\{block\.notShipped\.pos > 0 && <span>/u);
+  assert.match(overview, /onClick=\{event => onSelect\(key, additive\(event\)\)\}/u);
+  assert.match(overview, /<div className="e2e-status-step-tile is-static">/u);
+  assert.match(styles, /\.e2e-rupture \{/u);
+  for (const messages of [ptBR, en, zhCN]) {
+    const card = messages.e2eLines.overview.rupture;
+    assert.equal(card.title, "Status Rupture");
+    assert.deepEqual(Object.keys(card.rules), ["late", "onLimit", "onTime"]);
+    for (const text of [card.total, card.summary("9", "10"), card.shipped("8", "88%", "7", "99%"),
+      card.notShipped("1", "5"), card.notMts("7", "2")]) assert.ok(text);
+  }
+});

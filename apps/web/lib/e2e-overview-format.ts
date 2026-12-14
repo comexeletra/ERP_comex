@@ -62,6 +62,15 @@ export function formatShare(value: number, total: number, locale: string): { com
   return { compact: formatCompact(value, locale), percent: formatPercent(total > 0 ? value / total : 0, locale) };
 }
 
+/** Whole quantity of the Status Rupture card ("47.687.566"), as the Power BI card writes it. */
+export const formatCardQuantity = (value: number, locale: string) =>
+  new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+
+/** Share of the Status Rupture card with two decimals ("88,89%"), zero when there is nothing to divide. */
+export const formatCardShare = (part: number, whole: number, locale: string) =>
+  new Intl.NumberFormat(locale, { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .format(whole > 0 ? part / whole : 0);
+
 /** Index of the first category with the largest quantity, or -1 when every one is empty. */
 export function largestIndex(values: readonly number[]): number {
   let largest = -1;

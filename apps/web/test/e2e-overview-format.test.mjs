@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { delayRangeGroups, delayRangeInsight, delayRangeRows, formatCompact, formatPercent, formatShare, formatTotal, largestIndex, overviewShares, overviewTip, overviewTotal }
+import { delayRangeGroups, delayRangeInsight, delayRangeRows, formatCardQuantity, formatCardShare, formatCompact, formatPercent, formatShare, formatTotal, largestIndex, overviewShares, overviewTip, overviewTotal }
   from "../lib/e2e-overview-format.ts";
 import { e2eDelayRanges } from "../lib/purchase-order-lines.ts";
 import { en } from "../lib/i18n/en.ts";
@@ -108,4 +108,12 @@ test("the chart tooltip card shows the full quantity, the share, the lines and w
   const [chinese] = overviewShares(["729050", "205000"], "zh-CN");
   assert.deepEqual(overviewTip(chinese, 1234, false, "zh-CN", zhCN),
     { rows: [["物料数量", "729,050"], ["占比", "78%"], ["行数", "1,234"]], hint: "点击筛选" });
+});
+
+test("the Status Rupture card writes whole quantities and two decimal shares, zeros included", () => {
+  assert.equal(formatCardQuantity(47687566, "pt-BR"), "47.687.566");
+  assert.equal(formatCardQuantity(0, "pt-BR"), "0");
+  assert.equal(plain(formatCardShare(8, 9, "pt-BR")), "88,89%");
+  // A block without lines shows 0,00%, never NaN or a dash.
+  assert.equal(plain(formatCardShare(0, 0, "pt-BR")), "0,00%");
 });

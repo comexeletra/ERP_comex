@@ -1,6 +1,6 @@
 import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { donutSegments } from "../lib/donut-chart";
-import { delayRangeInsight, delayRangeRows, formatCompact, formatPercent, formatTotal, largestIndex, overviewShares, overviewTip,
+import { delayRangeInsight, delayRangeRows, formatCardQuantity, formatCardShare, formatCompact, formatPercent, formatTotal, largestIndex, overviewShares, overviewTip,
   overviewTotal, type OverviewShare } from "../lib/e2e-overview-format";
 import { statusLabel } from "../lib/i18n/labels";
 import { e2eDeadlineStatuses, e2eDelayRanges, e2eStatusColors, productLineStatuses, type E2eDeadlineStatus,
@@ -11,12 +11,17 @@ import { Tooltip } from "./Tooltip";
 import { useTweenedNumber } from "./useTweenedNumber";
 
 type OverviewPart = { quantity: string; lines: number };
+type RupturePart = { pos: number; quantity: string };
+/** One block of the Status Rupture card: the lines of a total deadline status, or all of them. */
+type RuptureBlock = RupturePart & { shipped: RupturePart; notShipped: RupturePart; notMts: RupturePart };
 export type E2eOverviewStatus = Exclude<(typeof productLineStatuses)[number], "CANCELADO">;
 export type E2eOverview = {
   byStatus: Record<E2eOverviewStatus, OverviewPart>;
   byDeadline: Record<E2eDeadlineStatus, OverviewPart>;
   /** Absent in an API older than the delay range chart. */
   byDelayRange?: Record<E2eDelayRange, OverviewPart>;
+  /** Absent in an API older than the Status Rupture card. */
+  rupture?: Record<E2eDeadlineStatus | "total", RuptureBlock>;
 };
 
 export type ChartEntry<Key extends string> = { key: Key; label: string; color: string; part: OverviewPart; share: OverviewShare };
@@ -201,6 +206,54 @@ function LateCallout({ upTo30, late }: { upTo30: number; late: number }) {
   </p>;
 }
 
+// The order of the Power BI card: the late ones first.
+const ruptureStatuses = ["late", "onLimit", "onTime", "noData"] as const;
+
+/** The text of a block, line by line as in the Power BI card. */
+function RuptureLines({ block }: { block: RuptureBlock }) {
+  const { m, locale } = useI18n();
+  const r = m.e2eLines.overview.rupture;
+  const count = (value: number | string) => formatCardQuantity(Number(value), locale);
+  const share = (part: number | string, whole: number | string) => formatCardShare(Number(part), Number(whole), locale);
+  return <>
+    <span>{r.summary(count(block.pos), count(block.quantity))}</span>
+    <span>{r.shipped(count(block.shipped.pos), share(block.shipped.pos, block.pos), count(block.shipped.quantity),
+      share(block.shipped.quantity, block.quantity))}</span>
+    {block.notShipped.pos > 0 && <span>{r.notShipped(count(block.notShipped.pos), count(block.notShipped.quantity))}</span>}
+    <span>{r.notMts(count(block.notMts.pos), count(block.notMts.quantity))}</span>
+  </>;
+}
+
+/**
+ * The "Card Rupture" of the Power BI: POs and items by total deadline status, shipped, not shipped and not MTS.
+ * A block filters like its slice of the donut; "no data" only shows when it has lines.
+ */
+function RuptureCard({ rupture, selected, onSelect, onClear }: {
+  rupture: Record<E2eDeadlineStatus | "total", RuptureBlock>; selected: readonly string[];
+  onSelect: (key: E2eDeadlineStatus, additive: boolean) => void; onClear: () => void;
+}) {
+  const { m } = useI18n();
+  const o = m.e2eLines.overview;
+  const r = o.rupture;
+  return <OverviewCard title={r.title} total={Number(rupture.total.quantity)} selected={selected.length > 0} wide onClear={onClear}>
+    <ul className="e2e-rupture">
+      {ruptureStatuses.filter(key => key !== "noData" || rupture[key].pos > 0).map(key => <li key={key}
+        style={tint(deadlineColors[key])}>
+        <button type="button" className={`e2e-status-step-tile${dimmed(key, selected)}`} aria-pressed={selected.includes(key)}
+          onClick={event => onSelect(key, additive(event))}>
+          <span className="e2e-status-step-label"><span className="e2e-chart-swatch" aria-hidden="true" />
+            {o[key]}{key !== "noData" && ` (${r.rules[key]})`}</span>
+          <RuptureLines block={rupture[key]} />
+        </button>
+      </li>)}
+      <li><div className="e2e-status-step-tile is-static">
+        <span className="e2e-status-step-label">{r.total}</span>
+        <RuptureLines block={rupture.total} />
+      </div></li>
+    </ul>
+  </OverviewCard>;
+}
+
 /** Picture of the status chart kept while the charts are collapsed: a mini bar and the total in items. */
 export function E2eOverviewMini({ overview, locale }: { overview: E2eOverview; locale: string }) {
   const { m } = useI18n();
@@ -212,7 +265,7 @@ export function E2eOverviewMini({ overview, locale }: { overview: E2eOverview; l
       {entries.filter(entry => entry.share.value > 0).map(entry => <span key={entry.key} className="e2e-distribution-segment"
         style={{ background: `var(${entry.color})`, flexGrow: entry.share.value }} />)}
     </span>
-    <span>{o.chartsHidden(overview.byDelayRange ? 3 : 2, total)}</span>
+    <span>{o.chartsHidden(2 + (overview.byDelayRange ? 1 : 0) + (overview.rupture ? 1 : 0), total)}</span>
   </span>;
 }
 
@@ -220,7 +273,7 @@ export function E2eOverviewMini({ overview, locale }: { overview: E2eOverview; l
  * Item quantities of the filtered lines by line status (distribution bar and flow steps), by total deadline
  * status (donut) and by total delay range (grouped bars). The charts cross-filter: clicking a category filters
  * the other charts, the stage cards and the table, while its own chart keeps every category; clicking it again
- * clears it.
+ * clears it. The Status Rupture card splits the same lines as the donut and shares its selection.
  */
 export default function E2eOverviewCharts({ overview, locale, selectedStatuses, selectedDeadlines, selectedDelayRanges,
   onStatusSelect, onStatusClear, onDeadlineSelect, onDeadlineClear, onDelayRangeSelect, onDelayRangeClear }: {
@@ -306,5 +359,7 @@ export default function E2eOverviewCharts({ overview, locale, selectedStatuses, 
           filterLabel={o.filterByDelayRange} locale={locale} m={m} />
         : <p className="muted">{o.empty}</p>}
     </OverviewCard>}
+    {overview.rupture && <RuptureCard rupture={overview.rupture} selected={selectedDeadlines} onSelect={onDeadlineSelect}
+      onClear={onDeadlineClear} />}
   </section>;
 }

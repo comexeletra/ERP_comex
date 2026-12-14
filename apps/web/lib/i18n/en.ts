@@ -2375,6 +2375,16 @@ export const en: Messages = {
       onTimeCenter: "in time",
       lateUpTo30Lead: (percent: string) => `${percent} of the late items`,
       lateUpTo30Rest: (part: string, total: string) => `are up to 30 days late · ${part} of ${total}`,
+      rupture: {
+        title: "Status Rupture",
+        rules: { late: "delay > 0", onLimit: "-10 to 0", onTime: "< -10" },
+        total: "Total",
+        summary: (pos: string, items: string) => `PO: ${pos} | Items: ${items}`,
+        shipped: (pos: string, posShare: string, items: string, itemShare: string) =>
+          `Shipped: ${pos} PO (${posShare}) | ${items} items (${itemShare})`,
+        notShipped: (pos: string, items: string) => `Not shipped: ${pos} PO | ${items} items`,
+        notMts: (pos: string, items: string) => `Non-MTS: ${pos} PO | ${items} items`,
+      },
       delayGroups: { noDelay: "No delay", late: "Late", noInfo: "No information" },
       filters: {
         label: "Summary filters",

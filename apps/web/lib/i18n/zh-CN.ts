@@ -2371,6 +2371,16 @@ export const zhCN: Messages = {
       onTimeCenter: "准时",
       lateUpTo30Lead: (percent: string) => `${percent} 的延迟物料`,
       lateUpTo30Rest: (part: string, total: string) => `延迟不超过 30 天 · ${part} / ${total}`,
+      rupture: {
+        title: "Status Rupture",
+        rules: { late: "延迟 > 0", onLimit: "-10 至 0", onTime: "< -10" },
+        total: "合计",
+        summary: (pos: string, items: string) => `PO：${pos} | 数量：${items}`,
+        shipped: (pos: string, posShare: string, items: string, itemShare: string) =>
+          `已发运：${pos} 个PO（${posShare}）| ${items} 件（${itemShare}）`,
+        notShipped: (pos: string, items: string) => `未发运：${pos} 个PO | ${items} 件`,
+        notMts: (pos: string, items: string) => `非MTS：${pos} 个PO | ${items} 件`,
+      },
       delayGroups: { noDelay: "无延迟", late: "延迟", noInfo: "无信息" },
       filters: {
         label: "摘要筛选",

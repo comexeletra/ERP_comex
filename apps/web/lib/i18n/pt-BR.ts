@@ -2378,6 +2378,16 @@ export const ptBR = {
       onTimeCenter: "no prazo",
       lateUpTo30Lead: (percent: string) => `${percent} dos atrasados`,
       lateUpTo30Rest: (part: string, total: string) => `estão em até 30 dias · ${part} de ${total}`,
+      rupture: {
+        title: "Status Rupture",
+        rules: { late: "atraso > 0", onLimit: "-10 a 0", onTime: "< -10" },
+        total: "Total",
+        summary: (pos: string, items: string) => `PO: ${pos} | Itens: ${items}`,
+        shipped: (pos: string, posShare: string, items: string, itemShare: string) =>
+          `Embarcado: ${pos} PO (${posShare}) | ${items} itens (${itemShare})`,
+        notShipped: (pos: string, items: string) => `Não embarcado: ${pos} PO | ${items} itens`,
+        notMts: (pos: string, items: string) => `Não MTS: ${pos} PO | ${items} itens`,
+      },
       delayGroups: { noDelay: "Sem atraso", late: "Em atraso", noInfo: "Sem informação" },
       filters: {
         label: "Filtros do resumo",
