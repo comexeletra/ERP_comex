@@ -65,11 +65,11 @@ export const simulationIps = [
     expected: { status: "AGUARDANDO EMBARQUE", eta: "2026-12-27" },
     fields: { ...sea, containerType: "20' DRY", containerQuantity: 1, etd: "2026-11-02" } },
   { ip: "F", lines: [[131, 153]], factoryShipDate: "2026-11-04", invoiceDate: null,
-    expected: { status: "AGUARDANDO PRODUÇÃO", eta: "2026-11-16" },
+    expected: { status: "AGUARDANDO EMBARQUE", eta: "2026-11-16" },
     fields: { ...air, etd: "2026-11-06" } },
   { ip: "G", lines: [], split: { from: ["B", "C"], largest: 5, share: 0.3 },
     factoryShipDate: "2026-11-13", invoiceDate: null,
-    expected: { status: "AGUARDANDO PRODUÇÃO", eta: "2027-01-12" },
+    expected: { status: "AGUARDANDO EMBARQUE", eta: "2027-01-12" },
     fields: { ...sea, containerType: "LCL", etd: "2026-11-18" } },
 ];
 

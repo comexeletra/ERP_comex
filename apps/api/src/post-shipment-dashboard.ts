@@ -262,7 +262,7 @@ async function queryIps(pool: Pool, scopes: readonly string[], filters: PostShip
       (SELECT min(item.necessity_date) FROM procurement.po_item_allocation AS a
         JOIN procurement.purchase_order_item AS item ON item.id = a.purchase_order_item_id
         WHERE a.process_id = p.id AND a.status = 'ACTIVE')::text AS necessity_date,
-      CASE WHEN p.record_status = 'CANCELLED' THEN 'CANCELADO' ELSE ${shipmentStatusSql("p", null)} END AS status
+      CASE WHEN p.record_status = 'CANCELLED' THEN 'CANCELADO' ELSE ${shipmentStatusSql("p")} END AS status
     FROM imports.import_process AS p
     WHERE p.importer = ANY($1::text[]) AND p.record_status <> 'DELETED'${where.map(condition => `
       AND ${condition}`).join("")}

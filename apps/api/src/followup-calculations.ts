@@ -43,16 +43,21 @@ export function moneyProduct(quantity: unknown, price: unknown): string | null {
 function text(value: unknown): string | null {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
-/** Status comes from the IP dates; an informed status only prevails when it cancels the shipment. */
-function shipmentStatus(process: Row, hasInvoice: boolean) {
+/**
+ * Status comes from the IP dates, never from the invoice. Without BL, arrival or delivery, the informed status (the
+ * Status column of the Follow Up) says whether the IP still waits for production; otherwise an informed status only
+ * prevails when it cancels the shipment.
+ */
+function shipmentStatus(process: Row) {
   const informedStatus = text(process.logisticsStatus);
   if (informedStatus && /^(CANCELLED|CANCELED|CANCELADO)$/i.test(informedStatus)) {
     return { status: "CANCELADO", statusSource: "informed", informedStatus, cancelled: true, delivered: false };
   }
   const delivered = Boolean(date(process.deliveryDate));
-  const status = delivered ? "ENTREGUE" : !hasInvoice ? "AGUARDANDO PRODUÇÃO" :
-    !date(process.blDate) ? "AGUARDANDO EMBARQUE" : !date(process.arrivalDate) ? "AGUARDANDO CHEGADA" : "DESEMBARAÇO";
-  return { status, statusSource: "calculated", informedStatus, cancelled: false, delivered };
+  const waiting = !delivered && !date(process.blDate) && !date(process.arrivalDate)
+    && /^WAITING PRODUCTION$/i.test(informedStatus ?? "");
+  const status = delivered ? "ENTREGUE" : waiting ? "AGUARDANDO PRODUÇÃO" : !date(process.blDate) ? "AGUARDANDO EMBARQUE" : !date(process.arrivalDate) ? "AGUARDANDO CHEGADA" : "DESEMBARAÇO";
+  return { status, statusSource: waiting ? "informed" : "calculated", informedStatus, cancelled: false, delivered };
 }
 /** ETA and ETE of the IP: the confirmed ones, or calculated from the ETD and the mode (also the post-shipment dashboard). */
 export function shipmentDates(process: Row) {
@@ -71,9 +76,8 @@ export function shipmentDates(process: Row) {
 }
 
 /** Status and projected dates of the IP itself, shared by every product line in it. */
-export function calculateProcess(process: Row, documents: Row[]) {
-  const hasInvoice = documents.some(doc => doc.status === "ACTIVE" && doc.kind === "INVOICE");
-  const { status, statusSource, informedStatus } = shipmentStatus(process, hasInvoice);
+export function calculateProcess(process: Row) {
+  const { status, statusSource, informedStatus } = shipmentStatus(process);
   return { status, statusSource, informedStatus, ...shipmentDates(process) };
 }
 
@@ -241,7 +245,7 @@ export function calculateFollowup(item: Row, process: Row, documents: Row[], tod
   const invoiceNumbers = [...new Set(invoices.map(doc => text(doc.number)).filter((v): v is string => Boolean(v)))].sort();
   const dates = shipmentDates(process);
   const { eta, ete } = dates;
-  const shipping = shipmentStatus(process, invoices.length > 0);
+  const shipping = shipmentStatus(process);
   const { cancelled, delivered } = shipping;
   let alert = "—";
   if (!cancelled && !delivered) {

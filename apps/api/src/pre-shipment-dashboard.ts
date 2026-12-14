@@ -128,7 +128,7 @@ function dashboardSql(scopes: readonly string[], filters: PreShipmentFilters, to
       CASE WHEN po.lifecycle_status = 'CANCELLED' THEN 'CANCELADO'
         WHEN l.line_kind = 'BALANCE' AND upper(coalesce(item.source_status, '')) IN ('CANCELLED', 'CANCELED') THEN 'CANCELADO'
         WHEN l.line_kind = 'BALANCE' THEN '${BALANCE_STATUS}'
-        ELSE ${shipmentStatusSql("p", "l.item_id")} END AS line_status,
+        ELSE ${shipmentStatusSql("p")} END AS line_status,
       CASE WHEN item.po_sent_date IS NULL THEN NULL ELSE $2::date - item.po_sent_date END AS aging_days,
       jsonb_build_object('lineId', l.line_id, 'lineKind', l.line_kind, 'quantity', l.line_quantity::text, 'unit', item.unit,
         'necessityDate', item.necessity_date, 'mode', p.transport_mode, 'requester', item.requester,

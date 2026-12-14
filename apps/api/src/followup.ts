@@ -475,7 +475,7 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
         FROM migration.data_issue WHERE issue_code = 'IP_SOURCE_CONFLICT' AND status = 'OPEN'
           AND upper(btrim(evidence->>'ipNumber')) = $1`, [found.rows[0].normalized_ip_number]);
       reply.header("ETag", `"${process.version}"`);
-      return { process, calculated: calculateProcess(process, docs), purchaseOrders: purchaseOrders.rows,
+      return { process, calculated: calculateProcess(process), purchaseOrders: purchaseOrders.rows,
         allocations: allocationItems, documents: docs, invoiceTotals: invoiceTotals(docs), events,
         openSourceConflicts: Number(conflicts.rows[0]?.open_conflicts ?? 0),
         dateWarnings: checkShipmentDates(process, {}).warnings };
@@ -561,7 +561,7 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
       const processes = linked.rows.map(row => {
         const process = camel(row);
         const documents = docs.rows.filter(doc => doc.process_id === row.id).map(camel);
-        return { process, documents, invoiceTotals: invoiceTotals(documents), calculated: calculateProcess(process, documents) };
+        return { process, documents, invoiceTotals: invoiceTotals(documents), calculated: calculateProcess(process) };
       });
       const shipments = links.rows.map(row => {
         const process = camel(row);

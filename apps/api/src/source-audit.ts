@@ -158,7 +158,7 @@ export async function registerSourceAuditRoutes(app: FastifyInstance, pool: Pool
            WHERE process.importer = ANY($1::text[])
              AND process.record_status <> 'DELETED'
          ), status_counts AS (
-           SELECT ${shipmentStatusSql("process", null)} AS status, count(*)::int AS status_count
+           SELECT ${shipmentStatusSql("process")} AS status, count(*)::int AS status_count
            FROM scoped_process AS process GROUP BY 1
          )
          SELECT count(*)::int AS total_records,

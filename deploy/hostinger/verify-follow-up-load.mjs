@@ -80,7 +80,7 @@ async function run(reportPath, planReportPath) {
     check("PO quantity totals against the workbook", [totals.length, wrongTotals], [report.purchaseOrders, []]);
 
     const statuses = (await pool.query(`SELECT process.normalized_ip_number AS ip,
-      ${lines.shipmentStatusSql("process", null)} AS status FROM imports.import_process AS process`)).rows;
+      ${lines.shipmentStatusSql("process")} AS status FROM imports.import_process AS process`)).rows;
     const wrongStatuses = statuses.filter(row => sheetStatus[report.processStatuses[row.ip]] !== row.status)
       .map(row => `${row.ip}: ${row.status} / ${report.processStatuses[row.ip]}`);
     check("IP status calculated by the system against the workbook", [statuses.length, wrongStatuses], [report.importProcesses, []]);

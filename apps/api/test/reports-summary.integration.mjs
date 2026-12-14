@@ -102,7 +102,7 @@ try {
           OR coalesce(demurrage_brl, 0) > 0)::int AS "rowsWithAdditionalCosts",
         coalesce((SELECT jsonb_agg(jsonb_build_object('status', status, 'count', status_count)
           ORDER BY status_count DESC, status)
-          FROM (SELECT ${shipmentStatusSql("process", null)} AS status,
+          FROM (SELECT ${shipmentStatusSql("process")} AS status,
                        count(*)::int AS status_count FROM scoped_ip AS process GROUP BY 1) counts), '[]'::jsonb) AS statuses
       FROM scoped_ip
     `, [importers]),

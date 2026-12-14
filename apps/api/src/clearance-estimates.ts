@@ -133,7 +133,7 @@ const clearanceEstimatesSql = `WITH clearance_estimate_ip AS (
       coalesce(nullif(btrim(supplier.name), ''), nullif(btrim(p.supplier_text), '')) AS supplier_name,
       p.transport_mode, p.etd::text AS etd, p.eta_confirmed::text AS eta_confirmed, p.ete_confirmed::text AS ete_confirmed,
       p.duimp_number, p.duimp_date::text AS duimp_date,
-      CASE WHEN p.record_status = 'CANCELLED' THEN 'CANCELADO' ELSE ${shipmentStatusSql("p", null)} END AS status
+      CASE WHEN p.record_status = 'CANCELLED' THEN 'CANCELADO' ELSE ${shipmentStatusSql("p")} END AS status
     FROM imports.import_process AS p
     LEFT JOIN catalog.entry AS supplier ON supplier.id = p.supplier_entry_id
     WHERE p.importer = ANY($1::text[]) AND p.record_status <> 'DELETED'

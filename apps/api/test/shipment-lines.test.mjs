@@ -262,17 +262,17 @@ test("the End to End summary filters built by the web pass the API query schema"
 });
 
 test("the SQL status follows the same order of rules as the API calculation", () => {
-  const sql = shipmentStatusSql("p", "l.item_id");
+  const sql = shipmentStatusSql("p");
   const order = ["'CANCELADO'", "'ENTREGUE'", "'AGUARDANDO PRODUÇÃO'", "'AGUARDANDO EMBARQUE'",
     "'AGUARDANDO CHEGADA'", "'DESEMBARAÇO'"].map(status => sql.indexOf(status));
   assert.ok(order.every(index => index > 0));
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   assert.match(sql, /p\.delivery_date IS NOT NULL/u);
   assert.match(sql, /p\.bl_date IS NULL/u);
-  assert.match(sql, /document\.purchase_order_item_id = l\.item_id/u);
-  assert.doesNotMatch(shipmentStatusSql("process", null), /purchase_order_item_id/u);
-  assert.throws(() => shipmentStatusSql("p; DROP TABLE x", null));
-  assert.throws(() => shipmentStatusSql("p", "1=1 OR x"));
+  // Waiting for production comes from the informed status of the IP, never from its invoice.
+  assert.match(sql, /p\.bl_date IS NULL AND p\.arrival_date IS NULL\s+AND upper\(btrim\(coalesce\(p\.logistics_status, ''\)\)\) = 'WAITING PRODUCTION'/u);
+  assert.doesNotMatch(sql, /process_document/u);
+  assert.throws(() => shipmentStatusSql("p; DROP TABLE x"));
 });
 
 test("the web status lists match the statuses the API calculates", async () => {

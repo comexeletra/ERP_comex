@@ -212,6 +212,7 @@ Se algo essencial não estiver claro, pergunte antes de supor.
 
 ## Status da linha de produto (saldo sem IP)
 
+- O status de um IP vem das datas, nunca da invoice (decisão de 2026-12-14): entrega, BL e chegada, nesta ordem; sem BL, chegada nem entrega, é AGUARDANDO PRODUÇÃO quando o Status informado do IP (a coluna Status do Follow Up, `logistics_status`) é WAITING PRODUCTION, e AGUARDANDO EMBARQUE nos demais casos. `shipmentStatus` e `shipmentStatusSql` andam juntos.
 - O saldo de um produto ainda sem IP tem o status AGUARDANDO PRODUÇÃO, como o *Waiting Production* do BI e do Follow Up (decisão de 2026-11-13). Não recrie um status próprio para ele: o filtro `ip=with|without` ("Distribuição em IP") separa saldo e alocações em todas as telas e exportações. Regras e decisão de cor em `docs/PLANO_SEM_IP_AGUARDANDO_PRODUCAO.md`.
 - Na rosca de status, Aguardando produção (ocre) fica ao lado de Entregue (verde), um par que reprova no validador de daltonismo; o usuário manteve o ocre. Nunca remova a legenda nem o contorno entre as fatias desse gráfico.
 

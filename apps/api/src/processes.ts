@@ -46,7 +46,7 @@ export async function registerProcessReadRoutes(app: FastifyInstance, pool: Pool
     const parsed = processQuery.safeParse(request.query);
     if (!parsed.success) return problem(reply, 400, "Revise os filtros e a paginação.");
     const { page, pageSize, ipNumber, importer, logisticsStatus, status, qualityStatus, recordStatus } = parsed.data;
-    const calculatedStatus = shipmentStatusSql("process", null);
+    const calculatedStatus = shipmentStatusSql("process");
     const scope = importerScopePredicate("process.importer", 1, request.authorizationContext?.importerScopes ?? []);
     const result = await pool.query<{ total_count: number; items: Record<string, unknown>[] }>(
       `WITH filtered AS MATERIALIZED (

@@ -141,7 +141,7 @@ test("HML propagates each IP's post-shipment data to the product shares inside i
     }
     assert.equal(aIp2.process.blDate, null);
     assert.equal(aIp2.calculated.eta, "2026-10-20");
-    assert.equal(aIp2.calculated.status, "AGUARDANDO PRODUÇÃO");
+    assert.equal(aIp2.calculated.status, "AGUARDANDO EMBARQUE");
 
     await updateIp(ip1, { etaConfirmed: "2026-10-30" });
     assert.equal((await shipments(poA)).find(entry => entry.process.id === ip1).calculated.eta, "2026-10-30");
@@ -169,7 +169,7 @@ test("HML propagates each IP's post-shipment data to the product shares inside i
     const ours = lines.body.lines.filter(line => line.item.description === `HMLVAL ${runId}`);
     assert.deepEqual(ours.map(line => [line.purchaseOrder.number.slice(0, 15), line.lineKind, line.quantity,
       line.process?.id ?? null, line.calculated.status]).sort(), [
-      ["HMLVAL-PO-SHIPA", "ALLOCATION", "40.00000000", ip2, "AGUARDANDO PRODUÇÃO"],
+      ["HMLVAL-PO-SHIPA", "ALLOCATION", "40.00000000", ip2, "AGUARDANDO EMBARQUE"],
       ["HMLVAL-PO-SHIPA", "ALLOCATION", "50.00000000", ip1, "AGUARDANDO CHEGADA"],
       ["HMLVAL-PO-SHIPA", "BALANCE", "10.00000000", null, "AGUARDANDO PRODUÇÃO"],
       ["HMLVAL-PO-SHIPB", "ALLOCATION", "50.00000000", ip1, "AGUARDANDO CHEGADA"],

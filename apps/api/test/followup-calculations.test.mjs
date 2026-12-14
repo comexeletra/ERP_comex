@@ -25,6 +25,28 @@ test("classifies the End to End total deadline status", () => {
   assert.equal(e2eDeadlineStatus({ totalDelayDays: -11 }), "onTime");
 });
 
+test("the status of an IP comes from its dates and its informed status, never from the invoice", () => {
+  const status = process => calculateProcess(process).status;
+  assert.equal(status({}), "AGUARDANDO EMBARQUE");
+  assert.equal(status({ blDate: "2026-09-01" }), "AGUARDANDO CHEGADA");
+  assert.equal(status({ blDate: "2026-09-01", arrivalDate: "2026-09-20" }), "DESEMBARAÇO");
+  assert.equal(status({ deliveryDate: "2026-09-30" }), "ENTREGUE");
+  assert.equal(status({ deliveryDate: "2026-09-30", logisticsStatus: "Cancelled" }), "CANCELADO");
+  // Without BL, arrival or delivery, the Status of the Follow Up says whether it still waits for production.
+  const waiting = calculateProcess({ logisticsStatus: " waiting production " });
+  assert.deepEqual([waiting.status, waiting.statusSource], ["AGUARDANDO PRODUÇÃO", "informed"]);
+  assert.equal(status({ logisticsStatus: "WAITING SHIPMENT" }), "AGUARDANDO EMBARQUE");
+  // A date always wins over the informed status.
+  assert.equal(status({ logisticsStatus: "WAITING PRODUCTION", blDate: "2026-09-01" }), "AGUARDANDO CHEGADA");
+  assert.equal(status({ logisticsStatus: "WAITING PRODUCTION", arrivalDate: "2026-09-20" }), "AGUARDANDO EMBARQUE");
+  assert.equal(status({ logisticsStatus: "WAITING PRODUCTION", deliveryDate: "2026-09-30" }), "ENTREGUE");
+  // An invoice does not change it.
+  const invoiced = calculateFollowup({ id: "item", orderedQuantity: "1", allocationQuantity: "1" },
+    { logisticsStatus: "WAITING PRODUCTION" }, [{ kind: "INVOICE", status: "ACTIVE", purchaseOrderItemId: "item", number: "INV" }],
+    "2026-10-04");
+  assert.equal(invoiced.status, "AGUARDANDO PRODUÇÃO");
+});
+
 test("calculates price exactly and keeps unknown dates empty", () => {
   const result = calculateFollowup({ id: "item", orderedQuantity: "3.00000000", unitPrice: "0.10000000",
     currencyCode: "USD", allocationQuantity: "1.00000000" }, { transportMode: "SEA" }, [], "2026-10-04");
@@ -33,7 +55,7 @@ test("calculates price exactly and keeps unknown dates empty", () => {
   assert.equal(result.ete, null);
   assert.equal(result.storageDueDate, null);
   assert.equal(result.ruptureRisk, null);
-  assert.equal(result.status, "AGUARDANDO PRODUÇÃO");
+  assert.equal(result.status, "AGUARDANDO EMBARQUE");
   assert.equal(result.totalDelayDays, null);
 });
 
@@ -193,7 +215,7 @@ test("the IP summary shows its own status and calculated ETA/ETE beside the conf
     eteSource: "calculated", transitDays: 55, storageDueDate: null });
   const confirmed = calculateProcess({ transportMode: "AIR", etd: "2026-09-01", etaConfirmed: "2026-09-03",
     eteConfirmed: "2026-09-06", blDate: "2026-09-01", arrivalDate: "2026-09-03" }, []);
-  assert.equal(confirmed.status, "AGUARDANDO PRODUÇÃO");
+  assert.equal(confirmed.status, "DESEMBARAÇO");
   assert.equal(confirmed.etaSource, "confirmed");
   assert.equal(confirmed.eteSource, "confirmed");
   assert.equal(confirmed.storageDueDate, "2026-09-08");

@@ -64,22 +64,19 @@ function processView(process: unknown): Row | null {
 export const processStatuses = shipmentLineStatuses;
 
 /**
- * SQL for the status calculated from the IP dates. It mirrors shipmentStatus() in
+ * SQL for the status calculated from the IP dates and its informed status. It mirrors shipmentStatus() in
  * followup-calculations.ts so filters select what the API labels; the HML integration
- * test checks the parity. `itemColumn` limits invoices to those of one PO item.
+ * test checks the parity.
  */
-export function shipmentStatusSql(process: string, itemColumn: string | null): string {
+export function shipmentStatusSql(process: string): string {
   const identifier = /^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/u;
-  if (!identifier.test(process) || (itemColumn !== null && !identifier.test(itemColumn))) {
+  if (!identifier.test(process)) {
     throw new Error("Identificador SQL inválido para o status do IP.");
   }
-  const itemInvoices = itemColumn
-    ? ` AND (document.purchase_order_item_id IS NULL OR document.purchase_order_item_id = ${itemColumn})` : "";
   return `CASE WHEN upper(btrim(coalesce(${process}.logistics_status, ''))) IN ('CANCELLED', 'CANCELED', 'CANCELADO') THEN 'CANCELADO'
       WHEN ${process}.delivery_date IS NOT NULL THEN 'ENTREGUE'
-      WHEN NOT EXISTS (SELECT 1 FROM imports.process_document AS document
-        WHERE document.process_id = ${process}.id AND document.kind = 'INVOICE' AND document.status = 'ACTIVE'${itemInvoices})
-        THEN 'AGUARDANDO PRODUÇÃO'
+      WHEN ${process}.bl_date IS NULL AND ${process}.arrival_date IS NULL
+        AND upper(btrim(coalesce(${process}.logistics_status, ''))) = 'WAITING PRODUCTION' THEN 'AGUARDANDO PRODUÇÃO'
       WHEN ${process}.bl_date IS NULL THEN 'AGUARDANDO EMBARQUE'
       WHEN ${process}.arrival_date IS NULL THEN 'AGUARDANDO CHEGADA'
       ELSE 'DESEMBARAÇO' END`;
@@ -105,7 +102,7 @@ const linesSql = `WITH balance AS (
   ), enriched AS MATERIALIZED (
     SELECT l.line_id, l.line_kind, l.line_quantity, l.factory_ship_date, item.line_number, po.id AS po_id,
       po.normalized_number, p.ip_number AS sort_ip_number,
-      CASE WHEN l.line_kind = 'BALANCE' THEN '${BALANCE_STATUS}' ELSE ${shipmentStatusSql("p", "l.item_id")} END AS line_status,
+      CASE WHEN l.line_kind = 'BALANCE' THEN '${BALANCE_STATUS}' ELSE ${shipmentStatusSql("p")} END AS line_status,
       CASE WHEN p.id IS NULL THEN NULL ELSE coalesce(p.eta_confirmed,
         CASE WHEN nullif(btrim(p.transport_mode), '') IS NULL THEN NULL
           WHEN upper(btrim(p.transport_mode)) IN ('SEA', 'MARITIMO', 'MARÍTIMO') THEN p.etd + 55
