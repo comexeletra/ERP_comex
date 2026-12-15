@@ -219,6 +219,10 @@ function filterRows(filters: Partial<PreShipmentFilters>): [string, string][] {
   if (filters.necessityFrom || filters.necessityTo) {
     rows.push(["Necessidade", `${filters.necessityFrom ?? "…"} a ${filters.necessityTo ?? "…"}`]);
   }
+  if (filters.necessityDates !== undefined || filters.necessityBlank) {
+    const items = [...filters.necessityDates ?? [], ...filters.necessityBlank ? ["(Vazio)"] : []];
+    rows.push(["Necessidade (itens)", items.length ? items.join(", ") : "nenhum"]);
+  }
   return rows;
 }
 

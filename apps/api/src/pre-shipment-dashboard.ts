@@ -2,9 +2,11 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
+import { dateItemsParam, startsWithAny } from "./date-items.js";
 import { todayInBrasilia } from "./followup-calculations.js";
 import { BALANCE_STATUS, decimalQuantity, E2E_CALCULATION_CONCURRENCY, LINE_IP_FILTERS, scaledQuantity,
   shipmentLineStatuses, shipmentStatusSql } from "./shipment-lines.js";
+import { createSharedCache } from "./shared-cache.js";
 import { createWorkGate, WorkCancelledError, type WorkGate } from "./work-gate.js";
 
 type Status = (typeof shipmentLineStatuses)[number];
@@ -63,6 +65,9 @@ export const preShipmentQuery = z.object({
   scNumber: optionalText(80), ipNumber: optionalText(80), purchaseOrder: optionalText(80), productCode: optionalText(200),
   productDescription: optionalText(200),
   necessityFrom: z.iso.date().optional(), necessityTo: z.iso.date().optional(),
+  // The items of the date tree (year, month or day prefixes) and the blank item: the lines without a necessity date.
+  necessityDates: dateItemsParam,
+  necessityBlank: z.preprocess(input => input === "true" ? true : input === "false" ? false : input, z.boolean()).optional(),
 });
 export type PreShipmentFilters = z.infer<typeof preShipmentQuery>;
 
@@ -108,6 +113,15 @@ function dashboardSql(scopes: readonly string[], filters: PreShipmentFilters, to
   if (filters.ip) where.push(`l.line_kind = '${filters.ip === "without" ? "BALANCE" : "ALLOCATION"}'`);
   if (filters.necessityFrom) where.push(`item.necessity_date >= ${param(filters.necessityFrom)}::date`);
   if (filters.necessityTo) where.push(`item.necessity_date <= ${param(filters.necessityTo)}::date`);
+  // The items of the tree: a date under a chosen prefix, or no date when the blank item is chosen; no item at all keeps no line.
+  if (filters.necessityDates !== undefined || filters.necessityBlank) {
+    const items: string[] = [];
+    if (filters.necessityDates?.length) {
+      items.push(`EXISTS (SELECT 1 FROM unnest(${param(filters.necessityDates)}::text[]) AS prefix WHERE to_char(item.necessity_date, 'YYYY-MM-DD') LIKE prefix || '%')`);
+    }
+    if (filters.necessityBlank) items.push("item.necessity_date IS NULL");
+    where.push(items.length === 0 ? "FALSE" : items.length === 1 ? items[0] : `(${items.join(" OR ")})`);
+  }
 
   const sql = `WITH balance AS (
     SELECT item.id AS item_id,
@@ -257,38 +271,106 @@ export async function queryPreShipmentLines(pool: Pool, scopes: readonly string[
   return { totalCount: Number(result.rows[0]?.total_count ?? 0), lines: result.rows[0]?.lines ?? [] };
 }
 
-const filterOptionsSql = `WITH scoped AS (
-    SELECT item.id AS item_id, item.demand, item.requester, to_jsonb(item)->>'item_group' AS item_group, item.purpose,
-      coalesce(supplier.name, po.supplier_text) AS supplier, po.importer
-    FROM procurement.purchase_order_item AS item
-    JOIN procurement.purchase_order AS po ON po.id = item.purchase_order_id
-    LEFT JOIN catalog.entry AS supplier ON supplier.id = po.supplier_entry_id
-    WHERE po.importer = ANY($1::text[]) AND po.lifecycle_status IN ('ACTIVE', 'CLOSED', 'CANCELLED')
-  )
-  SELECT
-    coalesce(array_agg(DISTINCT btrim(demand)) FILTER (WHERE nullif(btrim(demand), '') IS NOT NULL), '{}') AS option_demands,
-    coalesce(array_agg(DISTINCT btrim(requester)) FILTER (WHERE nullif(btrim(requester), '') IS NOT NULL), '{}') AS option_requesters,
-    coalesce(array_agg(DISTINCT btrim(item_group)) FILTER (WHERE nullif(btrim(item_group), '') IS NOT NULL), '{}') AS option_groups,
-    coalesce(array_agg(DISTINCT btrim(supplier)) FILTER (WHERE nullif(btrim(supplier), '') IS NOT NULL), '{}') AS option_suppliers,
-    coalesce(array_agg(DISTINCT btrim(purpose)) FILTER (WHERE nullif(btrim(purpose), '') IS NOT NULL), '{}') AS option_purposes,
-    coalesce(array_agg(DISTINCT importer), '{}') AS option_importers,
-    (SELECT coalesce(array_agg(DISTINCT upper(btrim(p.transport_mode))) FILTER (WHERE nullif(btrim(p.transport_mode), '') IS NOT NULL), '{}')
-      FROM procurement.po_item_allocation AS a JOIN imports.import_process AS p ON p.id = a.process_id
-      WHERE a.status = 'ACTIVE' AND a.purchase_order_item_id IN (SELECT item_id FROM scoped)) AS option_modes
-  FROM scoped`;
+/**
+ * The fields of the form that follow each other: the lists, Status, Priority, Direct, the IP distribution and the necessity date.
+ * The aging (a chart selection) and the text fields do not narrow the lists, so the route does not take them.
+ */
+export const preShipmentOptionsQuery = preShipmentQuery.pick({ status: true, priority: true, direct: true, ip: true, demand: true,
+  requester: true, group: true, supplier: true, purpose: true, importers: true, modes: true, necessityFrom: true, necessityTo: true,
+  necessityDates: true, necessityBlank: true }).strict();
+export type PreShipmentOptionFilters = z.infer<typeof preShipmentOptionsQuery>;
 
-type OptionRow = Record<"option_demands" | "option_requesters" | "option_groups" | "option_suppliers" | "option_purposes"
-  | "option_importers" | "option_modes", string[] | null>;
+/** One combination of the form fields among the lines of the scope, with how many lines have it. */
+export type PreShipmentOptionRow = {
+  demand: string | null; requester: string | null; group: string | null; supplier: string | null; purpose: string | null;
+  importer: string | null; mode: string | null; status: string; priority: "priority" | "normal"; necessityDate: string | null;
+  lineKind: "ALLOCATION" | "BALANCE"; rowCount: number;
+};
 
-const sorted = (values: string[] | null | undefined) =>
-  [...(values ?? [])].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+type OptionDatabaseRow = { demand: string | null; requester: string | null; item_group: string | null; supplier: string | null;
+  purpose: string | null; importer: string | null; mode: string | null; status: string; priority: "priority" | "normal";
+  necessity_date: string | null; line_kind: "ALLOCATION" | "BALANCE"; option_row_count: number };
 
-export async function queryPreShipmentFilterOptions(pool: Pool, scopes: readonly string[]) {
-  const row = (await pool.query<OptionRow>(filterOptionsSql, [scopes])).rows[0];
-  return { demands: sorted(row?.option_demands), requesters: sorted(row?.option_requesters), groups: sorted(row?.option_groups),
-    suppliers: sorted(row?.option_suppliers), purposes: sorted(row?.option_purposes), importers: sorted(row?.option_importers),
-    modes: sorted(row?.option_modes) };
+/**
+ * The distinct combinations of the form fields of every line of the scope (the lines of the table, with no filter), one
+ * reading of the database whatever the filters: the lists of each request are cut from it in memory.
+ */
+export async function queryPreShipmentOptionRows(pool: Pool, scopes: readonly string[], today = todayInBrasilia()):
+  Promise<PreShipmentOptionRow[]> {
+  const { sql, params } = dashboardSql(scopes, { scNumber: undefined, ipNumber: undefined, purchaseOrder: undefined,
+    productCode: undefined, productDescription: undefined }, today);
+  const result = await pool.query<OptionDatabaseRow>(`${sql}
+  SELECT nullif(btrim(line->>'demand'), '') AS demand, nullif(btrim(line->>'requester'), '') AS requester,
+    nullif(btrim(line->>'group'), '') AS item_group, nullif(btrim(line->>'supplier'), '') AS supplier,
+    nullif(btrim(line->>'purpose'), '') AS purpose, nullif(btrim(line->>'importer'), '') AS importer,
+    nullif(upper(btrim(line->>'mode')), '') AS mode, line_status AS status,
+    CASE WHEN line->>'priority' IS NULL THEN 'normal' ELSE 'priority' END AS priority,
+    line->>'necessityDate' AS necessity_date, line_kind, count(*)::int AS option_row_count
+  FROM dashboard GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11`, params);
+  return result.rows.map(row => ({ demand: row.demand, requester: row.requester, group: row.item_group, supplier: row.supplier,
+    purpose: row.purpose, importer: row.importer, mode: row.mode, status: row.status, priority: row.priority,
+    necessityDate: row.necessity_date, lineKind: row.line_kind, rowCount: Number(row.option_row_count) }));
 }
+
+const sorted = (values: Iterable<string>) =>
+  [...values].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+const lower = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+
+/**
+ * The options of the lists and of the necessity tree, as in a spreadsheet: each field only has the values of the lines that pass
+ * the other fields. Its own choice does not narrow it, so it can be widened; the own De/Até of the date does, because the tree
+ * only lists the dates inside it. The lists compare as the query does (ignoring case and outer spaces).
+ */
+export function preShipmentFilterOptions(rows: readonly PreShipmentOptionRow[], filters: PreShipmentOptionFilters) {
+  const chosen = (values: readonly string[] | undefined) => new Set((values ?? []).map(lower));
+  const lists = { demand: chosen(filters.demand), requester: chosen(filters.requester), group: chosen(filters.group),
+    supplier: chosen(filters.supplier), purpose: chosen(filters.purpose), importers: chosen(filters.importers),
+    modes: chosen(filters.modes) };
+  const direct = new Set(PRE_SHIPMENT_DIRECT_PURPOSES.map(lower));
+  const itemsOn = filters.necessityDates !== undefined || filters.necessityBlank === true;
+  const { necessityFrom: from, necessityTo: to } = filters;
+  type Skip = keyof typeof lists | "status" | "priority" | "items";
+  const keep = (row: PreShipmentOptionRow, skip: Skip) => {
+    const date = row.necessityDate;
+    const inList = (key: keyof typeof lists, value: string | null) => skip === key || !lists[key].size || lists[key].has(lower(value));
+    return inList("demand", row.demand) && inList("requester", row.requester) && inList("group", row.group)
+      && inList("supplier", row.supplier) && inList("purpose", row.purpose) && inList("importers", row.importer)
+      && inList("modes", row.mode)
+      && (skip === "status" || !filters.status?.length || filters.status.includes(row.status as never))
+      && (skip === "priority" || !filters.priority || filters.priority === row.priority)
+      && (!filters.direct || direct.has(lower(row.purpose)) === (filters.direct === "direct"))
+      && (!filters.ip || (filters.ip === "without") === (row.lineKind === "BALANCE"))
+      // A line without date is never inside a De/Até.
+      && (!(from || to) || (date !== null && (!from || date >= from) && (!to || date <= to)))
+      && (skip === "items" || !itemsOn || (date === null ? filters.necessityBlank === true
+        : startsWithAny(date, filters.necessityDates ?? [])));
+  };
+  const values = (skip: Skip, valueOf: (row: PreShipmentOptionRow) => string | null) => {
+    const found = new Set<string>();
+    for (const row of rows) { const value = keep(row, skip) ? valueOf(row)?.trim() : null; if (value) found.add(value); }
+    return found;
+  };
+  const statuses = values("status", row => row.status);
+  const priorities = values("priority", row => row.priority);
+  const days = new Map<string, number>();
+  for (const row of rows) if (keep(row, "items")) days.set(row.necessityDate ?? "", (days.get(row.necessityDate ?? "") ?? 0) + row.rowCount);
+  const blank = days.get("");
+  days.delete("");
+  return {
+    demands: sorted(values("demand", row => row.demand)), requesters: sorted(values("requester", row => row.requester)),
+    groups: sorted(values("group", row => row.group)), suppliers: sorted(values("supplier", row => row.supplier)),
+    purposes: sorted(values("purpose", row => row.purpose)), importers: sorted(values("importers", row => row.importer)),
+    modes: sorted(values("modes", row => row.mode)),
+    statuses: shipmentLineStatuses.filter(status => statuses.has(status)),
+    priorities: (["priority", "normal"] as const).filter(priority => priorities.has(priority)),
+    necessityDates: [...[...days].sort(([left], [right]) => left.localeCompare(right)).map(([value, rowCount]) => ({ value, rowCount })),
+      ...(blank ? [{ value: "", rowCount: blank }] : [])],
+  };
+}
+
+/** How long the combinations read for the lists are reused, and how many scopes are kept (memory is shared with the API). */
+const OPTIONS_CACHE_MS = 15_000;
+const OPTIONS_CACHE_ENTRIES = 4;
 
 function invalidQuery(request: FastifyRequest, reply: FastifyReply, error: z.ZodError) {
   return reply.code(400).send({ type: "about:blank", title: "Parâmetros inválidos", status: 400,
@@ -316,6 +398,9 @@ function clientGone(reply: FastifyReply): AbortSignal {
 export async function registerPreShipmentDashboardRoutes(app: FastifyInstance, pool: Pool,
   gate: WorkGate = createWorkGate(E2E_CALCULATION_CONCURRENCY)): Promise<void> {
   const scopesOf = (request: FastifyRequest) => request.authorizationContext?.importerScopes ?? [];
+  // The lists follow each other, so the screen asks again at each filter: the combinations of the scope are read once for a few
+  // seconds and the lists of each request are cut from them in memory. Requests of the same scope share one reading.
+  const readOptionRows = createSharedCache<PreShipmentOptionRow[]>({ ttlMs: OPTIONS_CACHE_MS, maxEntries: OPTIONS_CACHE_ENTRIES });
 
   app.get("/api/v1/reports/pre-shipment/summary", { config: permissionConfig("purchase-orders.read") }, async (request, reply) => {
     const parsed = preShipmentQuery.strict().safeParse(request.query);
@@ -349,8 +434,19 @@ export async function registerPreShipmentDashboardRoutes(app: FastifyInstance, p
 
   app.get("/api/v1/reports/pre-shipment/filter-options", { config: permissionConfig("purchase-orders.read") },
     async (request, reply) => {
-      const result = await queryPreShipmentFilterOptions(pool, scopesOf(request));
+      const parsed = preShipmentOptionsQuery.safeParse(request.query);
+      if (!parsed.success) return invalidQuery(request, reply, parsed.error);
+      const scopes = scopesOf(request);
+      const today = todayInBrasilia();
+      let rows;
+      try {
+        rows = await readOptionRows.get(JSON.stringify([today, [...new Set(scopes)].sort()]),
+          signal => gate.run(() => queryPreShipmentOptionRows(pool, scopes, today), signal), clientGone(reply));
+      } catch (error) {
+        if (error instanceof WorkCancelledError) return cancelled(request, reply);
+        throw error;
+      }
       reply.header("Cache-Control", "no-store");
-      return result;
+      return preShipmentFilterOptions(rows, parsed.data);
     });
 }

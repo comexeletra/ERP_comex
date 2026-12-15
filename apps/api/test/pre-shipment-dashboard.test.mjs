@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import { z } from "zod";
 import { registerAuthorization } from "../dist/authorization.js";
 import { agingRange, PRE_SHIPMENT_AGING_RANGES, PRE_SHIPMENT_AGING_STATUSES, PRE_SHIPMENT_DIRECT_PURPOSES,
-  preShipmentQuery, registerPreShipmentDashboardRoutes, summarizePreShipment } from "../dist/pre-shipment-dashboard.js";
+  preShipmentFilterOptions, preShipmentQuery, registerPreShipmentDashboardRoutes, summarizePreShipment } from "../dist/pre-shipment-dashboard.js";
 import { shipmentLineStatuses } from "../dist/shipment-lines.js";
 import { createWorkGate } from "../dist/work-gate.js";
 
@@ -26,15 +26,31 @@ const summaryRows = [
   { line_status: "CANCELADO", aging_days: null, products: 1, quantity: "7.00000000" },
 ];
 
+/** The combinations of the form fields the options query reads, as the database returns them (one row per combination). */
+const tuple = extra => ({ demand: "MRP", requester: "PCM - A", item_group: "Energy", supplier: "Hexing", purpose: "Despesa",
+  importer: "ELETRA MATRIZ", mode: "SEA", status: "AGUARDANDO CHEGADA", priority: "normal", necessity_date: "2026-02-01",
+  line_kind: "ALLOCATION", option_row_count: 1, ...extra });
+const optionTuples = [
+  tuple({}),
+  tuple({ demand: "AP", requester: "PCM - B", item_group: "Water", supplier: "ZLINK", purpose: "Software", importer: "FOR", mode: "AIR",
+    status: "ENTREGUE", priority: "priority", necessity_date: "2026-03-10", option_row_count: 2 }),
+  tuple({ requester: "PCM - B", importer: "FOR", mode: null, status: "AGUARDANDO PRODUÇÃO", necessity_date: null, line_kind: "BALANCE",
+    option_row_count: 3 }),
+  tuple({ importer: "FOR", status: "AGUARDANDO PRODUÇÃO", purpose: "Estoque Insumos (Componente)", necessity_date: "2026-03-20",
+    line_kind: "BALANCE" }),
+];
+/** The same combinations as the function of the lists reads them. */
+const optionRows = optionTuples.map(row => ({ demand: row.demand, requester: row.requester, group: row.item_group,
+  supplier: row.supplier, purpose: row.purpose, importer: row.importer, mode: row.mode, status: row.status, priority: row.priority,
+  necessityDate: row.necessity_date, lineKind: row.line_kind, rowCount: row.option_row_count }));
+
 async function dashboardApp(t, { gate } = {}) {
   const queries = [];
   const pool = {
     async query(sql, params = []) {
       queries.push({ sql, params });
       if (sql.includes("identity.erp_user AS u")) return { rows: [{ role: "Consulta", importer_code: "ELETRA MATRIZ" }] };
-      if (sql.includes("option_demands")) return { rows: [{ option_demands: ["MRP", "AP"], option_requesters: ["PCM - B", "PCM - A"],
-        option_groups: ["Water", "Energy"], option_suppliers: ["ZLINK", "Hexing"], option_purposes: ["Despesa"],
-        option_importers: ["FOR", "ELETRA MATRIZ"], option_modes: ["SEA", "AIR"] }] };
+      if (sql.includes("option_row_count")) return { rows: optionTuples };
       if (sql.includes("GROUP BY line_status, aging_days")) return { rows: summaryRows };
       if (sql.includes("total_count")) return { rows: [{ total_count: 1, lines: [line] }] };
       return { rows: [] };
@@ -174,15 +190,6 @@ test("the routes refuse unknown or invalid parameters", async t => {
   assert.equal(queries.some(query => query.sql.includes("dashboard")), false);
 });
 
-test("the filter options list the sorted values of the user's importers", async t => {
-  const { app, queries } = await dashboardApp(t);
-  const response = await app.inject("/api/v1/reports/pre-shipment/filter-options");
-  assert.equal(response.statusCode, 200, response.body);
-  assert.deepEqual(response.json(), { demands: ["AP", "MRP"], requesters: ["PCM - A", "PCM - B"], groups: ["Energy", "Water"],
-    suppliers: ["Hexing", "ZLINK"], purposes: ["Despesa"], importers: ["ELETRA MATRIZ", "FOR"], modes: ["AIR", "SEA"] });
-  assert.deepEqual(queries.find(query => query.sql.includes("option_demands")).params, [["ELETRA MATRIZ"]]);
-});
-
 test("the summary and the table wait in the gate of the End to End calculations", async t => {
   const gate = createWorkGate(1);
   let release;
@@ -298,4 +305,158 @@ test("the worker writes the summary with the filters of the job and today in Bra
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/worker.ts", import.meta.url), "utf8");
   assert.match(worker, /preShipmentXlsx\(result\.lines, chosen, \{ filters: filters\.data, today: todayInBrasilia\(\) \}\)/u);
+});
+
+const dates = options => options.necessityDates.map(({ value, rowCount }) => `${value}:${rowCount}`);
+
+test("each list only has the values left by the filters of the other fields", () => {
+  const all = preShipmentFilterOptions(optionRows, {});
+  assert.deepEqual(all.demands, ["AP", "MRP"]);
+  assert.deepEqual(all.requesters, ["PCM - A", "PCM - B"]);
+  assert.deepEqual(all.groups, ["Energy", "Water"]);
+  assert.deepEqual(all.suppliers, ["Hexing", "ZLINK"]);
+  assert.deepEqual(all.purposes, ["Despesa", "Estoque Insumos (Componente)", "Software"]);
+  assert.deepEqual(all.importers, ["ELETRA MATRIZ", "FOR"]);
+  assert.deepEqual(all.modes, ["AIR", "SEA"]);
+  assert.deepEqual(all.statuses, ["AGUARDANDO PRODUÇÃO", "AGUARDANDO CHEGADA", "ENTREGUE"]);
+  assert.deepEqual(all.priorities, ["priority", "normal"]);
+  assert.deepEqual(dates(all), ["2026-02-01:1", "2026-03-10:2", "2026-03-20:1", ":3"]);
+
+  // The own filter of a list does not narrow it, so the choice can be widened; the other lists follow it.
+  const air = preShipmentFilterOptions(optionRows, { modes: ["air"] });
+  assert.deepEqual(air.modes, ["AIR", "SEA"]);
+  assert.deepEqual([air.importers, air.demands, air.statuses, air.priorities], [["FOR"], ["AP"], ["ENTREGUE"], ["priority"]]);
+  assert.deepEqual(dates(air), ["2026-03-10:2"]);
+
+  const forProduction = preShipmentFilterOptions(optionRows, { importers: ["FOR"], status: ["AGUARDANDO PRODUÇÃO"] });
+  // Importers follow the status, statuses follow the importer, modes follow both.
+  assert.deepEqual([forProduction.importers, forProduction.statuses, forProduction.modes],
+    [["FOR"], ["AGUARDANDO PRODUÇÃO", "ENTREGUE"], ["SEA"]]);
+});
+
+test("priority, direct and the IP distribution follow the lists as well", () => {
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { priority: "normal" }).importers, ["ELETRA MATRIZ", "FOR"]);
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { priority: "priority" }).importers, ["FOR"]);
+  // Sem IP keeps the balance; Com IP the allocations.
+  const without = preShipmentFilterOptions(optionRows, { ip: "without" });
+  assert.deepEqual([without.importers, without.statuses], [["FOR"], ["AGUARDANDO PRODUÇÃO"]]);
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { ip: "with" }).statuses, ["AGUARDANDO CHEGADA", "ENTREGUE"]);
+  // Direct is the purposes of the BI filter, as the query compares them (ignoring case and outer spaces).
+  const direct = preShipmentFilterOptions(optionRows, { direct: "direct" });
+  assert.deepEqual([direct.purposes, direct.importers], [["Estoque Insumos (Componente)"], ["FOR"]]);
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { direct: "notDirect" }).requesters, ["PCM - A", "PCM - B"]);
+});
+
+test("the necessity list follows its own De/Até but not its own items, and the other lists follow both", () => {
+  const march = preShipmentFilterOptions(optionRows, { necessityDates: ["2026-03"] });
+  assert.deepEqual(dates(march), ["2026-02-01:1", "2026-03-10:2", "2026-03-20:1", ":3"]);
+  assert.deepEqual([march.importers, march.statuses], [["FOR"], ["AGUARDANDO PRODUÇÃO", "ENTREGUE"]]);
+  const period = preShipmentFilterOptions(optionRows, { necessityFrom: "2026-03-01", necessityDates: ["2026-03-10"] });
+  // A row without date is never inside a De/Até, so the blank leaves the list.
+  assert.deepEqual(dates(period), ["2026-03-10:2", "2026-03-20:1"]);
+  assert.deepEqual(period.statuses, ["ENTREGUE"]);
+  // The blank item chosen keeps the rows without date; no item chosen keeps nothing.
+  const blank = preShipmentFilterOptions(optionRows, { necessityBlank: true });
+  assert.deepEqual([blank.importers, blank.statuses, blank.requesters], [["FOR"], ["AGUARDANDO PRODUÇÃO"], ["PCM - B"]]);
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { necessityDates: [] }).importers, []);
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { necessityDates: ["2026-02"], necessityBlank: true }).importers,
+    ["ELETRA MATRIZ", "FOR"]);
+});
+
+test("the necessity items filter the summary and the table by prefix, the blank item adds the lines without date", async t => {
+  const { app, queries } = await dashboardApp(t);
+  const url = "/api/v1/reports/pre-shipment/summary?necessityDates=2026-03&necessityDates=2026-02-01&necessityBlank=true";
+  assert.equal((await app.inject(url)).statusCode, 200);
+  const { sql, params } = queries.find(query => query.sql.includes("GROUP BY line_status, aging_days"));
+  assert.match(sql, /item\.necessity_date IS NULL/u);
+  assert.match(sql, /unnest\(\$\d+::text\[\]\) AS prefix/u);
+  assert.ok(params.some(param => JSON.stringify(param) === JSON.stringify(["2026-03", "2026-02-01"])));
+  assert.equal((await app.inject("/api/v1/reports/pre-shipment/lines?necessityDates=2026&necessityDates=2026-02")).statusCode, 200);
+  // No item chosen and no blank: the filter exists and keeps no line.
+  assert.equal((await app.inject("/api/v1/reports/pre-shipment/summary?necessityDates=")).statusCode, 200);
+  const none = queries.filter(query => query.sql.includes("GROUP BY line_status, aging_days")).at(-1).sql;
+  assert.match(none, /AND FALSE/u);
+  // Only the blank: lines without date.
+  assert.equal((await app.inject("/api/v1/reports/pre-shipment/summary?necessityBlank=true")).statusCode, 200);
+  const onlyBlank = queries.filter(query => query.sql.includes("GROUP BY line_status, aging_days")).at(-1).sql;
+  assert.match(onlyBlank, /AND item\.necessity_date IS NULL/u);
+  assert.doesNotMatch(onlyBlank, /unnest\(\$\d+::text\[\]\) AS prefix/u);
+  // The query accepts what the export body carries: the items as an array and the blank as a boolean.
+  const body = preShipmentQuery.safeParse({ necessityDates: ["2026-03"], necessityBlank: true });
+  assert.equal(body.success, true);
+  assert.deepEqual([body.data.necessityDates, body.data.necessityBlank], [["2026-03"], true]);
+  assert.deepEqual(preShipmentQuery.parse({}).necessityDates, undefined);
+});
+
+test("the routes refuse an invalid necessity item or blank", async t => {
+  const { app, queries } = await dashboardApp(t);
+  const many = Array.from({ length: 201 }, (_, index) => `necessityDates=2026-${String(index % 12 + 1).padStart(2, "0")}-${String(index % 28 + 1).padStart(2, "0")}`);
+  for (const url of ["summary?necessityDates=2026-13", "summary?necessityDates=2026-02-30", "summary?necessityDates=26",
+    "summary?necessityBlank=maybe", `summary?${many.join("&")}`, "filter-options?necessityDates=2026-13"]) {
+    const response = await app.inject(`/api/v1/reports/pre-shipment/${url}`);
+    assert.equal(response.statusCode, 400, url.slice(0, 60));
+    assert.equal(response.json().code, "INVALID_QUERY");
+  }
+  assert.equal(queries.some(query => query.sql.includes("dashboard")), false);
+});
+
+test("the options route follows the filters and reads the combinations of the scope once within the cache time", async t => {
+  const { app, queries } = await dashboardApp(t);
+  const first = await app.inject("/api/v1/reports/pre-shipment/filter-options");
+  assert.equal(first.statusCode, 200, first.body);
+  assert.equal(first.headers["cache-control"], "no-store");
+  assert.deepEqual(first.json().importers, ["ELETRA MATRIZ", "FOR"]);
+  assert.deepEqual(first.json().necessityDates.at(-1), { value: "", rowCount: 3 });
+  const narrowed = (await app.inject("/api/v1/reports/pre-shipment/filter-options?modes=AIR&necessityDates=2026-03")).json();
+  assert.deepEqual([narrowed.importers, narrowed.demands, narrowed.statuses], [["FOR"], ["AP"], ["ENTREGUE"]]);
+  assert.deepEqual(narrowed.necessityDates, [{ value: "2026-03-10", rowCount: 2 }]);
+  // Both requests (and a third) were answered from one reading of the database, with no form filter in the query.
+  await app.inject("/api/v1/reports/pre-shipment/filter-options?importers=FOR&status=ENTREGUE&demand=MRP");
+  const reads = queries.filter(query => query.sql.includes("option_row_count"));
+  assert.equal(reads.length, 1);
+  assert.deepEqual(reads[0].params.slice(0, 1), [["ELETRA MATRIZ"]]);
+  assert.equal(reads[0].params.length, 2);
+});
+
+test("the options route refuses what is not a field of the form", async t => {
+  const { app, queries } = await dashboardApp(t);
+  // The chart selection (aging) and the text fields do not narrow the lists, so the route does not take them.
+  for (const url of ["?aging=upTo45", "?scNumber=238", "?ipNumber=H", "?purchaseOrder=1", "?productCode=2", "?productDescription=a",
+    "?page=2", "?status=OUTRO", "?priority=high", "?necessityFrom=01/02/2026", "?other=1"]) {
+    const response = await app.inject(`/api/v1/reports/pre-shipment/filter-options${url}`);
+    assert.equal(response.statusCode, 400, url);
+    assert.equal(response.json().code, "INVALID_QUERY");
+  }
+  assert.equal(queries.some(query => query.sql.includes("option_row_count")), false);
+});
+
+test("the options wait in the shared gate", async t => {
+  const gate = createWorkGate(1);
+  let release;
+  const blocker = gate.run(() => new Promise(resolve => { release = resolve; }));
+  const { app, queries } = await dashboardApp(t, { gate });
+  const pending = app.inject("/api/v1/reports/pre-shipment/filter-options");
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(queries.some(query => query.sql.includes("option_row_count")), false);
+  release(); await blocker;
+  assert.equal((await pending).statusCode, 200);
+});
+
+test("the export summary tells the necessity items of the filter", async () => {
+  const ExcelJS = (await import("exceljs")).default;
+  const { preShipmentXlsx } = await import("../dist/purchase-order-exports.js");
+  const { resolveExportColumns } = await import("../dist/export-columns.js");
+  const columns = resolveExportColumns("pre-shipment", [{ key: "status", header: "Status" }], {});
+  const resumo = async filters => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(await preShipmentXlsx(pivotLines, columns, { today: "2026-11-05", filters }));
+    const rows = [];
+    workbook.getWorksheet("Resumo").eachRow(row => rows.push(row.values.slice(1).map(cell => cell ?? null)));
+    return rows.find(row => row[0] === "Necessidade (itens)");
+  };
+  assert.deepEqual(await resumo({ necessityDates: ["2026-03", "2026-02-01"], necessityBlank: true }),
+    ["Necessidade (itens)", "2026-03, 2026-02-01, (Vazio)"]);
+  assert.deepEqual(await resumo({ necessityDates: [] }), ["Necessidade (itens)", "nenhum"]);
+  assert.deepEqual(await resumo({ necessityBlank: true }), ["Necessidade (itens)", "(Vazio)"]);
+  assert.equal(await resumo({}), undefined);
 });
