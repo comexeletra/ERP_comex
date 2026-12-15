@@ -47,7 +47,6 @@ function agingRangeSql(ranges: readonly PreShipmentAgingRange[]): string {
   return `(line_status IN (${waiting}) AND aging_days IS NOT NULL AND ((${conditions.join(") OR (")})))`;
 }
 
-const optionalText = (max: number) => z.string().trim().max(max).optional().transform(value => value || undefined);
 /** One or more values: a key repeated in the query string (a string when it has one value); empty ones dropped. */
 const valueList = <T extends string>(value: z.ZodType<T>) => z.preprocess(input => {
   const list = typeof input === "string" ? [input] : input;
@@ -62,8 +61,9 @@ export const preShipmentQuery = z.object({
   ip: z.enum(LINE_IP_FILTERS).optional(),
   demand: textList(200), requester: textList(200), group: textList(120), supplier: textList(240), purpose: textList(160),
   importers: textList(120), modes: textList(40),
-  scNumber: optionalText(80), ipNumber: optionalText(80), purchaseOrder: optionalText(80), productCode: optionalText(200),
-  productDescription: optionalText(200),
+  // Lists of exact values, like the other lists: the screen offers them with a search (the options follow the other fields).
+  scNumber: textList(80), ipNumber: textList(80), purchaseOrder: textList(80), productCode: textList(200),
+  productDescription: textList(200),
   necessityFrom: z.iso.date().optional(), necessityTo: z.iso.date().optional(),
   // The items of the date tree (year, month or day prefixes) and the blank item: the lines without a necessity date.
   necessityDates: dateItemsParam,
@@ -89,9 +89,6 @@ function dashboardSql(scopes: readonly string[], filters: PreShipmentFilters, to
   const anyOf = (column: string, values: readonly string[] | undefined) => {
     if (values?.length) where.push(`lower(btrim(coalesce(${column}, ''))) IN (SELECT lower(value) FROM unnest(${param(values)}::text[]) AS value)`);
   };
-  const contains = (column: string, value: string | undefined) => {
-    if (value) where.push(`strpos(lower(coalesce(${column}, '')), lower(${param(value)})) > 0`);
-  };
   anyOf("item.demand", filters.demand);
   anyOf("item.requester", filters.requester);
   anyOf("to_jsonb(item)->>'item_group'", filters.group);
@@ -99,11 +96,11 @@ function dashboardSql(scopes: readonly string[], filters: PreShipmentFilters, to
   anyOf("item.purpose", filters.purpose);
   anyOf("po.importer", filters.importers);
   anyOf("p.transport_mode", filters.modes);
-  contains("item.sc_number", filters.scNumber);
-  contains("p.ip_number", filters.ipNumber);
-  contains("po.external_number", filters.purchaseOrder);
-  contains("item.product_code", filters.productCode);
-  contains("item.description", filters.productDescription);
+  anyOf("item.sc_number", filters.scNumber);
+  anyOf("p.ip_number", filters.ipNumber);
+  anyOf("po.external_number", filters.purchaseOrder);
+  anyOf("item.product_code", filters.productCode);
+  anyOf("item.description", filters.productDescription);
   if (filters.priority === "priority") where.push("nullif(btrim(item.priority), '') IS NOT NULL");
   if (filters.priority === "normal") where.push("nullif(btrim(item.priority), '') IS NULL");
   if (filters.direct) {
@@ -272,28 +269,33 @@ export async function queryPreShipmentLines(pool: Pool, scopes: readonly string[
 }
 
 /**
- * The fields of the form that follow each other: the lists, Status, Priority, Direct, the IP distribution and the necessity date.
- * The aging (a chart selection) and the text fields do not narrow the lists, so the route does not take them.
+ * The fields of the form that follow each other: every list (PO, SC, IP, product code and description included), Status, Priority,
+ * Direct, the IP distribution and the necessity date. The aging (a chart selection) does not narrow the lists, so the route does
+ * not take it.
  */
 export const preShipmentOptionsQuery = preShipmentQuery.pick({ status: true, priority: true, direct: true, ip: true, demand: true,
-  requester: true, group: true, supplier: true, purpose: true, importers: true, modes: true, necessityFrom: true, necessityTo: true,
-  necessityDates: true, necessityBlank: true }).strict();
+  requester: true, group: true, supplier: true, purpose: true, importers: true, modes: true, purchaseOrder: true, scNumber: true,
+  ipNumber: true, productCode: true, productDescription: true, necessityFrom: true, necessityTo: true, necessityDates: true,
+  necessityBlank: true }).strict();
 export type PreShipmentOptionFilters = z.infer<typeof preShipmentOptionsQuery>;
 
 /** One combination of the form fields among the lines of the scope, with how many lines have it. */
 export type PreShipmentOptionRow = {
   demand: string | null; requester: string | null; group: string | null; supplier: string | null; purpose: string | null;
   importer: string | null; mode: string | null; status: string; priority: "priority" | "normal"; necessityDate: string | null;
-  lineKind: "ALLOCATION" | "BALANCE"; rowCount: number;
+  lineKind: "ALLOCATION" | "BALANCE"; rowCount: number; purchaseOrder: string | null; scNumber: string | null; ipNumber: string | null;
+  productCode: string | null; productDescription: string | null;
 };
 
 type OptionDatabaseRow = { demand: string | null; requester: string | null; item_group: string | null; supplier: string | null;
   purpose: string | null; importer: string | null; mode: string | null; status: string; priority: "priority" | "normal";
-  necessity_date: string | null; line_kind: "ALLOCATION" | "BALANCE"; option_row_count: number };
+  necessity_date: string | null; line_kind: "ALLOCATION" | "BALANCE"; option_row_count: number; purchase_order: string | null;
+  sc_number: string | null; ip_number: string | null; product_code: string | null; description: string | null };
 
 /**
  * The distinct combinations of the form fields of every line of the scope (the lines of the table, with no filter), one
- * reading of the database whatever the filters: the lists of each request are cut from it in memory.
+ * reading of the database whatever the filters: the lists of each request are cut from it in memory. With the PO, SC, IP and
+ * product a combination is close to a line (about 8 thousand in the HML), which the API keeps for a few seconds.
  */
 export async function queryPreShipmentOptionRows(pool: Pool, scopes: readonly string[], today = todayInBrasilia()):
   Promise<PreShipmentOptionRow[]> {
@@ -305,11 +307,16 @@ export async function queryPreShipmentOptionRows(pool: Pool, scopes: readonly st
     nullif(btrim(line->>'purpose'), '') AS purpose, nullif(btrim(line->>'importer'), '') AS importer,
     nullif(upper(btrim(line->>'mode')), '') AS mode, line_status AS status,
     CASE WHEN line->>'priority' IS NULL THEN 'normal' ELSE 'priority' END AS priority,
-    line->>'necessityDate' AS necessity_date, line_kind, count(*)::int AS option_row_count
-  FROM dashboard GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11`, params);
+    line->>'necessityDate' AS necessity_date, line_kind, count(*)::int AS option_row_count,
+    nullif(btrim(line->'purchaseOrder'->>'number'), '') AS purchase_order, nullif(btrim(line->>'scNumber'), '') AS sc_number,
+    nullif(btrim(line->'process'->>'ipNumber'), '') AS ip_number, nullif(btrim(line->>'productCode'), '') AS product_code,
+    nullif(btrim(line->>'description'), '') AS description
+  FROM dashboard GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 17`, params);
   return result.rows.map(row => ({ demand: row.demand, requester: row.requester, group: row.item_group, supplier: row.supplier,
     purpose: row.purpose, importer: row.importer, mode: row.mode, status: row.status, priority: row.priority,
-    necessityDate: row.necessity_date, lineKind: row.line_kind, rowCount: Number(row.option_row_count) }));
+    necessityDate: row.necessity_date, lineKind: row.line_kind, rowCount: Number(row.option_row_count),
+    purchaseOrder: row.purchase_order, scNumber: row.sc_number, ipNumber: row.ip_number, productCode: row.product_code,
+    productDescription: row.description }));
 }
 
 const sorted = (values: Iterable<string>) =>
@@ -318,27 +325,30 @@ const lower = (value: string | null | undefined) => (value ?? "").trim().toLower
 
 /**
  * The options of the lists and of the necessity tree, as in a spreadsheet: each field only has the values of the lines that pass
- * the other fields. Its own choice does not narrow it, so it can be widened; the own De/Até of the date does, because the tree
+ * the other fields (PO, SC, IP, product code and description are lists like the others). Its own choice does not narrow it, so it can be widened; the own De/Até of the date does, because the tree
  * only lists the dates inside it. The lists compare as the query does (ignoring case and outer spaces).
  */
 export function preShipmentFilterOptions(rows: readonly PreShipmentOptionRow[], filters: PreShipmentOptionFilters) {
   const chosen = (values: readonly string[] | undefined) => new Set((values ?? []).map(lower));
   const lists = { demand: chosen(filters.demand), requester: chosen(filters.requester), group: chosen(filters.group),
     supplier: chosen(filters.supplier), purpose: chosen(filters.purpose), importers: chosen(filters.importers),
-    modes: chosen(filters.modes) };
+    modes: chosen(filters.modes), purchaseOrder: chosen(filters.purchaseOrder), scNumber: chosen(filters.scNumber),
+    ipNumber: chosen(filters.ipNumber), productCode: chosen(filters.productCode), productDescription: chosen(filters.productDescription) };
   const direct = new Set(PRE_SHIPMENT_DIRECT_PURPOSES.map(lower));
   const itemsOn = filters.necessityDates !== undefined || filters.necessityBlank === true;
   const { necessityFrom: from, necessityTo: to } = filters;
-  type Skip = keyof typeof lists | "status" | "priority" | "items";
-  const keep = (row: PreShipmentOptionRow, skip: Skip) => {
+  type ListKey = keyof typeof lists;
+  type Skip = ListKey | "status" | "priority" | "items";
+  const keyed = listKeysOf(rows);
+  const active = (Object.keys(lists) as ListKey[]).filter(key => lists[key].size > 0);
+  const keep = (index: number, skip: Skip) => {
+    const row = rows[index];
+    const lowered = keyed[index];
+    for (const key of active) if (key !== skip && !lists[key].has(lowered[key])) return false;
     const date = row.necessityDate;
-    const inList = (key: keyof typeof lists, value: string | null) => skip === key || !lists[key].size || lists[key].has(lower(value));
-    return inList("demand", row.demand) && inList("requester", row.requester) && inList("group", row.group)
-      && inList("supplier", row.supplier) && inList("purpose", row.purpose) && inList("importers", row.importer)
-      && inList("modes", row.mode)
-      && (skip === "status" || !filters.status?.length || filters.status.includes(row.status as never))
+    return (skip === "status" || !filters.status?.length || filters.status.includes(row.status as never))
       && (skip === "priority" || !filters.priority || filters.priority === row.priority)
-      && (!filters.direct || direct.has(lower(row.purpose)) === (filters.direct === "direct"))
+      && (!filters.direct || direct.has(lowered.purpose) === (filters.direct === "direct"))
       && (!filters.ip || (filters.ip === "without") === (row.lineKind === "BALANCE"))
       // A line without date is never inside a De/Até.
       && (!(from || to) || (date !== null && (!from || date >= from) && (!to || date <= to)))
@@ -347,13 +357,20 @@ export function preShipmentFilterOptions(rows: readonly PreShipmentOptionRow[], 
   };
   const values = (skip: Skip, valueOf: (row: PreShipmentOptionRow) => string | null) => {
     const found = new Set<string>();
-    for (const row of rows) { const value = keep(row, skip) ? valueOf(row)?.trim() : null; if (value) found.add(value); }
+    for (let index = 0; index < rows.length; index++) {
+      const value = keep(index, skip) ? valueOf(rows[index])?.trim() : null;
+      if (value) found.add(value);
+    }
     return found;
   };
   const statuses = values("status", row => row.status);
   const priorities = values("priority", row => row.priority);
   const days = new Map<string, number>();
-  for (const row of rows) if (keep(row, "items")) days.set(row.necessityDate ?? "", (days.get(row.necessityDate ?? "") ?? 0) + row.rowCount);
+  for (let index = 0; index < rows.length; index++) {
+    if (!keep(index, "items")) continue;
+    const key = rows[index].necessityDate ?? "";
+    days.set(key, (days.get(key) ?? 0) + rows[index].rowCount);
+  }
   const blank = days.get("");
   days.delete("");
   return {
@@ -361,11 +378,30 @@ export function preShipmentFilterOptions(rows: readonly PreShipmentOptionRow[], 
     groups: sorted(values("group", row => row.group)), suppliers: sorted(values("supplier", row => row.supplier)),
     purposes: sorted(values("purpose", row => row.purpose)), importers: sorted(values("importers", row => row.importer)),
     modes: sorted(values("modes", row => row.mode)),
+    purchaseOrders: sorted(values("purchaseOrder", row => row.purchaseOrder)), scNumbers: sorted(values("scNumber", row => row.scNumber)),
+    ipNumbers: sorted(values("ipNumber", row => row.ipNumber)), productCodes: sorted(values("productCode", row => row.productCode)),
+    productDescriptions: sorted(values("productDescription", row => row.productDescription)),
     statuses: shipmentLineStatuses.filter(status => statuses.has(status)),
     priorities: (["priority", "normal"] as const).filter(priority => priorities.has(priority)),
     necessityDates: [...[...days].sort(([left], [right]) => left.localeCompare(right)).map(([value, rowCount]) => ({ value, rowCount })),
       ...(blank ? [{ value: "", rowCount: blank }] : [])],
   };
+}
+
+type LowerRow = Record<"demand" | "requester" | "group" | "supplier" | "purpose" | "importers" | "modes" | "purchaseOrder" | "scNumber"
+  | "ipNumber" | "productCode" | "productDescription", string>;
+const lowered = new WeakMap<readonly PreShipmentOptionRow[], LowerRow[]>();
+/** The values of each combination compared in the lists, lower case and trimmed, made once for the rows kept in the cache. */
+function listKeysOf(rows: readonly PreShipmentOptionRow[]): LowerRow[] {
+  let keys = lowered.get(rows);
+  if (!keys) {
+    keys = rows.map(row => ({ demand: lower(row.demand), requester: lower(row.requester), group: lower(row.group),
+      supplier: lower(row.supplier), purpose: lower(row.purpose), importers: lower(row.importer), modes: lower(row.mode),
+      purchaseOrder: lower(row.purchaseOrder), scNumber: lower(row.scNumber), ipNumber: lower(row.ipNumber),
+      productCode: lower(row.productCode), productDescription: lower(row.productDescription) }));
+    lowered.set(rows, keys);
+  }
+  return keys;
 }
 
 /** How long the combinations read for the lists are reused, and how many scopes are kept (memory is shared with the API). */

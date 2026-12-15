@@ -101,7 +101,10 @@ Embarque. Nenhuma das três telas chega perto do limite de 20 colunas; o cuidado
 ## Decisões minhas (podem ser trocadas)
 
 1. Ordem: Pós Embarque, depois Pré Embarque, depois End to End, uma tela por publicação.
-2. Campos de texto e escolhas só de gráfico não estreitam as listas na Pré e no E2E (limite da abordagem A).
+2. Escolhas só de gráfico não estreitam as listas na Pré e no E2E. (Os campos de texto da Pré eram excluídos da cascata; em 2026-12-15 o
+   usuário pediu que PO, SC, IP, Código do produto e Descrição do produto deixem de ser texto livre e virem listas pesquisáveis com
+   opções, "como já temos em outros casos" (End to End, Follow Up): na Pré eles passam a ser listas (`purchaseOrder`, `scNumber`,
+   `ipNumber`, `productCode`, `productDescription`, valores exatos, até 500), entram nas 15 colunas da chamada de opções e na cascata.)
 3. O ETA do E2E é a data da linha (`line_eta`: ETA confirmado ou ETD + 55 dias no marítimo / + 10 nos demais); linha sem IP tem ETA vazio e aparece em "(Vazio)". Os parâmetros `etaFrom`/`etaTo` da API continuam valendo e ganham `etaDates`/`etaBlank`.
 
 ## Plano

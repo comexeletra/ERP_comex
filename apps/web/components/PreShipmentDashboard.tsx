@@ -123,7 +123,12 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
       supplier: effectiveSelection(filters.supplier, options?.suppliers ?? []),
       purpose: effectiveSelection(filters.purpose, options?.purposes ?? []),
       importers: effectiveSelection(filters.importers, options?.importers ?? []),
-      modes: effectiveSelection(filters.modes, options?.modes ?? []) };
+      modes: effectiveSelection(filters.modes, options?.modes ?? []),
+      purchaseOrder: effectiveSelection(filters.purchaseOrder, options?.purchaseOrders ?? []),
+      scNumber: effectiveSelection(filters.scNumber, options?.scNumbers ?? []),
+      ipNumber: effectiveSelection(filters.ipNumber, options?.ipNumbers ?? []),
+      productCode: effectiveSelection(filters.productCode, options?.productCodes ?? []),
+      productDescription: effectiveSelection(filters.productDescription, options?.productDescriptions ?? []) };
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -156,23 +161,20 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
   }
   const statusOptions: SearchableOption[] = statusChoices(draft).map(status => ({ value: status, label: statusLabel(m, status) }));
   const priorityShown = (value: "priority" | "normal") => !options || options.priorities.includes(value) || draft.priority === value;
-  const list = (key: "demand" | "requester" | "group" | "supplier" | "purpose" | "importers" | "modes", label: string,
-    values: string[] | undefined) => <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]}
+  const list = (key: "demand" | "requester" | "group" | "supplier" | "purpose" | "importers" | "modes" | "purchaseOrder" | "scNumber"
+    | "ipNumber" | "productCode" | "productDescription", label: string, values: string[] | undefined) => <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]}
     options={textOptions(values)} onChange={next => setDraft({ ...draft, [key]: next })} /></label>;
-  const text = (key: "purchaseOrder" | "scNumber" | "ipNumber" | "productCode" | "productDescription", label: string) =>
-    <label>{label}<input value={draft[key]} placeholder={d.searchPlaceholder} maxLength={200}
-      onChange={event => setDraft({ ...draft, [key]: event.target.value })} /></label>;
   const totalPages = lines?.data ? Math.ceil(lines.data.totalCount / pageSize) : 0;
 
   return <>
     <E2eCollapsible title={d.filtersLabel} storageKey="erp-comex-pre-dashboard-filters-collapsed" icon="filter"
       activeCount={preShipmentFilterCount({ ...applied, status: [], aging: [] })}>
       <form className="portfolio-filter product-lines-filter e2e-overview-filters" aria-label={d.filtersLabel} onSubmit={submit}>
-        {text("purchaseOrder", d.purchaseOrder)}
-        {text("scNumber", d.scNumber)}
-        {text("ipNumber", d.ipNumber)}
-        {text("productCode", d.productCode)}
-        {text("productDescription", d.productDescription)}
+        {list("purchaseOrder", d.purchaseOrder, options?.purchaseOrders)}
+        {list("scNumber", d.scNumber, options?.scNumbers)}
+        {list("ipNumber", d.ipNumber, options?.ipNumbers)}
+        {list("productCode", d.productCode, options?.productCodes)}
+        {list("productDescription", d.productDescription, options?.productDescriptions)}
         {list("importers", d.importer, options?.importers)}
         <label>{d.status}<MultiSelectFilter ariaLabel={d.status} allLabel={all} values={draft.status} options={statusOptions}
           onChange={next => setDraft({ ...draft, status: next as PreShipmentStatus[] })} /></label>

@@ -173,7 +173,7 @@ test("pre-shipment exports store the dashboard filters, chart selections and col
   const post = payload => app.inject({ method: "POST", url: "/api/v1/exports/pre-shipment", payload });
   const stored = () => JSON.parse(queries.filter(query => query.sql.includes("INSERT INTO jobs.export_job")).at(-1).params[4]);
   const queued = await post({ status: ["AGUARDANDO PRODUÇÃO"], aging: ["days120Plus"], direct: "direct", demand: ["MRP"],
-    productDescription: "antena", context: "pre-shipment",
+    productDescription: ["antena"], context: "pre-shipment",
     columns: [{ key: "eta", header: "ETA" }, { key: "supplier", header: "Supplier" }] });
   assert.equal(queued.statusCode, 202, queued.body);
   const insert = queries.filter(query => query.sql.includes("INSERT INTO jobs.export_job")).at(-1);
@@ -183,7 +183,7 @@ test("pre-shipment exports store the dashboard filters, chart selections and col
   assert.deepEqual(columns.map(column => column.key), ["eta", "supplier"]);
   // The worker parses the stored filters again with the dashboard schema.
   assert.deepEqual(preShipmentQuery.strict().parse(filters), { status: ["AGUARDANDO PRODUÇÃO"], aging: ["days120Plus"],
-    direct: "direct", demand: ["MRP"], productDescription: "antena" });
+    direct: "direct", demand: ["MRP"], productDescription: ["antena"] });
   for (const payload of [
     { aging: ["days200"] }, { situation: "all" },
     { context: "end-to-end", columns: [{ key: "eta", header: "ETA" }] },
@@ -210,7 +210,7 @@ test("the pre-shipment export body built by the web is accepted by the route", a
   const { columnsBody } = await import("../../web/lib/export-columns.ts");
   const { ptBR } = await import("../../web/lib/i18n/pt-BR.ts");
   const filters = { ...emptyPreShipmentFilters, status: ["CANCELADO"], aging: ["days45To60"], direct: "notDirect",
-    supplier: ["Hexing"], productCode: "3090", necessityFrom: "2026-02-01", necessityTo: "2026-02-28" };
+    supplier: ["Hexing"], productCode: ["3090"], necessityFrom: "2026-02-01", necessityTo: "2026-02-28" };
   const allKeys = ["necessity", "mode", "status", "requester", "scNumber", "ipNumber", "etd", "eta", "ete", "description",
     "quantity", "supplier", "importer", "purpose", "poSentDate"];
   const response = await app.inject({ method: "POST", url: "/api/v1/exports/pre-shipment",

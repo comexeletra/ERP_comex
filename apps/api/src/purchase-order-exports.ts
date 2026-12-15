@@ -197,10 +197,9 @@ const agingLabels: Record<PreShipmentAgingRange, string> = {
 };
 const withoutSentDate = "Sem PO Sent Date";
 const listFilters: [keyof PreShipmentFilters, string][] = [["demand", "Demanda"], ["requester", "Solicitante"],
-  ["group", "Grupo"], ["supplier", "Fornecedor"], ["purpose", "Finalidade"], ["importers", "Importadora"], ["modes", "Modal"]];
-const textFilters: [keyof PreShipmentFilters, string][] = [["purchaseOrder", "PO (contém)"], ["scNumber", "SC (contém)"],
-  ["ipNumber", "IP (contém)"], ["productCode", "Código do produto (contém)"],
-  ["productDescription", "Descrição do produto (contém)"]];
+  ["group", "Grupo"], ["supplier", "Fornecedor"], ["purpose", "Finalidade"], ["importers", "Importadora"], ["modes", "Modal"],
+  ["purchaseOrder", "PO"], ["scNumber", "SC"], ["ipNumber", "IP"], ["productCode", "Código do produto"],
+  ["productDescription", "Descrição do produto"]];
 
 /** The filters of the export, one row each, in the order of the dashboard form; the chart selections first. */
 function filterRows(filters: Partial<PreShipmentFilters>): [string, string][] {
@@ -212,10 +211,6 @@ function filterRows(filters: Partial<PreShipmentFilters>): [string, string][] {
   if (filters.direct) rows.push(["Direct", filters.direct === "direct" ? "Direct" : "Não direct"]);
   if (filters.ip) rows.push(["Distribuição em IP", filters.ip === "without" ? "Sem IP" : "Com IP"]);
   for (const [key, label] of listFilters) if (list(filters[key])) rows.push([label, list(filters[key])]);
-  for (const [key, label] of textFilters) {
-    const value = filters[key];
-    if (typeof value === "string" && value) rows.push([label, value]);
-  }
   if (filters.necessityFrom || filters.necessityTo) {
     rows.push(["Necessidade", `${filters.necessityFrom ?? "…"} a ${filters.necessityTo ?? "…"}`]);
   }

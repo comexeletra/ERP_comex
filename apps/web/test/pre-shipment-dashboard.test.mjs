@@ -31,7 +31,8 @@ test("a link keeps the filters and the chart selections; invalid values are left
   assert.equal(parsePreShipmentFilters(new URLSearchParams("ip=sem")).ip, "");
   assert.deepEqual(filters.demand, ["MRP"]);
   assert.deepEqual(filters.modes, ["SEA"]);
-  assert.equal(filters.scNumber, "238");
+  // PO, SC, IP, product code and description are lists like the others (a link with one value keeps it as the only item).
+  assert.deepEqual(filters.scNumber, ["238"]);
   assert.equal(filters.necessityFrom, "2026-02-01");
   assert.equal(filters.necessityTo, "");
   // The items of the date tree (a malformed prefix is dropped); a link of an older version with the relative period opens without it.
@@ -46,7 +47,7 @@ test("a link keeps the filters and the chart selections; invalid values are left
 
 test("the API query repeats a list key per value and leaves out empty fields", () => {
   const filters = { ...emptyPreShipmentFilters, status: ["ENTREGUE", "AGUARDANDO PRODUÇÃO"], ip: "without",
-    purpose: ["Despesa", " ", "Despesa"], productDescription: "  antena ", necessityFrom: "2026-02-01", necessityTo: "2026-02-28" };
+    purpose: ["Despesa", " ", "Despesa"], productDescription: ["  antena ", "antena"], necessityFrom: "2026-02-01", necessityTo: "2026-02-28" };
   assert.equal(preShipmentSummaryQuery(filters).toString(), "status=AGUARDANDO+PRODU%C3%87%C3%83O&status=ENTREGUE&ip=without"
     + "&purpose=Despesa&productDescription=antena&necessityFrom=2026-02-01&necessityTo=2026-02-28");
   const lines = preShipmentLinesQuery(filters, 2, 50);
@@ -70,13 +71,14 @@ test("the items of the necessity tree go in the query: one key per prefix, the b
     "necessityDates=2026-03");
 });
 
-test("the options query has the fields of the form that narrow the lists, and not the chart selection or the text fields", () => {
+test("the options query has every field of the form that narrows the lists, and not the chart selection", () => {
   const filters = { ...emptyPreShipmentFilters, status: ["ENTREGUE"], aging: ["upTo45"], priority: "priority", direct: "direct",
     ip: "without", demand: ["MRP"], requester: ["PCM - A"], group: ["Energy"], supplier: ["Hexing"], purpose: ["Despesa"],
-    importers: ["FOR"], modes: ["SEA"], scNumber: "238", ipNumber: "H", purchaseOrder: "1", productCode: "2", productDescription: "a",
-    necessityFrom: "2026-01-01", necessityTo: "2026-12-31", necessityDates: ["2026-03"], necessityBlank: true };
+    importers: ["FOR"], modes: ["SEA"], scNumber: ["238"], ipNumber: ["H-For"], purchaseOrder: ["23588"], productCode: ["2140"],
+    productDescription: ["Antena"], necessityFrom: "2026-01-01", necessityTo: "2026-12-31", necessityDates: ["2026-03"], necessityBlank: true };
   assert.equal(preShipmentOptionsQuery(filters).toString(), "status=ENTREGUE&priority=priority&direct=direct&ip=without&demand=MRP"
-    + "&requester=PCM+-+A&group=Energy&supplier=Hexing&purpose=Despesa&importers=FOR&modes=SEA&necessityFrom=2026-01-01"
+    + "&requester=PCM+-+A&group=Energy&supplier=Hexing&purpose=Despesa&importers=FOR&modes=SEA&scNumber=238&ipNumber=H-For"
+    + "&purchaseOrder=23588&productCode=2140&productDescription=Antena&necessityFrom=2026-01-01"
     + "&necessityTo=2026-12-31&necessityDates=2026-03&necessityBlank=true");
   assert.equal(preShipmentOptionsQuery(emptyPreShipmentFilters).toString(), "");
 });
@@ -153,10 +155,10 @@ test("the export offers the data columns of the table, in its order, with PO and
 
 test("the export sends the filters and the chart selections of the table as the API body", () => {
   assert.deepEqual(preShipmentFilterBody({ ...emptyPreShipmentFilters, status: ["ENTREGUE", "AGUARDANDO PRODUÇÃO"],
-    aging: ["upTo45"], priority: "priority", ip: "without", demand: [" MRP ", "MRP"], scNumber: " 238 ",
+    aging: ["upTo45"], priority: "priority", ip: "without", demand: [" MRP ", "MRP"], scNumber: [" 238 "],
     necessityDates: ["2026-03", "2026-03"], necessityBlank: true }),
   { status: ["AGUARDANDO PRODUÇÃO", "ENTREGUE"], aging: ["upTo45"], priority: "priority", ip: "without", demand: ["MRP"],
-    scNumber: "238", necessityDates: ["2026-03"], necessityBlank: "true" });
+    scNumber: ["238"], necessityDates: ["2026-03"], necessityBlank: "true" });
   assert.deepEqual(preShipmentFilterBody(emptyPreShipmentFilters), {});
   assert.match(dashboard, /runExport\("\/api\/v1\/exports\/pre-shipment", \{ \.\.\.preShipmentFilterBody\(applied\), \.\.\.columns \}\)/u);
   assert.match(dashboard, /<ExportColumnsDialog context="pre-shipment"/u);
@@ -171,6 +173,17 @@ test("the necessity date is the tree of the Follow Up, with no shortcuts or rela
   }
 });
 
+test("PO, SC, IP, product code and description are searchable lists with options, not free text", () => {
+  for (const [key, options] of [["purchaseOrder", "purchaseOrders"], ["scNumber", "scNumbers"], ["ipNumber", "ipNumbers"],
+    ["productCode", "productCodes"], ["productDescription", "productDescriptions"]]) {
+    assert.ok(dashboard.includes(`{list("${key}", d.${key}, options?.${options})}`), key);
+    assert.ok(dashboard.includes(`${key}: effectiveSelection(filters.${key}, options?.${options} ?? [])`), key);
+  }
+  assert.equal(dashboard.includes("const text = "), false);
+  assert.equal(dashboard.includes("d.searchPlaceholder"), false);
+  assert.equal(dashboard.includes("<input"), false);
+});
+
 test("one debounced options request follows the form, cancels the previous one and keeps the old lists until the new arrive", () => {
   assert.match(dashboard, /useDebouncedValue\(preShipmentOptionsQuery\(draft\)\.toString\(\), fetchDelayMs\)/u);
   assert.match(dashboard, /\/api\/v1\/reports\/pre-shipment\/filter-options\?\$\{optionsQuery\}`, \{ signal/u);
@@ -180,6 +193,6 @@ test("one debounced options request follows the form, cancels the previous one a
   assert.equal(dashboard.includes("setOptions(undefined)"), false);
   assert.match(dashboard, /dashboard-filter-notice/u);
   for (const m of [ptBR, en, zhCN]) assert.ok(m.reports.dashboard.optionsFailed, "optionsFailed");
-  // 10 columns in the one request (nine lists and the date), under the 20 of the API.
-  assert.ok(10 <= 20);
+  // 15 columns in the one request (14 lists and the date), under the 20 of the API.
+  assert.ok(14 + 1 <= 20);
 });

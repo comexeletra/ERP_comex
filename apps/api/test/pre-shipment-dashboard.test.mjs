@@ -29,20 +29,23 @@ const summaryRows = [
 /** The combinations of the form fields the options query reads, as the database returns them (one row per combination). */
 const tuple = extra => ({ demand: "MRP", requester: "PCM - A", item_group: "Energy", supplier: "Hexing", purpose: "Despesa",
   importer: "ELETRA MATRIZ", mode: "SEA", status: "AGUARDANDO CHEGADA", priority: "normal", necessity_date: "2026-02-01",
-  line_kind: "ALLOCATION", option_row_count: 1, ...extra });
+  line_kind: "ALLOCATION", option_row_count: 1, purchase_order: "23588", sc_number: "238", ip_number: "H-For002/2026",
+  product_code: "2140103240", description: "Antena", ...extra });
 const optionTuples = [
   tuple({}),
   tuple({ demand: "AP", requester: "PCM - B", item_group: "Water", supplier: "ZLINK", purpose: "Software", importer: "FOR", mode: "AIR",
-    status: "ENTREGUE", priority: "priority", necessity_date: "2026-03-10", option_row_count: 2 }),
+    status: "ENTREGUE", priority: "priority", necessity_date: "2026-03-10", option_row_count: 2, purchase_order: "23600",
+    sc_number: "240", ip_number: "H-For010/2026", product_code: "3090", description: "Cabo" }),
   tuple({ requester: "PCM - B", importer: "FOR", mode: null, status: "AGUARDANDO PRODUÇÃO", necessity_date: null, line_kind: "BALANCE",
-    option_row_count: 3 }),
+    option_row_count: 3, purchase_order: "23600", sc_number: "241", ip_number: null, product_code: "3090", description: "Cabo" }),
   tuple({ importer: "FOR", status: "AGUARDANDO PRODUÇÃO", purpose: "Estoque Insumos (Componente)", necessity_date: "2026-03-20",
-    line_kind: "BALANCE" }),
+    line_kind: "BALANCE", purchase_order: "23700", sc_number: "242", ip_number: null, product_code: "5000", description: "Sensor" }),
 ];
 /** The same combinations as the function of the lists reads them. */
 const optionRows = optionTuples.map(row => ({ demand: row.demand, requester: row.requester, group: row.item_group,
   supplier: row.supplier, purpose: row.purpose, importer: row.importer, mode: row.mode, status: row.status, priority: row.priority,
-  necessityDate: row.necessity_date, lineKind: row.line_kind, rowCount: row.option_row_count }));
+  necessityDate: row.necessity_date, lineKind: row.line_kind, rowCount: row.option_row_count, purchaseOrder: row.purchase_order,
+  scNumber: row.sc_number, ipNumber: row.ip_number, productCode: row.product_code, productDescription: row.description }));
 
 async function dashboardApp(t, { gate } = {}) {
   const queries = [];
@@ -133,8 +136,13 @@ test("the summary route takes the filters, keeps the scope and calculates the ag
   // Sem IP keeps only the balance without IP; Com IP only the allocations.
   assert.match(sql, /\n {6}AND l\.line_kind = 'BALANCE'/u);
   assert.match(sql, /lower\(btrim\(coalesce\(item\.purpose, ''\)\)\) IN \(SELECT lower\(value\) FROM unnest\(\$\d+::text\[\]\)/u);
+  // PO, SC, IP, product code and description are lists of exact values, like the other lists (no "contains").
+  for (const column of ["po.external_number", "item.sc_number", "p.ip_number", "item.product_code", "item.description"]) {
+    assert.ok(sql.includes(`lower(btrim(coalesce(${column}, ''))) IN (SELECT lower(value) FROM unnest(`), column);
+  }
+  assert.equal(sql.includes("strpos("), false);
   for (const value of [["MRP"], ["PCM - JOSIVAN"], ["Energy"], ["Hexing"], ["Despesa"], ["FOR"], ["SEA"], [...PRE_SHIPMENT_DIRECT_PURPOSES],
-    "238", "H-For", "235", "2140", "antena", "2026-02-01", "2026-02-28"]) {
+    ["238"], ["H-For"], ["235"], ["2140"], ["antena"], "2026-02-01", "2026-02-28"]) {
     assert.ok(params.some(param => JSON.stringify(param) === JSON.stringify(value)), JSON.stringify(value));
   }
   const body = response.json();
@@ -207,8 +215,8 @@ test("the filters built by the web pass the API query schema", async () => {
     await import("../../web/lib/pre-shipment-dashboard.ts");
   const filters = { ...emptyPreShipmentFilters, status: ["AGUARDANDO PRODUÇÃO", "CANCELADO"], aging: ["days120Plus"],
     priority: "priority", direct: "notDirect", ip: "with", demand: ["MRP"], requester: ["PCM - JOSIVAN"], group: ["Energy"],
-    supplier: ["Hexing"], purpose: ["Despesa", "Software"], importers: ["FOR"], modes: ["SEA"], scNumber: " 238 ",
-    ipNumber: "H-For", purchaseOrder: "235", productCode: "2140", productDescription: "antena",
+    supplier: ["Hexing"], purpose: ["Despesa", "Software"], importers: ["FOR"], modes: ["SEA"], scNumber: [" 238 ", "239"],
+    ipNumber: ["H-For"], purchaseOrder: ["235"], productCode: ["2140"], productDescription: ["antena"],
     necessityFrom: "2026-02-01", necessityTo: "2026-02-28", necessityDates: ["2026-02", "2026-02-10"], necessityBlank: true };
   const asQuery = params => Object.fromEntries([...new Set(params.keys())].map(key =>
     [key, params.getAll(key).length > 1 ? params.getAll(key) : params.get(key)]));
@@ -216,9 +224,9 @@ test("the filters built by the web pass the API query schema", async () => {
   const parsed = preShipmentQuery.strict().safeParse(summary);
   assert.equal(parsed.success, true, JSON.stringify(summary));
   assert.deepEqual([parsed.data.status, parsed.data.aging, parsed.data.purpose, parsed.data.scNumber, parsed.data.necessityTo,
-    parsed.data.ip], [["AGUARDANDO PRODUÇÃO", "CANCELADO"], ["days120Plus"], ["Despesa", "Software"], "238", "2026-02-28", "with"]);
+    parsed.data.ip], [["AGUARDANDO PRODUÇÃO", "CANCELADO"], ["days120Plus"], ["Despesa", "Software"], ["238", "239"], "2026-02-28", "with"]);
   assert.deepEqual([parsed.data.necessityDates, parsed.data.necessityBlank], [["2026-02", "2026-02-10"], true]);
-  // The options query of the screen is the part of the form the options route reads (no aging, no text fields).
+  // The options query of the screen is the part of the form the options route reads (every list and the date, no aging).
   const { preShipmentOptionsQuery: optionsOfScreen } = await import("../../web/lib/pre-shipment-dashboard.ts");
   const options = asQuery(optionsOfScreen(filters));
   const parsedOptions = preShipmentOptionsQuery.safeParse(options);
@@ -276,7 +284,7 @@ test("the export has a Resumo sheet before the lines, with the filters and the p
   const columns = resolveExportColumns("pre-shipment", [{ key: "status", header: "Status" }], {});
   const buffer = await preShipmentXlsx(pivotLines, columns, { today: "2026-11-05",
     filters: { status: ["AGUARDANDO PRODUÇÃO", "ENTREGUE"], aging: ["days120Plus"], direct: "direct", ip: "without", demand: ["MRP"],
-      productCode: "3090", necessityFrom: "2026-02-01", necessityTo: "2026-02-28" } });
+      productCode: ["3090"], necessityFrom: "2026-02-01", necessityTo: "2026-02-28" } });
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
   assert.deepEqual(workbook.worksheets.map(sheet => sheet.name), ["Resumo", "Pré Embarque"]);
@@ -291,7 +299,7 @@ test("the export has a Resumo sheet before the lines, with the filters and the p
   assert.deepEqual(find("Direct"), ["Direct", "Direct"]);
   assert.deepEqual(find("Distribuição em IP"), ["Distribuição em IP", "Sem IP"]);
   assert.deepEqual(find("Demanda"), ["Demanda", "MRP"]);
-  assert.deepEqual(find("Código do produto (contém)"), ["Código do produto (contém)", "3090"]);
+  assert.deepEqual(find("Código do produto"), ["Código do produto", "3090"]);
   assert.deepEqual(find("Necessidade"), ["Necessidade", "2026-02-01 a 2026-02-28"]);
   // Products and quantity by status, with shares and the total.
   const production = find("AGUARDANDO PRODUÇÃO");
@@ -432,9 +440,8 @@ test("the options route follows the filters and reads the combinations of the sc
 
 test("the options route refuses what is not a field of the form", async t => {
   const { app, queries } = await dashboardApp(t);
-  // The chart selection (aging) and the text fields do not narrow the lists, so the route does not take them.
-  for (const url of ["?aging=upTo45", "?scNumber=238", "?ipNumber=H", "?purchaseOrder=1", "?productCode=2", "?productDescription=a",
-    "?page=2", "?status=OUTRO", "?priority=high", "?necessityFrom=01/02/2026", "?other=1"]) {
+  // The chart selection (aging) does not narrow the lists, so the route does not take it.
+  for (const url of ["?aging=upTo45", "?page=2", "?status=OUTRO", "?priority=high", "?necessityFrom=01/02/2026", "?other=1"]) {
     const response = await app.inject(`/api/v1/reports/pre-shipment/filter-options${url}`);
     assert.equal(response.statusCode, 400, url);
     assert.equal(response.json().code, "INVALID_QUERY");
@@ -471,4 +478,30 @@ test("the export summary tells the necessity items of the filter", async () => {
   assert.deepEqual(await resumo({ necessityDates: [] }), ["Necessidade (itens)", "nenhum"]);
   assert.deepEqual(await resumo({ necessityBlank: true }), ["Necessidade (itens)", "(Vazio)"]);
   assert.equal(await resumo({}), undefined);
+});
+
+test("PO, SC, IP, product code and description are lists that follow the other fields, and narrow them", () => {
+  const all = preShipmentFilterOptions(optionRows, {});
+  assert.deepEqual([all.purchaseOrders, all.scNumbers, all.ipNumbers, all.productCodes, all.productDescriptions],
+    [["23588", "23600", "23700"], ["238", "240", "241", "242"], ["H-For002/2026", "H-For010/2026"], ["3090", "5000", "2140103240"],
+      ["Antena", "Cabo", "Sensor"]]);
+  // A PO chosen: the other lists keep what its lines have; its own list is not narrowed.
+  const po = preShipmentFilterOptions(optionRows, { purchaseOrder: ["23600"] });
+  assert.deepEqual([po.purchaseOrders, po.scNumbers, po.ipNumbers, po.productCodes, po.importers, po.statuses],
+    [["23588", "23600", "23700"], ["240", "241"], ["H-For010/2026"], ["3090"], ["FOR"], ["AGUARDANDO PRODUÇÃO", "ENTREGUE"]]);
+  // The values are compared ignoring case and outer spaces, as the query does.
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { productDescription: [" cabo "] }).productCodes, ["3090"]);
+  // A line without IP has no IP option; the IP list only has the IPs of lines that pass the others.
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { ip: "without" }).ipNumbers, []);
+  assert.deepEqual(preShipmentFilterOptions(optionRows, { scNumber: ["242"] }).productDescriptions, ["Sensor"]);
+  // Every list of the form is in the options response: 15 columns, under the 20 of the API.
+  assert.ok(Object.keys(all).length <= 20);
+});
+
+test("the options route reads the PO, SC, IP, product code and description of each combination", async t => {
+  const { app, queries } = await dashboardApp(t);
+  const body = (await app.inject("/api/v1/reports/pre-shipment/filter-options?purchaseOrder=23588&productCode=2140103240")).json();
+  assert.deepEqual([body.scNumbers, body.ipNumbers, body.productDescriptions], [["238"], ["H-For002/2026"], ["Antena"]]);
+  const read = queries.find(query => query.sql.includes("option_row_count")).sql;
+  for (const field of ["'purchaseOrder'", "'scNumber'", "'process'", "'productCode'", "'description'"]) assert.ok(read.includes(field), field);
 });

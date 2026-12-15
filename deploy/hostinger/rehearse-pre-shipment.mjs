@@ -1,6 +1,7 @@
 // Read-only rehearsal of the Pré Embarque filters (docs/superpowers/specs/2026-12-15-filtros-cascata-e-data-indicadores-design.md):
 // the routes of the new release run against erp_po_totvs_hml, every query inside BEGIN READ ONLY ... ROLLBACK, with the scopes
-// of every importer. It checks that the lists of `filter-options` follow the other filters using the real table query (a value
+// of every importer. It checks that the lists of `filter-options` (including PO, SC, IP, product code and description) follow the other
+// filters using the real table query (a value
 // the list offers leaves lines in the table, a value it dropped leaves none), that the date tree items (`necessityDates`,
 // `necessityBlank`) filter the summary and the table as the lines' dates say, that a burst of calls reads the combinations once,
 // that the lists of the previous release hold the new ones, and that nothing was written.
@@ -105,6 +106,19 @@ try {
   const droppedStatuses = await Promise.all(options.statuses.filter(status => !modeOptions.statuses.includes(status))
     .map(status => lineCount(`${q("modes", [mode])}&${q("status", [status])}`)));
 
+  // PO, SC, IP, product code and description are lists too: a PO chosen leaves, in each of the others, only values that have lines
+  // in the table with that PO, and the lines of the PO are those of the exact value (not "contains").
+  const po = options.purchaseOrders[0];
+  const poOptions = (await ok(app, `${base}/filter-options?${q("purchaseOrder", [po])}`)).body;
+  const poLines = await lineCount(q("purchaseOrder", [po]));
+  const sampled = (key, values) => values.slice(0, 5).map(value => [key, value]);
+  const poSamples = [...sampled("scNumber", poOptions.scNumbers), ...sampled("ipNumber", poOptions.ipNumbers),
+    ...sampled("productCode", poOptions.productCodes), ...sampled("productDescription", poOptions.productDescriptions)];
+  const poSampleCounts = await Promise.all(poSamples.map(([key, value]) => lineCount(`${q("purchaseOrder", [po])}&${q(key, [value])}`)));
+  const droppedSc = options.scNumbers.filter(value => !poOptions.scNumbers.includes(value)).slice(0, 5);
+  const droppedScCounts = await Promise.all(droppedSc.map(value => lineCount(`${q("purchaseOrder", [po])}&${q("scNumber", [value])}`)));
+  const partOfPo = await lineCount(q("purchaseOrder", [po.slice(0, -1)]));
+
   // The date tree: a year, a month, the blank item, none chosen, and the combination.
   const days = options.necessityDates.filter(day => day.value !== "");
   const blank = options.necessityDates.find(day => day.value === "")?.rowCount ?? 0;
@@ -143,6 +157,12 @@ try {
       "ENTREGUE", "CANCELADO"].filter(status => byStatus.includes(status))),
     modeKeepsListsWithLines: kept.length > 0 && keptCounts.every(count => count > 0) && keptStatuses.every(count => count > 0),
     modeDropsListsWithoutLines: droppedCounts.every(count => count === 0) && droppedStatuses.every(count => count === 0),
+    textFieldsAreLists: ["purchaseOrders", "scNumbers", "ipNumbers", "productCodes", "productDescriptions"]
+      .every(key => Array.isArray(options[key]) && options[key].length > 0),
+    poKeepsOwnList: same(poOptions.purchaseOrders, options.purchaseOrders),
+    poNarrowsTheOthers: poLines > 0 && poSampleCounts.every(count => count > 0) && poOptions.scNumbers.length <= options.scNumbers.length,
+    poDropsValuesWithoutLines: droppedScCounts.every(count => count === 0),
+    poIsAnExactValue: partOfPo === 0 || po.slice(0, -1) === po,
     modeKeepsItsOwnList: same(modeOptions.modes, options.modes),
     yearItemsMatchList: year !== "" && inYear === under(year) && inYear > 0,
     monthItemsMatchList: inMonth === under(month) && inMonth > 0,
@@ -160,7 +180,9 @@ try {
   const result = {
     scopes: scopes.length, checks, before, after, queries: stats.queries, lines: total,
     options: { firstMs: allOptions.ms, importers: options.importers.length, modes: options.modes, statuses: options.statuses,
-      priorities: options.priorities, days: days.length, blank, demands: options.demands.length, suppliers: options.suppliers.length },
+      priorities: options.priorities, days: days.length, blank, demands: options.demands.length, suppliers: options.suppliers.length,
+      purchaseOrders: options.purchaseOrders.length, scNumbers: options.scNumbers.length, ipNumbers: options.ipNumbers.length,
+      productCodes: options.productCodes.length, productDescriptions: options.productDescriptions.length, poLines },
     mode, year, month, inYear, inMonth, kept: kept.length, dropped: dropped.length,
     burst: { calls: burst.length, ms: burstMs, queries: burstQueries }, heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
   };
