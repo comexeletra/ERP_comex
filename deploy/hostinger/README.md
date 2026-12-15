@@ -1,5 +1,31 @@
 # API ERP na VPS Hostinger
 
+## Pós Embarque: listas em cascata e filtro de data em árvore no HML (2026-12-15)
+
+Os commits `f03572e` (API) e `07f5208` (web) fazem as listas do Pós Embarque (Modal, Importadora, Status, Prioridade e Date) mostrarem
+só o que existe nos IPs dos outros filtros e dão ao filtro Date os itens `dateItems` (prefixos `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, até 200;
+`?dateItems=` vazio = nada escolhido). `filter-options` passa a aceitar os campos do formulário e responde `{importers, modes, statuses,
+priorities, dates}`; lê os IPs do escopo uma vez a cada 15 s (cache compartilhado, no máximo 4 escopos) e passa pela fila `work-gate`.
+Só leituras; sem migration (ledger 82). A web nova exige a API nova: a API anterior recusa `dateItems` e não devolve `statuses`.
+Especificação em `docs/superpowers/specs/2026-12-15-filtros-cascata-e-data-indicadores-design.md`.
+
+Release `/opt/import-erp/apps/api/hml-release-2fe5350` (`git -c core.autocrlf=false archive 2fe5350:apps/api`, `api.tar` SHA-256
+`2a4f130d…`, `deploy.tar` `82da52cf…` com os três arquivos do worker e `rehearse-post-shipment.mjs`, nenhuma fonte com CR), com o
+`node_modules` de `hml-release-4c1ebf9` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `post-shipment-dashboard` (22), `shared-cache` (7), `work-gate` (5), `export-jobs` (11), `web-route-contract` (2) e
+  `api-error-response` (2), sem falhas. Os testes que leem a web ou o CSS dela (`built by the web`, `web lists`, `table badges`) rodam no
+  repositório e são pulados no release; a primeira tentativa parou em `export-jobs`, que lia `web/app/styles/tokens.css`, antes de ativar nada.
+- **Ensaio só leitura** (`rehearse-post-shipment.mjs`, release anterior e novo contra o HML): 256 IPs; importadoras e modais iguais aos do
+  banco e aos do release anterior; as datas somam os 256 IPs; um modal escolhido estreita as importadoras e não o próprio modal; ano e
+  mês de `dateItems` filtram resumo e tabela com a contagem da lista; `dateItems` vazio não deixa nenhum IP; item de data inválido e campo
+  de gráfico em `filter-options` recusados (400); 8 chamadas em rajada sem nova consulta ao banco (9 ms); nada gravado. Primeira chamada
+  1,0 s, heap 27 MB.
+- **Ativação:** drop-in de 93 `z` `…-release-2fe5350.conf`; worker movido com `enable-homologation-export-worker.sh 2fe5350`. Drop-ins
+  anteriores em `/var/backups/import-erp/hml-post-filters-2fe5350-predeploy`. Health 200, rota sem sessão 401, API e worker ativos, RSS 138 MB.
+  Script, ensaio e logs em `/root/claude-release-2fe5350`.
+- **Rollback somente do código:** remova o drop-in `2fe5350`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `4c1ebf9`); mova o worker com `enable-homologation-export-worker.sh 4c1ebf9`. A web do Preview precisa voltar junto.
+
 ## Atraso total do End to End pela soma das etapas no HML (2026-12-14)
 
 O commit `4c1ebf9` calcula o atraso total como o `SOMA` da coluna `Total Delay Days` da aba `End-to-End` (decisão do usuário):
