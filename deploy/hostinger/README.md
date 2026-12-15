@@ -1,5 +1,29 @@
 # API ERP na VPS Hostinger
 
+## Pré Embarque: PO, SC, IP, produto e descrição como listas no HML (2026-12-15)
+
+O commit `1061c81` (API e web, pedido do usuário depois de ver a tela do release `345f773`) troca os cinco campos de texto do Pré Embarque
+(PO, SC, IP, Código do produto e Descrição do produto) por listas pesquisáveis de valores exatos (até 500 por filtro), com opções que
+seguem os outros filtros como as demais listas. `filter-options` devolve também `purchaseOrders`, `scNumbers`, `ipNumbers`,
+`productCodes` e `productDescriptions` (15 colunas na chamada, sob o limite de 20); a API lê as combinações com PO, SC, IP e produto (perto
+de uma por linha, cerca de 8 mil no HML) uma vez a cada 15 s. `purchaseOrder`, `scNumber`, `ipNumber`, `productCode` e
+`productDescription` do resumo, da tabela e da exportação passam a ser listas (a API anterior os lia como "contém"). Só leituras; sem
+migration (ledger 82). A web nova exige a API nova.
+
+Release `/opt/import-erp/apps/api/hml-release-1061c81` (`git -c core.autocrlf=false archive 1061c81:apps/api`, `api.tar` SHA-256 `1c7f0d70…`,
+`deploy.tar` `e301a740…` do commit `5db3bfc`, com o ensaio ajustado; nenhuma fonte com CR), com o `node_modules` de `hml-release-345f773`.
+- **Testes no release:** `pre-shipment-dashboard` (22), `shared-cache` (7), `work-gate` (5), `export-jobs` (11), `web-route-contract` (2) e
+  `api-error-response` (2), sem falhas.
+- **Ensaio só leitura** (`rehearse-pre-shipment.mjs`, release anterior e novo contra o HML): todas as conferências do release `345f773` e as
+  novas das cinco listas. No HML: 420 POs, 401 SCs, 254 IPs, 1.975 códigos e 3.006 descrições; uma PO escolhida deixa, nas outras listas, só
+  valores com linhas na tabela, o valor é exato (a parte de uma PO não filtra) e a própria lista não é estreitada. Rajada de 8 chamadas sem
+  nova consulta; heap 39 MB; nada gravado. A primeira tentativa reprovou só porque o ensaio ainda esperava o SC como campo recusado em
+  `filter-options`; o script parou antes de ativar (logs em `release-attempt1.log` e `rehearsal-attempt1.json`).
+- **Ativação:** drop-in de 95 `z` `…-release-1061c81.conf`; worker movido com `enable-homologation-export-worker.sh 1061c81`. Drop-ins
+  anteriores em `/var/backups/import-erp/hml-pre-lists-1061c81-predeploy`. Health 200, rota sem sessão 401, API e worker ativos, RSS 141 MB.
+- **Rollback somente do código:** remova o drop-in `1061c81`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `345f773`); mova o worker com `enable-homologation-export-worker.sh 345f773`. A web do Preview precisa voltar junto.
+
 ## Pré Embarque: listas em cascata e filtro de data em árvore no HML (2026-12-15)
 
 Os commits `1661580` (API) e `7dc0cbe` (web) fazem as listas do Pré Embarque (Demanda, Solicitante, Grupo, Fornecedor, Finalidade,
