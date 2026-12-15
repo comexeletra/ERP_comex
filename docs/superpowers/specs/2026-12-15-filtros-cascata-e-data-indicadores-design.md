@@ -16,7 +16,7 @@ opções uma vez, sem relação com os filtros, e usam o `DateRangeFilter` com a
 |---|---|---|---|
 | Pós Embarque (`/reports/post`) | Modal, Importadora, Status, Prioridade | Date (entrega ou hoje) | 5 |
 | Pré Embarque (`/reports/pre`) | Demanda, Solicitante, Grupo, Fornecedor, Finalidade, Importadora, Modal, Status, Prioridade | Necessidade | 10 |
-| End to End (`/reports/end-to-end`) | PO, Importadora, Produto, IP, Status, Grupo, Finalidade | Necessidade | 8 |
+| End to End (`/reports/end-to-end`) | PO, Importadora, Produto, IP, Status, Grupo, Finalidade | Necessidade e ETA | 9 |
 
 (Correção de 2026-12-15: o "11 listas + 9 datas" que citei antes é da aba *Pré Embarque do Follow Up*, não do painel Pré
 Embarque. Nenhuma das três telas chega perto do limite de 20 colunas; o cuidado com as chamadas é outro e está abaixo.)
@@ -34,7 +34,7 @@ Embarque. Nenhuma das três telas chega perto do limite de 20 colunas; o cuidado
    cálculo já está em memória.
 
 ### Repartição das chamadas (o cuidado pedido pelo usuário)
-4. **Uma só chamada de opções por tela**, com todos os campos dela (5, 10 e 8 colunas; teste garante ≤ 20, o limite da API), nunca
+4. **Uma só chamada de opções por tela**, com todos os campos dela (5, 10 e 9 colunas; teste garante ≤ 20, o limite da API), nunca
    uma por campo. Se uma tela passar de 20, a web reparte em chamadas de no máximo 20, **em sequência**, não em paralelo.
 5. A chamada espera os cliques pararem (mesmo atraso do resumo e da tabela, 250 ms), cancela a anterior (`AbortController`) e só
    sai quando um filtro muda; a abertura da tela faz uma chamada.
@@ -47,7 +47,7 @@ Embarque. Nenhuma das três telas chega perto do limite de 20 colunas; o cuidado
 8. Resumo e tabela continuam como estão (mesma fila); a consulta de opções não os substitui nem os atrasa.
 
 ### Filtro de data
-9. `DateTreeFilter` no lugar do `DateRangeFilter` nas três telas: De/Até fixo, pesquisa, árvore Ano > Mês > Dia com contagem,
+9. `DateTreeFilter` no lugar do `DateRangeFilter` nas três telas, e no E2E também no lugar dos dois campos "ETA de / até" (o ETA vira um segundo filtro de data, com a mesma árvore; pedido do usuário em 2026-12-15): De/Até fixo, pesquisa, árvore Ano > Mês > Dia com contagem,
    "(Vazio)" quando há linhas sem data, calendário que se oculta. Saem os atalhos, o período relativo e o `datePeriod` /
    `necessityPeriod` da URL (link antigo abre normalmente, ignorando a parte relativa).
 10. A API de cada tela passa a aceitar `dates` (prefixos `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, até 200) e `blank`, somados ao De/Até
@@ -97,13 +97,12 @@ Embarque. Nenhuma das três telas chega perto do limite de 20 colunas; o cuidado
 
 - Follow Up (já feito), a leitura da tabela só depois do primeiro filtro, mudar a regra de cada data, novas colunas ou
   exportações novas, campos de texto na cascata da Pré e do E2E.
-- Os campos "ETA de / até" do End to End (dois campos de data comuns) ficam como estão nesta tarefa (decisão minha, ver abaixo).
 
 ## Decisões minhas (podem ser trocadas)
 
 1. Ordem: Pós Embarque, depois Pré Embarque, depois End to End, uma tela por publicação.
 2. Campos de texto e escolhas só de gráfico não estreitam as listas na Pré e no E2E (limite da abordagem A).
-3. "ETA de / até" do E2E não vira árvore nesta tarefa.
+3. O ETA do E2E é a data da linha (`line_eta`: ETA confirmado ou ETD + 55 dias no marítimo / + 10 nos demais); linha sem IP tem ETA vazio e aparece em "(Vazio)". Os parâmetros `etaFrom`/`etaTo` da API continuam valendo e ganham `etaDates`/`etaBlank`.
 
 ## Plano
 
