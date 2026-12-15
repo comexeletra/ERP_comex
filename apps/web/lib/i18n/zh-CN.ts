@@ -1938,6 +1938,7 @@ export const zhCN: Messages = {
       label: "装运后看板",
       loading: "正在加载看板…",
       loadFailed: "无法加载装运后看板。",
+      optionsFailed: "无法加载筛选选项；列表仅显示已选内容。",
       filtersLabel: "看板筛选",
       allOption: "全部",
       ipNumber: "IP",

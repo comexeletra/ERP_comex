@@ -3,6 +3,8 @@
  * sent to GET /api/v1/reports/post-shipment/summary and /lines. The API test checks that these lists match its own.
  */
 
+import type { DateOption } from "./date-tree";
+
 /** Status of the IP from its own dates, in the order of the flow. */
 export const postShipmentStatuses = ["AGUARDANDO PRODUÇÃO", "AGUARDANDO EMBARQUE", "AGUARDANDO CHEGADA",
   "DESEMBARAÇO", "ENTREGUE", "CANCELADO"] as const;
@@ -36,21 +38,26 @@ export type PostShipmentClearanceType = typeof postShipmentClearanceTypes[number
 
 /**
  * Lists hold any of the values chosen (none is "Todos"); `status`, `channel`, `priority` and `clearance` are also
- * the chart selections. The date is the reference date (delivery, or today without it); `datePeriod` keeps a
- * relative period in the URL and is not sent.
+ * the chart selections. The date is the reference date (delivery, or today without it): De/Até and the items ticked in
+ * the Year > Month > Day tree, as year, month or day prefixes (`dateItems`: null is no choice, an empty list keeps no IP).
  */
 export type PostShipmentFilters = {
   status: PostShipmentStatus[]; channel: PostShipmentChannel[]; priority: PostShipmentPriority[];
   clearance: PostShipmentClearanceType[]; importers: string[]; modes: string[]; ipNumber: string;
-  dateFrom: string; dateTo: string; datePeriod: string;
+  dateFrom: string; dateTo: string; dateItems: string[] | null;
 };
 
 export const emptyPostShipmentFilters: PostShipmentFilters = { status: [], channel: [], priority: [], clearance: [],
-  importers: [], modes: [], ipNumber: "", dateFrom: "", dateTo: "", datePeriod: "" };
+  importers: [], modes: [], ipNumber: "", dateFrom: "", dateTo: "", dateItems: null };
 
 const listKeys = ["importers", "modes"] as const;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/u;
 const cleanList = (values: readonly string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))];
+/** A year, a month or a real day of the date tree, as the API reads it. */
+function isDatePrefix(value: string): boolean {
+  if (!/^\d{4}(-(0[1-9]|1[0-2])(-\d{2})?)?$/u.test(value)) return false;
+  return value.length < 10 || new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
+}
 const inOrder = <Key extends string>(keys: readonly Key[], values: readonly string[]): Key[] =>
   keys.filter(key => values.includes(key));
 
@@ -61,7 +68,9 @@ export function parsePostShipmentFilters(params: URLSearchParams): PostShipmentF
     priority: inOrder(postShipmentPriorities, params.getAll("priority")),
     clearance: inOrder(postShipmentClearanceTypes, params.getAll("clearance")),
     ipNumber: (params.get("ipNumber") ?? "").slice(0, 80),
-    dateFrom: date("dateFrom"), dateTo: date("dateTo"), datePeriod: (params.get("datePeriod") ?? "").slice(0, 24) };
+    dateFrom: date("dateFrom"), dateTo: date("dateTo"),
+    // `?dateItems=` is the filter with no item chosen; a link of an older version with `datePeriod` opens without it.
+    dateItems: params.has("dateItems") ? cleanList(params.getAll("dateItems")).filter(isDatePrefix).slice(0, 200) : null };
   for (const key of listKeys) filters[key] = cleanList(params.getAll(key));
   return filters;
 }
@@ -80,6 +89,7 @@ export function postShipmentFilterBody(filters: PostShipmentFilters): Record<str
   if (filters.ipNumber.trim()) body.ipNumber = filters.ipNumber.trim();
   if (filters.dateFrom) body.dateFrom = filters.dateFrom;
   if (filters.dateTo) body.dateTo = filters.dateTo;
+  if (filters.dateItems) body.dateItems = cleanList(filters.dateItems);
   return body;
 }
 
@@ -87,7 +97,10 @@ export function postShipmentFilterBody(filters: PostShipmentFilters): Record<str
 function filterParams(filters: PostShipmentFilters): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(postShipmentFilterBody(filters))) {
-    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+    const items = Array.isArray(value) ? value : [value];
+    // No item chosen in the date tree is the key without a value: a list left empty would be no filter.
+    if (key === "dateItems" && !items.length) params.append(key, "");
+    for (const item of items) params.append(key, item);
   }
   return params;
 }
@@ -101,19 +114,31 @@ export function postShipmentLinesQuery(filters: PostShipmentFilters, page: numbe
   return params;
 }
 
-/** The URL of the screen: the filters and the relative period, so a link keeps "this month". */
+/**
+ * The query of the options of the lists and of the date: `GET /api/v1/reports/post-shipment/filter-options`, one request
+ * for all of them. Only the fields of the form narrow the lists, as the other fields do in a spreadsheet; the chart
+ * selections (channel, clearance) do not.
+ */
+export function postShipmentOptionsQuery(filters: PostShipmentFilters): URLSearchParams {
+  const fields = new Set(["status", "priority", "importers", "modes", "ipNumber", "dateFrom", "dateTo", "dateItems"]);
+  const params = new URLSearchParams();
+  for (const [key, value] of filterParams(filters)) if (fields.has(key)) params.append(key, value);
+  return params;
+}
+
+/** The URL of the screen: the same filters as the API query. */
 export function postShipmentUrlQuery(filters: PostShipmentFilters, page: number): URLSearchParams {
   const params = filterParams(filters);
-  if (filters.datePeriod) params.set("datePeriod", filters.datePeriod);
   if (page > 1) params.set("page", String(page));
   return params;
 }
 
-/** How many filters of the form are applied (the period counts once). */
+/** How many filters of the form are applied (the period and the items of the date tree count once). */
 export function postShipmentFilterCount(filters: PostShipmentFilters): number {
   const keys = new Set(filterParams(filters).keys());
-  if (keys.has("dateFrom") && keys.has("dateTo")) keys.delete("dateTo");
-  return keys.size;
+  const before = keys.size;
+  for (const key of ["dateFrom", "dateTo", "dateItems"]) keys.delete(key);
+  return keys.size + (keys.size < before ? 1 : 0);
 }
 
 /** Targets of the BI, the same the API returns in the summary: LT Clearance up to 7 days and SLA TXT up to 20 are green. */
@@ -195,4 +220,9 @@ export type PostShipmentLine = {
   channel: string | null; channelKey: PostShipmentChannel; referenceDate: string;
 };
 export type PostShipmentLinesPage = { page: number; pageSize: number; totalCount: number; lines: PostShipmentLine[] };
-export type PostShipmentFilterOptions = { modes: string[]; importers: string[] };
+/**
+ * The options of the form: the lists and the dates that exist in the IPs the other fields leave. The statuses and priorities
+ * are the categories of the charts that still have an IP.
+ */
+export type PostShipmentFilterOptions = { modes: string[]; importers: string[]; statuses: PostShipmentStatus[];
+  priorities: PostShipmentPriority[]; dates: DateOption[] };

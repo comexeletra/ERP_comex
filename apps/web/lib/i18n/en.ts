@@ -1942,6 +1942,7 @@ export const en: Messages = {
       label: "Post-shipment dashboard",
       loading: "Loading the dashboard…",
       loadFailed: "Could not load the post-shipment dashboard.",
+      optionsFailed: "The filter options could not be loaded; the lists only show what is already chosen.",
       filtersLabel: "Dashboard filters",
       allOption: "All",
       ipNumber: "IP",

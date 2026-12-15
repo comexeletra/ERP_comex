@@ -7,7 +7,8 @@ import { zhCN } from "../lib/i18n/zh-CN.ts";
 import { atLeastTone, atMostTone, changeTone, emptyPostShipmentFilters, formatAverageDays, formatChange, formatContainers,
   formatMonth, formatShareOf, parsePostShipmentFilters, postShipmentChannelColors, postShipmentChannels,
   postShipmentFilterCount, postShipmentLinesQuery, postShipmentPriorities, postShipmentStatusColors, postShipmentStatuses,
-  postShipmentFilterBody, postShipmentSlaTxtTarget, postShipmentSummaryQuery, postShipmentUrlQuery } from "../lib/post-shipment-dashboard.ts";
+  postShipmentFilterBody, postShipmentOptionsQuery, postShipmentSlaTxtTarget, postShipmentSummaryQuery,
+  postShipmentUrlQuery } from "../lib/post-shipment-dashboard.ts";
 import { preShipmentStatusColors } from "../lib/pre-shipment-dashboard.ts";
 import { choosableColumns, columnsBody } from "../lib/export-columns.ts";
 
@@ -19,7 +20,7 @@ const [dashboard, charts, reports, page, styles] = await Promise.all([read("comp
 test("a link keeps the filters and the chart selections; invalid values are left out", () => {
   const filters = parsePostShipmentFilters(new URLSearchParams("status=ENTREGUE&status=OUTRO&status=DESEMBARA%C3%87O"
     + "&channel=none&channel=blue&channel=green&priority=normal&priority=high&clearance=onWater&modes=%20SEA%20&modes=SEA"
-    + "&ipNumber=015B&dateFrom=2026-01-01&dateTo=31/01/2026&datePeriod=month:0:0"));
+    + "&ipNumber=015B&dateFrom=2026-01-01&dateTo=31/01/2026&datePeriod=month:0:0&dateItems=2026-03&dateItems=2026-13&dateItems=2026-04-10"));
   // Categories in the order of the charts, whatever the order of the link.
   assert.deepEqual(filters.status, ["DESEMBARAÇO", "ENTREGUE"]);
   assert.deepEqual(filters.channel, ["green", "none"]);
@@ -27,24 +28,53 @@ test("a link keeps the filters and the chart selections; invalid values are left
   assert.deepEqual(filters.clearance, ["onWater"]);
   assert.deepEqual(filters.modes, ["SEA"]);
   assert.equal(filters.ipNumber, "015B");
-  assert.deepEqual([filters.dateFrom, filters.dateTo, filters.datePeriod], ["2026-01-01", "", "month:0:0"]);
+  // The relative period of an older link is ignored; the items of the date tree are year, month or day prefixes.
+  assert.deepEqual([filters.dateFrom, filters.dateTo, filters.dateItems], ["2026-01-01", "", ["2026-03", "2026-04-10"]]);
+  assert.equal("datePeriod" in filters, false);
+  assert.equal(parsePostShipmentFilters(new URLSearchParams("dateItems=")).dateItems?.length, 0);
+  assert.equal(parsePostShipmentFilters(new URLSearchParams("dateFrom=2026-01-01")).dateItems, null);
   assert.deepEqual(parsePostShipmentFilters(new URLSearchParams()), emptyPostShipmentFilters);
 });
 
-test("the API query repeats a list key per value and leaves out empty fields and the relative period", () => {
+test("the API query repeats a list key per value and leaves out empty fields", () => {
   const filters = { ...emptyPostShipmentFilters, status: ["ENTREGUE", "AGUARDANDO PRODUÇÃO"], importers: ["FOR", " ", "FOR"],
-    ipNumber: "  015B ", dateFrom: "2026-01-01", dateTo: "2026-01-31", datePeriod: "month:0:0" };
+    ipNumber: "  015B ", dateFrom: "2026-01-01", dateTo: "2026-01-31" };
   assert.equal(postShipmentSummaryQuery(filters).toString(),
     "status=AGUARDANDO+PRODU%C3%87%C3%83O&status=ENTREGUE&importers=FOR&ipNumber=015B&dateFrom=2026-01-01&dateTo=2026-01-31");
   const lines = postShipmentLinesQuery(filters, 2, 50);
-  assert.deepEqual([lines.get("page"), lines.get("pageSize"), lines.get("datePeriod")], ["2", "50", null]);
+  assert.deepEqual([lines.get("page"), lines.get("pageSize")], ["2", "50"]);
   const url = postShipmentUrlQuery(filters, 1);
-  assert.equal(url.get("datePeriod"), "month:0:0");
+  assert.equal(url.has("datePeriod"), false);
   assert.equal(url.has("page"), false);
   assert.equal(postShipmentUrlQuery(filters, 3).get("page"), "3");
   assert.equal(postShipmentFilterCount(emptyPostShipmentFilters), 0);
   assert.equal(postShipmentFilterCount({ ...emptyPostShipmentFilters, modes: ["SEA", "AIR"], dateFrom: "2026-01-01",
     dateTo: "2026-01-31" }), 2);
+  // The period and the items of the date tree are one filter of the form.
+  assert.equal(postShipmentFilterCount({ ...emptyPostShipmentFilters, dateFrom: "2026-01-01", dateItems: ["2026-01"] }), 1);
+  assert.equal(postShipmentFilterCount({ ...emptyPostShipmentFilters, dateItems: [] }), 1);
+});
+
+test("the items of the date tree go in the query as repeated keys, and none chosen is an empty key", () => {
+  const some = { ...emptyPostShipmentFilters, dateItems: ["2026-03", "2026-04-10"] };
+  assert.equal(postShipmentSummaryQuery(some).toString(), "dateItems=2026-03&dateItems=2026-04-10");
+  assert.equal(postShipmentUrlQuery(some, 1).toString(), "dateItems=2026-03&dateItems=2026-04-10");
+  assert.equal(postShipmentSummaryQuery({ ...emptyPostShipmentFilters, dateItems: [] }).toString(), "dateItems=");
+  assert.equal(postShipmentSummaryQuery(emptyPostShipmentFilters).has("dateItems"), false);
+  // What a link keeps is what the screen reads back, empty selection included.
+  for (const dateItems of [["2026-03", "2026-04-10"], [], null]) {
+    const filters = { ...emptyPostShipmentFilters, dateItems };
+    assert.deepEqual(parsePostShipmentFilters(postShipmentUrlQuery(filters, 1)).dateItems, dateItems);
+  }
+});
+
+test("one request asks for the options of every list and of the date, with the fields of the form only", () => {
+  const filters = { ...emptyPostShipmentFilters, status: ["ENTREGUE"], priority: ["normal"], importers: ["FOR"], modes: ["SEA"],
+    ipNumber: " 015 ", dateFrom: "2026-01-01", dateItems: ["2026-03"], channel: ["green"], clearance: ["onWater"] };
+  // The chart selections that are not fields of the form (channel, clearance) do not narrow the lists.
+  assert.equal(postShipmentOptionsQuery(filters).toString(),
+    "status=ENTREGUE&priority=normal&importers=FOR&modes=SEA&ipNumber=015&dateFrom=2026-01-01&dateItems=2026-03");
+  assert.equal(postShipmentOptionsQuery(emptyPostShipmentFilters).toString(), "");
 });
 
 test("the targets colour the numbers: green within, red outside, and a falling lead time is good", () => {
@@ -147,11 +177,27 @@ test("the export offers the columns of the table, in its order, with the IP alwa
 
 test("the export sends the filters and the chart selections of the table as the API body", () => {
   assert.deepEqual(postShipmentFilterBody({ ...emptyPostShipmentFilters, status: ["ENTREGUE", "DESEMBARAÇO"],
-    clearance: ["onWater"], modes: [" SEA ", "SEA"], ipNumber: " 015 ", datePeriod: "month:0:0" }),
-  { status: ["DESEMBARAÇO", "ENTREGUE"], clearance: ["onWater"], modes: ["SEA"], ipNumber: "015" });
+    clearance: ["onWater"], modes: [" SEA ", "SEA"], ipNumber: " 015 ", dateItems: ["2026-03"] }),
+  { status: ["DESEMBARAÇO", "ENTREGUE"], clearance: ["onWater"], modes: ["SEA"], ipNumber: "015", dateItems: ["2026-03"] });
+  // The export keeps no item chosen as an empty list, so it writes the same IPs as the table.
+  assert.deepEqual(postShipmentFilterBody({ ...emptyPostShipmentFilters, dateItems: [] }), { dateItems: [] });
   assert.deepEqual(postShipmentFilterBody(emptyPostShipmentFilters), {});
   assert.match(dashboard, /runExport\("\/api\/v1\/exports\/post-shipment", \{ \.\.\.postShipmentFilterBody\(applied\), \.\.\.columns \}\)/u);
   assert.match(dashboard, /<ExportColumnsDialog context="post-shipment"/u);
   assert.match(dashboard, /useExcelExport\("pos-embarque"\)/u);
   for (const m of [ptBR, en, zhCN]) assert.ok(m.reports.postDashboard.export);
+});
+
+test("the date is the tree of Year > Month > Day, and the lists follow the other fields with one request", () => {
+  assert.match(dashboard, /import DateTreeFilter from "\.\/DateTreeFilter"/u);
+  assert.match(dashboard, /<DateTreeFilter ariaLabel=\{p\.date\}/u);
+  assert.doesNotMatch(dashboard, /DateRangeFilter|dateRangePresets|resolveDateRange|formatRelativeSpec|datePeriod/u);
+  // The options come from the form being edited, after the clicks stop, in one request that the next one cancels.
+  assert.match(dashboard, /useDebouncedValue\(postShipmentOptionsQuery\(draft\)\.toString\(\), fetchDelayMs\)/u);
+  assert.match(dashboard, /apiFetch\(`\/api\/v1\/reports\/post-shipment\/filter-options\?\$\{optionsQuery\}`, \{ signal: controller\.signal \}\)/u);
+  assert.equal([...dashboard.matchAll(/filter-options/gu)].length, 1);
+  assert.match(dashboard, /return \(\) => controller\.abort\(\)/u);
+  // Without the new lists (a failed request) the fields keep the values already chosen and say so.
+  assert.match(dashboard, /optionsFailed/u);
+  for (const m of [ptBR, en, zhCN]) assert.ok(m.reports.postDashboard.optionsFailed.length > 10);
 });

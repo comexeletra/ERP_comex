@@ -1945,6 +1945,7 @@ export const ptBR = {
       label: "Painel de Pós Embarque",
       loading: "Carregando o painel…",
       loadFailed: "Não foi possível carregar o painel de Pós Embarque.",
+      optionsFailed: "Não foi possível carregar as opções dos filtros; as listas mostram só o que já está escolhido.",
       filtersLabel: "Filtros do painel",
       allOption: "Todos",
       ipNumber: "IP",

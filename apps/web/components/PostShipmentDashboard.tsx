@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch, readApiJson } from "../lib/api";
-import { dateRangeValue, formatRelativeSpec, resolveDateRange, type DateRangeValue } from "../lib/date-range";
+import type { DateItemsFilter } from "../lib/date-tree";
 import { e2eToday, formatE2eDate } from "../lib/e2e-analysis";
 import { statusLabel } from "../lib/i18n/labels";
 import { effectiveSelection } from "../lib/multi-select";
 import { atMostTone, emptyPostShipmentFilters, formatContainers, formatIps, parsePostShipmentFilters, postShipmentFilterBody, postShipmentFilterCount,
-  postShipmentLeadTimeTarget, postShipmentLinesQuery, postShipmentPriorities, postShipmentSlaTxtTarget, postShipmentStatusColors, postShipmentStatuses, postShipmentSummaryQuery,
-  postShipmentUrlQuery, type PostShipmentChannel, type PostShipmentFilterOptions, type PostShipmentFilters,
+  postShipmentLeadTimeTarget, postShipmentLinesQuery, postShipmentOptionsQuery, postShipmentPriorities, postShipmentSlaTxtTarget,
+  postShipmentStatusColors, postShipmentStatuses, postShipmentSummaryQuery, postShipmentUrlQuery, type PostShipmentChannel, type PostShipmentFilterOptions, type PostShipmentFilters,
   type PostShipmentLine, type PostShipmentLinesPage, type PostShipmentPriority, type PostShipmentStatus,
   type PostShipmentSummary } from "../lib/post-shipment-dashboard";
 import { nextChartSelection } from "../lib/purchase-order-lines";
 import type { SearchableOption } from "../lib/searchable-options";
 import { fetchRetryingTransient } from "../lib/transient-retry";
 import ClearanceEstimates from "./ClearanceEstimates";
-import DateRangeFilter from "./DateRangeFilter";
+import DateTreeFilter from "./DateTreeFilter";
 import E2eCollapsible from "./E2eCollapsible";
 import ExportColumnsDialog from "./ExportColumnsDialog";
 import { getMessages, useI18n } from "./I18nProvider";
@@ -33,12 +33,11 @@ const textOptions = (values: string[] | undefined): SearchableOption[] => (value
 /** A result kept with the query it answers, so a newer query shows as loading without clearing the screen. */
 type Loaded<T> = { query: string; data?: T; error?: string };
 
-/** The date fields of a period: its dates from today, and the relative period kept in the URL. */
-function dateFields(value: DateRangeValue, today: string): Pick<PostShipmentFilters, "dateFrom" | "dateTo" | "datePeriod"> {
-  const { from, to } = resolveDateRange(value, today);
-  return { dateFrom: from, dateTo: to, datePeriod: value.kind === "relative" ? formatRelativeSpec(value.range, value.excludeOpen) : "" };
-}
-const dateValue = (filters: PostShipmentFilters) => dateRangeValue(filters.datePeriod, filters.dateFrom, filters.dateTo);
+/** The date filter of the form as the tree reads it, and the date fields of what the tree applies. */
+const dateValue = (filters: PostShipmentFilters): DateItemsFilter => ({ ...filters.dateFrom ? { from: filters.dateFrom } : {},
+  ...filters.dateTo ? { to: filters.dateTo } : {}, ...filters.dateItems ? { dates: filters.dateItems } : {} });
+const dateFields = (value: DateItemsFilter): Pick<PostShipmentFilters, "dateFrom" | "dateTo" | "dateItems"> =>
+  ({ dateFrom: value.from ?? "", dateTo: value.to ?? "", dateItems: value.dates ?? null });
 
 /** GET with the retries of a transient failure; the result is set only while the request is current. */
 function useLoaded<T>(path: string, query: string): Loaded<T> | undefined {
@@ -110,8 +109,9 @@ function LineRow({ line }: { line: PostShipmentLine }) {
 
 /**
  * The post-shipment dashboard (the BI "Pós Embarque" metrics, one line per IP): the filter form, the number cards,
- * the table of the IPs and then the charts. The form waits for Apply; the period and the chart clicks apply at once. The API is
- * called once the choices stop for a moment, and the last summary stays on screen while a new one loads.
+ * the table of the IPs and then the charts. The form waits for Apply; the date and the chart clicks apply at once. The API is
+ * called once the choices stop for a moment, and the last summary stays on screen while a new one loads. The lists and the
+ * date follow the other fields of the form, as in a spreadsheet: one request for all of them, also before Apply.
  */
 export default function PostShipmentDashboard({ initialQuery }: { initialQuery: string }) {
   const { m, locale } = useI18n();
@@ -122,14 +122,13 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
     const query = new URLSearchParams(initialQuery);
     const filters = parsePostShipmentFilters(query);
     const requestedPage = Number(query.get("page"));
-    // A relative period from a link counts from today, not from the day the link was made.
-    return { filters: { ...filters, ...dateFields(dateValue(filters), e2eToday()) },
-      page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1 };
+    return { filters, page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1 };
   });
   const [draft, setDraft] = useState(initial.filters);
   const [applied, setApplied] = useState(initial.filters);
   const [page, setPage] = useState(initial.page);
   const [options, setOptions] = useState<PostShipmentFilterOptions>();
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const { exporting, exportStatus, exportError, runExport } = useExcelExport("pos-embarque");
   const [choosingColumns, setChoosingColumns] = useState(false);
   const summaryQuery = useDebouncedValue(postShipmentSummaryQuery(applied).toString(), fetchDelayMs);
@@ -139,15 +138,17 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
   const summary = summaryLoaded?.data;
   const lines = linesLoaded?.query === linesQuery ? linesLoaded : undefined;
 
-  // The options do not depend on the filters: loaded once. Without them the fields keep only the chosen values.
+  // The options follow the form being edited: one request for every list and the date, once the clicks stop, which the next
+  // one cancels. The lists already on screen stay until the new ones arrive; without any, the fields keep the chosen values.
+  const optionsQuery = useDebouncedValue(postShipmentOptionsQuery(draft).toString(), fetchDelayMs);
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/api/v1/reports/post-shipment/filter-options", { signal: controller.signal })
+    apiFetch(`/api/v1/reports/post-shipment/filter-options?${optionsQuery}`, { signal: controller.signal })
       .then(response => readApiJson<PostShipmentFilterOptions>(response))
-      .then(data => { if (!controller.signal.aborted) setOptions(data); })
-      .catch(() => undefined);
+      .then(data => { if (!controller.signal.aborted) { setOptions(data); setOptionsFailed(false); } })
+      .catch(() => { if (!controller.signal.aborted) setOptionsFailed(true); });
     return () => controller.abort();
-  }, []);
+  }, [optionsQuery]);
 
   function apply(filters: PostShipmentFilters, nextPage = 1) {
     setApplied(filters); setPage(nextPage);
@@ -156,8 +157,8 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
   }
   // Every value of a list checked is the same as none, so the URL and the API stay short.
   function effective(filters: PostShipmentFilters): PostShipmentFilters {
-    return { ...filters, status: effectiveSelection(filters.status, postShipmentStatuses) as PostShipmentStatus[],
-      priority: effectiveSelection(filters.priority, postShipmentPriorities) as PostShipmentPriority[],
+    return { ...filters, status: effectiveSelection(filters.status, statusChoices) as PostShipmentStatus[],
+      priority: effectiveSelection(filters.priority, priorityChoices) as PostShipmentPriority[],
       importers: effectiveSelection(filters.importers, options?.importers ?? []),
       modes: effectiveSelection(filters.modes, options?.modes ?? []) };
   }
@@ -167,9 +168,9 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
     setDraft(filters); apply(filters);
   }
   function clear() { setDraft(emptyPostShipmentFilters); apply(emptyPostShipmentFilters); }
-  // The period picker has its own Apply, so its choice applies at once, keeping the other fields being edited.
-  function applyDate(value: DateRangeValue) {
-    const fields = dateFields(value, today);
+  // The date tree has its own Apply, so its choice applies at once, keeping the other fields being edited.
+  function applyDate(value: DateItemsFilter) {
+    const fields = dateFields(value);
     setDraft({ ...draft, ...fields }); apply({ ...applied, ...fields });
   }
   // Chart clicks as in Power BI: a click keeps one category, Ctrl+click adds or removes it. Status and priority are
@@ -185,8 +186,13 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
   function toggleOnWater() { apply({ ...applied, clearance: onWaterSelected ? [] : ["onWater"] }); }
 
   const all = p.allOption;
-  const statusOptions: SearchableOption[] = postShipmentStatuses.map(status => ({ value: status, label: statusLabel(m, status) }));
-  const priorityOptions: SearchableOption[] = postShipmentPriorities.map(priority => ({ value: priority, label: p.priorities[priority] }));
+  // Only the categories that still have an IP, and the ones already chosen so that they can be unticked.
+  const statusChoices = options ? postShipmentStatuses.filter(status => options.statuses.includes(status) || draft.status.includes(status))
+    : postShipmentStatuses;
+  const priorityChoices = options ? postShipmentPriorities.filter(priority => options.priorities.includes(priority) || draft.priority.includes(priority))
+    : postShipmentPriorities;
+  const statusOptions: SearchableOption[] = statusChoices.map(status => ({ value: status, label: statusLabel(m, status) }));
+  const priorityOptions: SearchableOption[] = priorityChoices.map(priority => ({ value: priority, label: p.priorities[priority] }));
   const list = (key: "importers" | "modes", label: string, values: string[] | undefined) =>
     <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]} options={textOptions(values)}
       onChange={next => setDraft({ ...draft, [key]: next })} /></label>;
@@ -204,7 +210,9 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
           onChange={next => setDraft({ ...draft, status: next as PostShipmentStatus[] })} /></label>
         <label>{p.priority}<MultiSelectFilter ariaLabel={p.priority} allLabel={all} values={draft.priority} options={priorityOptions}
           onChange={next => setDraft({ ...draft, priority: next as PostShipmentPriority[] })} /></label>
-        <label>{p.date}<DateRangeFilter ariaLabel={p.date} today={today} value={dateValue(draft)} onApply={applyDate} /></label>
+        <label>{p.date}<DateTreeFilter ariaLabel={p.date} today={today} value={dateValue(draft)} options={options?.dates}
+          onApply={applyDate} /></label>
+        {optionsFailed && <p className="notice warning dashboard-filter-notice" role="status">{p.optionsFailed}</p>}
         <div className="button-row product-lines-filter-actions"><button className="button" type="submit">{p.apply}</button>
           <button className="button secondary" type="button" onClick={clear}>{p.clear}</button></div>
       </form>
