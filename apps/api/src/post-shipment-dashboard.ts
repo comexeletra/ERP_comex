@@ -2,8 +2,10 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Pool } from "pg";
 import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
+import { dateItemsParam, startsWithAny } from "./date-items.js";
 import { shipmentDates, todayInBrasilia } from "./followup-calculations.js";
 import { decimalQuantity, E2E_CALCULATION_CONCURRENCY, scaledQuantity, shipmentStatusSql } from "./shipment-lines.js";
+import { createSharedCache } from "./shared-cache.js";
 import { createWorkGate, WorkCancelledError, type WorkGate } from "./work-gate.js";
 
 /**
@@ -133,6 +135,8 @@ export const postShipmentQuery = z.object({
   priority: valueList(z.enum(POST_SHIPMENT_PRIORITIES)), clearance: valueList(z.enum(POST_SHIPMENT_CLEARANCE_TYPES)),
   importers: textList(120), modes: textList(40), ipNumber: optionalText(80),
   dateFrom: z.iso.date().optional(), dateTo: z.iso.date().optional(),
+  // Year, month or day prefixes ticked in the date tree, added to De/Até; present and empty keeps no IP.
+  dateItems: dateItemsParam,
 });
 export type PostShipmentFilters = z.infer<typeof postShipmentQuery>;
 type Selection = "status" | "channel" | "priority" | "clearance";
@@ -142,8 +146,9 @@ const linesQuery = postShipmentQuery.extend({
   pageSize: z.coerce.number().int().min(1).max(200).default(50),
 }).strict();
 
-const inPeriod = (ip: PostShipmentIp, { dateFrom, dateTo }: Pick<PostShipmentFilters, "dateFrom" | "dateTo">) =>
-  (!dateFrom || ip.referenceDate >= dateFrom) && (!dateTo || ip.referenceDate <= dateTo);
+const inPeriod = (ip: PostShipmentIp, { dateFrom, dateTo, dateItems }: Pick<PostShipmentFilters, "dateFrom" | "dateTo" | "dateItems">) =>
+  (!dateFrom || ip.referenceDate >= dateFrom) && (!dateTo || ip.referenceDate <= dateTo)
+  && (dateItems === undefined || startsWithAny(ip.referenceDate, dateItems));
 
 /**
  * The IPs of the period and of every chart selection, except those `ignored`: a chart ignores its own selection
@@ -282,19 +287,53 @@ export async function queryPostShipmentLines(pool: Pool, scopes: readonly string
   return { totalCount: lines.length, lines: lines.slice(offset, offset + limit) };
 }
 
-const filterOptionsSql = `SELECT
-    coalesce(array_agg(DISTINCT upper(btrim(p.transport_mode))) FILTER (WHERE nullif(btrim(p.transport_mode), '') IS NOT NULL), '{}') AS option_modes,
-    coalesce(array_agg(DISTINCT btrim(p.importer)) FILTER (WHERE nullif(btrim(p.importer), '') IS NOT NULL), '{}') AS option_importers
-  FROM imports.import_process AS p
-  WHERE p.importer = ANY($1::text[]) AND p.record_status <> 'DELETED'`;
+const sorted = (values: Iterable<string>) =>
+  [...values].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
 
-const sorted = (values: string[] | null | undefined) =>
-  [...(values ?? [])].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
+/** The fields of the form that follow each other: the lists, the IP search and the date. Chart selections do not. */
+export const postShipmentOptionsQuery = postShipmentQuery.pick({ status: true, priority: true, importers: true, modes: true,
+  ipNumber: true, dateFrom: true, dateTo: true, dateItems: true }).strict();
+export type PostShipmentOptionFilters = z.infer<typeof postShipmentOptionsQuery>;
 
-export async function queryPostShipmentFilterOptions(pool: Pool, scopes: readonly string[]) {
-  const row = (await pool.query<{ option_modes: string[] | null; option_importers: string[] | null }>(filterOptionsSql, [scopes])).rows[0];
-  return { modes: sorted(row?.option_modes), importers: sorted(row?.option_importers) };
+const lower = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
+
+/**
+ * The options of the lists and of the date tree, as in a spreadsheet: each field only has the values of the IPs that pass the
+ * other fields. Its own choice does not narrow it, so it can be widened; the own De/Até of the date does, because the tree only
+ * lists the dates inside it. Importers and modes compare as the query does (ignoring case and outer spaces).
+ */
+export function postShipmentFilterOptions(ips: readonly PostShipmentIp[], filters: PostShipmentOptionFilters) {
+  const importers = new Set((filters.importers ?? []).map(lower));
+  const modes = new Set((filters.modes ?? []).map(lower));
+  const needle = lower(filters.ipNumber);
+  const keep = (ip: PostShipmentIp, skip: "importers" | "modes" | "status" | "priority" | "dateItems") =>
+    (skip === "importers" || !importers.size || importers.has(lower(ip.importer)))
+    && (skip === "modes" || !modes.size || modes.has(lower(ip.mode)))
+    && (skip === "status" || !filters.status?.length || filters.status.includes(ip.status))
+    && (skip === "priority" || !filters.priority?.length || filters.priority.includes(ip.priorityKey))
+    && (!needle || lower(ip.ipNumber).includes(needle))
+    && inPeriod(ip, skip === "dateItems" ? { dateFrom: filters.dateFrom, dateTo: filters.dateTo } : filters);
+  const values = (skip: Parameters<typeof keep>[1], valueOf: (ip: PostShipmentIp) => string | null) => {
+    const found = new Set<string>();
+    for (const ip of ips) { const value = keep(ip, skip) ? valueOf(ip) : null; if (value) found.add(value); }
+    return found;
+  };
+  const statuses = values("status", ip => ip.status);
+  const priorities = values("priority", ip => ip.priorityKey);
+  const days = new Map<string, number>();
+  for (const ip of ips) if (keep(ip, "dateItems")) days.set(ip.referenceDate, (days.get(ip.referenceDate) ?? 0) + 1);
+  return {
+    importers: sorted(values("importers", ip => ip.importer?.trim() ?? null)),
+    modes: sorted(values("modes", ip => ip.mode?.toUpperCase() ?? null)),
+    statuses: POST_SHIPMENT_STATUSES.filter(status => statuses.has(status)),
+    priorities: POST_SHIPMENT_PRIORITIES.filter(priority => priorities.has(priority)),
+    dates: [...days].sort(([left], [right]) => left.localeCompare(right)).map(([value, rowCount]) => ({ value, rowCount })),
+  };
 }
+
+/** How long the IPs read for the lists are reused, and how many scopes are kept (memory is shared with the API). */
+const OPTIONS_CACHE_MS = 15_000;
+const OPTIONS_CACHE_ENTRIES = 4;
 
 function invalidQuery(request: FastifyRequest, reply: FastifyReply, error: z.ZodError) {
   return reply.code(400).send({ type: "about:blank", title: "Parâmetros inválidos", status: 400,
@@ -322,6 +361,9 @@ function clientGone(reply: FastifyReply): AbortSignal {
 export async function registerPostShipmentDashboardRoutes(app: FastifyInstance, pool: Pool,
   gate: WorkGate = createWorkGate(E2E_CALCULATION_CONCURRENCY)): Promise<void> {
   const scopesOf = (request: FastifyRequest) => request.authorizationContext?.importerScopes ?? [];
+  // The lists follow each other, so the screen asks again at each filter: every IP of the user's importers is read once for a
+  // few seconds and the lists of each request are cut from it in memory. Requests of the same scope share one reading.
+  const readIps = createSharedCache<PostShipmentIp[]>({ ttlMs: OPTIONS_CACHE_MS, maxEntries: OPTIONS_CACHE_ENTRIES });
 
   app.get("/api/v1/reports/post-shipment/summary", { config: permissionConfig("processes.read") }, async (request, reply) => {
     const parsed = postShipmentQuery.strict().safeParse(request.query);
@@ -355,8 +397,19 @@ export async function registerPostShipmentDashboardRoutes(app: FastifyInstance, 
 
   app.get("/api/v1/reports/post-shipment/filter-options", { config: permissionConfig("processes.read") },
     async (request, reply) => {
-      const result = await queryPostShipmentFilterOptions(pool, scopesOf(request));
+      const parsed = postShipmentOptionsQuery.safeParse(request.query);
+      if (!parsed.success) return invalidQuery(request, reply, parsed.error);
+      const scopes = scopesOf(request);
+      const today = todayInBrasilia();
+      let ips;
+      try {
+        ips = await readIps.get(JSON.stringify([today, [...new Set(scopes)].sort()]),
+          signal => gate.run(() => queryIps(pool, scopes, { ipNumber: undefined }, today), signal), clientGone(reply));
+      } catch (error) {
+        if (error instanceof WorkCancelledError) return cancelled(request, reply);
+        throw error;
+      }
       reply.header("Cache-Control", "no-store");
-      return result;
+      return postShipmentFilterOptions(ips, parsed.data);
     });
 }

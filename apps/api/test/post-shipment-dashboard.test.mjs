@@ -4,8 +4,8 @@ import Fastify from "fastify";
 import { z } from "zod";
 import { registerAuthorization } from "../dist/authorization.js";
 import { channelKey, clearanceType, ltDocTarget, POST_SHIPMENT_CHANNELS, POST_SHIPMENT_CLEARANCE_TYPES,
-  POST_SHIPMENT_STATUSES, postShipmentIp, postShipmentMonths, postShipmentQuery, registerPostShipmentDashboardRoutes,
-  selectPostShipmentLines, summarizePostShipment } from "../dist/post-shipment-dashboard.js";
+  POST_SHIPMENT_STATUSES, postShipmentFilterOptions, postShipmentIp, postShipmentMonths, postShipmentQuery,
+  registerPostShipmentDashboardRoutes, selectPostShipmentLines, summarizePostShipment } from "../dist/post-shipment-dashboard.js";
 import { createWorkGate } from "../dist/work-gate.js";
 
 const actorId = "00000000-0000-4000-8000-000000000001";
@@ -203,9 +203,9 @@ test("the table follows every filter and selection, in the order of the flow, th
     ["A", "B", "C"]);
 });
 
-async function dashboardApp(t, { gate } = {}) {
+async function dashboardApp(t, { gate, rows: given } = {}) {
   const queries = [];
-  const rows = [
+  const rows = given ?? [
     ipRow({ ip_number: "015B/2026", status: "DESEMBARAÇO", arrival_date: "2026-08-11", documents_ok_date: "2026-08-12" }),
     ipRow({ ip_number: "061E/2025", status: "ENTREGUE", arrival_date: "2026-01-20", delivery_date: "2026-02-26" }),
   ];
@@ -299,12 +299,101 @@ test("the routes require the permission to read IPs", async t => {
   }
 });
 
-test("the filter options list the sorted modes and importers of the user's IPs", async t => {
+/** IPs with different importers, modes, statuses, priorities and reference dates, for the lists that follow each other. */
+const optionRows = () => [
+  ipRow({ ip_number: "A", importer: "FOR", transport_mode: "SEA", status: "ENTREGUE", delivery_date: "2026-01-15", priority: "ALTA" }),
+  ipRow({ ip_number: "B", importer: "ELETRA MATRIZ", transport_mode: "AIR", status: "ENTREGUE", delivery_date: "2026-02-10" }),
+  ipRow({ ip_number: "C", importer: "FOR", transport_mode: "air", status: "AGUARDANDO EMBARQUE" }),
+  ipRow({ ip_number: "D", importer: "FOR", transport_mode: null, status: "DESEMBARAÇO", arrival_date: "2026-10-01" }),
+];
+const optionIps = () => optionRows().map(row => postShipmentIp(row, today));
+const dates = (options) => options.dates.map(({ value, rowCount }) => `${value}:${rowCount}`);
+
+test("each list only has the values left by the filters of the other fields", () => {
+  const ips = optionIps();
+  const all = postShipmentFilterOptions(ips, {});
+  assert.deepEqual(all.importers, ["ELETRA MATRIZ", "FOR"]);
+  assert.deepEqual(all.modes, ["AIR", "SEA"]);
+  assert.deepEqual(all.statuses, ["AGUARDANDO EMBARQUE", "DESEMBARAÇO", "ENTREGUE"]);
+  assert.deepEqual(all.priorities, ["priority", "normal"]);
+  assert.deepEqual(dates(all), ["2026-01-15:1", "2026-02-10:1", "2026-11-06:2"]);
+
+  // The own filter of a list does not narrow it, so the choice can be widened; the other lists follow it.
+  const sea = postShipmentFilterOptions(ips, { modes: ["sea"] });
+  assert.deepEqual(sea.modes, ["AIR", "SEA"]);
+  assert.deepEqual([sea.importers, sea.statuses, sea.priorities], [["FOR"], ["ENTREGUE"], ["priority"]]);
+  assert.deepEqual(dates(sea), ["2026-01-15:1"]);
+
+  const matriz = postShipmentFilterOptions(ips, { importers: ["ELETRA MATRIZ"], status: ["ENTREGUE"] });
+  // Each list ignores its own filter: the importers follow the status, the modes both, the statuses follow the importer.
+  assert.deepEqual([matriz.importers, matriz.modes, matriz.statuses], [["ELETRA MATRIZ", "FOR"], ["AIR"], ["ENTREGUE"]]);
+  assert.deepEqual(postShipmentFilterOptions(ips, { ipNumber: "b" }).importers, ["ELETRA MATRIZ"]);
+});
+
+test("the date list follows its own De/Até but not its own items, and the other lists follow both", () => {
+  const ips = optionIps();
+  const month = postShipmentFilterOptions(ips, { dateItems: ["2026-01"] });
+  assert.deepEqual(dates(month), ["2026-01-15:1", "2026-02-10:1", "2026-11-06:2"]);
+  assert.deepEqual([month.importers, month.modes, month.statuses], [["FOR"], ["SEA"], ["ENTREGUE"]]);
+  const period = postShipmentFilterOptions(ips, { dateFrom: "2026-02-01", dateItems: ["2026-02"] });
+  assert.deepEqual(dates(period), ["2026-02-10:1", "2026-11-06:2"]);
+  assert.deepEqual(period.importers, ["ELETRA MATRIZ"]);
+  // No item chosen is a filter that keeps nothing.
+  assert.deepEqual(postShipmentFilterOptions(ips, { dateItems: [] }).importers, []);
+});
+
+test("the date items keep the IPs whose reference date starts with a chosen year, month or day", () => {
+  const ips = optionIps();
+  const total = items => summarizePostShipment(ips, { dateItems: items }, today).totalIps;
+  assert.equal(total(["2026"]), 4);
+  assert.equal(total(["2026-01"]), 1);
+  assert.equal(total(["2026-01-15", "2026-02-10"]), 2);
+  assert.equal(total(["2026-11-06"]), 2);
+  assert.equal(total([]), 0);
+  assert.equal(summarizePostShipment(ips, { dateItems: ["2026-02"], dateFrom: "2026-03-01" }, today).totalIps, 0);
+  assert.deepEqual(selectPostShipmentLines(ips, { dateItems: ["2026-01"] }).map(line => line.ipNumber), ["A"]);
+});
+
+test("the options route follows the filters and reads the IPs of the scope once within the cache time", async t => {
+  const { app, queries } = await dashboardApp(t, { rows: optionRows() });
+  const first = await app.inject("/api/v1/reports/post-shipment/filter-options");
+  assert.equal(first.statusCode, 200, first.body);
+  assert.equal(first.headers["cache-control"], "no-store");
+  assert.deepEqual(first.json().importers, ["ELETRA MATRIZ", "FOR"]);
+  const narrowed = (await app.inject("/api/v1/reports/post-shipment/filter-options?modes=SEA&dateItems=2026-01")).json();
+  assert.deepEqual([narrowed.importers, narrowed.statuses], [["FOR"], ["ENTREGUE"]]);
+  assert.deepEqual(narrowed.dates, [{ value: "2026-01-15", rowCount: 1 }]);
+  // Both requests (and a third) were answered from one reading of the database, with no filter in the query.
+  await app.inject("/api/v1/reports/post-shipment/filter-options?importers=FOR&status=ENTREGUE&status=DESEMBARAÇO");
+  const reads = queries.filter(query => query.sql.includes("post_shipment_ip"));
+  assert.equal(reads.length, 1);
+  assert.deepEqual(reads[0].params, [["ELETRA MATRIZ"]]);
+});
+
+test("the options route refuses what is not a field of the form and an invalid date item", async t => {
   const { app, queries } = await dashboardApp(t);
-  const response = await app.inject("/api/v1/reports/post-shipment/filter-options");
-  assert.equal(response.statusCode, 200, response.body);
-  assert.deepEqual(response.json(), { modes: ["AIR", "SEA"], importers: ["ELETRA MATRIZ", "FOR"] });
-  assert.deepEqual(queries.find(query => query.sql.includes("option_modes")).params, [["ELETRA MATRIZ"]]);
+  for (const url of ["?channel=green", "?clearance=onWater", "?page=2", "?status=OUTRO", "?dateItems=2026-13",
+    "?dateItems=2026-02-30", "?dateItems=26", "?dateFrom=01/02/2026", "?other=1"]) {
+    const response = await app.inject(`/api/v1/reports/post-shipment/filter-options${url}`);
+    assert.equal(response.statusCode, 400, url);
+    assert.equal(response.json().code, "INVALID_QUERY");
+  }
+  const many = Array.from({ length: 201 }, (_, index) => `dateItems=2026-${String(index % 12 + 1).padStart(2, "0")}-${String(index % 28 + 1).padStart(2, "0")}`);
+  assert.equal((await app.inject(`/api/v1/reports/post-shipment/filter-options?${many.join("&")}`)).statusCode, 400);
+  assert.equal((await app.inject("/api/v1/reports/post-shipment/summary?dateItems=2026-13")).statusCode, 400);
+  assert.equal(queries.some(query => query.sql.includes("post_shipment_ip")), false);
+});
+
+test("the options wait in the shared gate and do not keep an error", async t => {
+  const gate = createWorkGate(1);
+  let release;
+  const blocker = gate.run(() => new Promise(resolve => { release = resolve; }));
+  const { app, queries } = await dashboardApp(t, { gate });
+  const pending = app.inject("/api/v1/reports/post-shipment/filter-options");
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(queries.some(query => query.sql.includes("post_shipment_ip")), false);
+  release(); await blocker;
+  assert.equal((await pending).statusCode, 200);
 });
 
 test("the summary and the table wait in the shared gate of the heavy calculations", async t => {
