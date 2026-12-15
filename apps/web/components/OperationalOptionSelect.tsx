@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useFollowAnchor } from "./useFollowAnchor";
 import { apiFetch } from "../lib/api";
 import type { ProductPriceReference } from "../lib/product-price-reference";
 import { getMessages, useI18n } from "./I18nProvider";
@@ -71,20 +72,17 @@ export function CatalogProductSelect({ value, fallbackName, products, onChange, 
     };
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     const closeOnResize = () => setOpen(false);
-    const closeOnPageScroll = (event: Event) => {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
-    };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
     window.addEventListener("resize", closeOnResize);
-    window.addEventListener("scroll", closeOnPageScroll, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
       window.removeEventListener("resize", closeOnResize);
-      window.removeEventListener("scroll", closeOnPageScroll, true);
     };
   }, [open]);
+
+  useFollowAnchor(open, pickerRef, menuRef, () => setOpen(false));
 
   return <div className="searchable-select" ref={pickerRef}>
     <input aria-haspopup="listbox" aria-expanded={open} aria-label={t.product} aria-required={required} autoComplete="off"

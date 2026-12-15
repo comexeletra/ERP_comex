@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useFollowAnchor } from "./useFollowAnchor";
 import { isIsoDate } from "../lib/date-range";
 import { buildDateTree, dateItemsFilter, dateItemsOf, dateTreeLabel, filterDateOptions, nodeState, selectedLeaves, toggleDateItems,
   withinPeriod, type DateItemsFilter, type DateNode, type DateOption } from "../lib/date-tree";
@@ -78,16 +79,15 @@ export default function DateTreeFilter({ value, options, today, ariaLabel, onApp
       if (!triggerRef.current?.contains(event.target as Node) && !panelRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnResize = () => setOpen(false);
-    const closeOnPageScroll = (event: Event) => { if (!panelRef.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", closeOutside);
     window.addEventListener("resize", closeOnResize);
-    window.addEventListener("scroll", closeOnPageScroll, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       window.removeEventListener("resize", closeOnResize);
-      window.removeEventListener("scroll", closeOnPageScroll, true);
     };
   }, [open]);
+
+  useFollowAnchor(open, triggerRef, panelRef, () => setOpen(false));
 
   function apply() {
     if (!valid) return;

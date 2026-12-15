@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useFollowAnchor } from "./useFollowAnchor";
 import { filterSearchableOptions, type SearchableOption } from "../lib/searchable-options";
 import { useI18n } from "./I18nProvider";
 
@@ -88,18 +89,15 @@ export function SearchableSelect({
       if (!pickerRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) closeMenu();
     };
     const closeOnResize = () => closeMenu();
-    const closeOnPageScroll = (event: Event) => {
-      if (!menuRef.current?.contains(event.target as Node)) closeMenu();
-    };
     document.addEventListener("pointerdown", closeOutside);
     window.addEventListener("resize", closeOnResize);
-    window.addEventListener("scroll", closeOnPageScroll, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       window.removeEventListener("resize", closeOnResize);
-      window.removeEventListener("scroll", closeOnPageScroll, true);
     };
   }, [open]);
+
+  useFollowAnchor(open, pickerRef, menuRef, closeMenu);
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") {

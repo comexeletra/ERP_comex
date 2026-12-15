@@ -24,7 +24,7 @@ export function columnFilterPosition(button: HTMLElement): FilterPosition {
 /**
  * Spreadsheet filter menu of one grid column: sort, text part and the list of values with their row counts, which
  * `valuesUrl` returns for the typed search. Changes stay in the draft until Apply; the menu closes on Escape, on the
- * backdrop, when the page scrolls and when the window resizes.
+ * backdrop and when the window resizes; it stays where it opened when the page scrolls (it is a dialog over a backdrop).
  */
 export default function ColumnFilterPopover({ column, header, position, filter, sort, valuesUrl, formatValue,
   onFilterChange, onSortChange, onClear, onApply, onClose }: {
@@ -60,18 +60,9 @@ export default function ColumnFilterPopover({ column, header, position, filter, 
   }, [url]);
 
   useEffect(() => {
-    const closeOnScroll = (event: Event) => {
-      const target = event.target;
-      if (target instanceof Node && popoverRef.current?.contains(target)) return;
-      onClose(false);
-    };
     const closeOnResize = () => onClose();
-    window.addEventListener("scroll", closeOnScroll, true);
     window.addEventListener("resize", closeOnResize);
-    return () => {
-      window.removeEventListener("scroll", closeOnScroll, true);
-      window.removeEventListener("resize", closeOnResize);
-    };
+    return () => window.removeEventListener("resize", closeOnResize);
   }, [onClose]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLElement>) {

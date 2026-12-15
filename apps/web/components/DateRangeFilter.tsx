@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useFollowAnchor } from "./useFollowAnchor";
 import { dateRangeLabel, dateRangePresets, dateRangeUnits, includesOpenPeriod, isIsoDate, presetOf, relativeOffsetLabel,
   relativeOffsetLimits, relativeOffsets, sameRange, type DateRangeUnit, type DateRangeValue, type RelativeRange } from "../lib/date-range";
 import DateRangeFixed from "./DateRangeFixed";
@@ -63,16 +64,15 @@ export default function DateRangeFilter({ value, today, ariaLabel, onApply }: {
       if (!triggerRef.current?.contains(event.target as Node) && !panelRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnResize = () => setOpen(false);
-    const closeOnPageScroll = (event: Event) => { if (!panelRef.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", closeOutside);
     window.addEventListener("resize", closeOnResize);
-    window.addEventListener("scroll", closeOnPageScroll, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       window.removeEventListener("resize", closeOnResize);
-      window.removeEventListener("scroll", closeOnPageScroll, true);
     };
   }, [open]);
+
+  useFollowAnchor(open, triggerRef, panelRef, () => setOpen(false));
 
   const pending: DateRangeValue = mode === "all" ? { kind: "all" } : mode === "static" ? { kind: "static", ...fixed }
     : { kind: "relative", range, excludeOpen: excludeOpen && includesOpenPeriod(range) };

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { useFollowAnchor } from "./useFollowAnchor";
 import { multiSelectLabel, multiSelectLimit, selectAllState, toggleValue, toggleVisible } from "../lib/multi-select";
 import { filterSearchableOptions, type SearchableOption } from "../lib/searchable-options";
 import { useI18n } from "./I18nProvider";
@@ -62,16 +63,15 @@ export function MultiSelectFilter({ values, options, onChange, ariaLabel, allLab
       if (!triggerRef.current?.contains(event.target as Node) && !menuRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const closeOnResize = () => setOpen(false);
-    const closeOnPageScroll = (event: Event) => { if (!menuRef.current?.contains(event.target as Node)) setOpen(false); };
     document.addEventListener("pointerdown", closeOutside);
     window.addEventListener("resize", closeOnResize);
-    window.addEventListener("scroll", closeOnPageScroll, true);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       window.removeEventListener("resize", closeOnResize);
-      window.removeEventListener("scroll", closeOnPageScroll, true);
     };
   }, [open]);
+
+  useFollowAnchor(open, triggerRef, menuRef, () => setOpen(false));
 
   // Esc closes; the arrows move between the search and the checkboxes, and the space bar checks.
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
