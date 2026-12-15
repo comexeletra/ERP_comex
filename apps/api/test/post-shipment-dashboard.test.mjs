@@ -413,7 +413,7 @@ test("the filters built by the web pass the API query schema", async () => {
     await import("../../web/lib/post-shipment-dashboard.ts");
   const filters = { ...emptyPostShipmentFilters, status: ["DESEMBARAÇO", "ENTREGUE"], channel: ["green", "none"],
     priority: ["priority"], clearance: ["onWater"], importers: ["FOR"], modes: ["SEA", "AIR"], ipNumber: " 015B ",
-    dateFrom: "2026-01-01", dateTo: "2026-01-31", datePeriod: "month:0:0" };
+    dateFrom: "2026-01-01", dateTo: "2026-01-31", dateItems: ["2026-01", "2026-02-10"] };
   const asQuery = params => Object.fromEntries([...new Set(params.keys())].map(key =>
     [key, params.getAll(key).length > 1 ? params.getAll(key) : params.get(key)]));
   const summary = asQuery(postShipmentSummaryQuery(filters));
@@ -421,6 +421,7 @@ test("the filters built by the web pass the API query schema", async () => {
   assert.equal(parsed.success, true, JSON.stringify(summary));
   assert.deepEqual([parsed.data.status, parsed.data.channel, parsed.data.priority, parsed.data.ipNumber, parsed.data.dateTo],
     [["DESEMBARAÇO", "ENTREGUE"], ["green", "none"], ["priority"], "015B", "2026-01-31"]);
+  assert.deepEqual(parsed.data.dateItems, ["2026-01", "2026-02-10"]);
   const page = asQuery(postShipmentLinesQuery(filters, 3, 50));
   assert.equal(postShipmentQuery.extend({ page: z.coerce.number(), pageSize: z.coerce.number() }).strict()
     .safeParse(page).success, true, JSON.stringify(page));
