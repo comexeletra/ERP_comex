@@ -137,7 +137,8 @@ try {
   const ownPeriod = (await ok(app, `${base}/filter-options?necessityFrom=${days.at(-1)?.value ?? "2026-01-01"}`)).body;
   const invalid = await call(app, `${base}/lines?necessityDates=2026-13`);
   const chartField = await call(app, `${base}/filter-options?aging=upTo45`);
-  const textField = await call(app, `${base}/filter-options?scNumber=1`);
+  // The chart selection (aging) is not a field of the form; the SC, a list since 2026-12-15, is.
+  const listField = await call(app, `${base}/filter-options?${q("scNumber", [options.scNumbers[0]])}`);
 
   // A burst of calls with different filters reads the combinations once in the cache window: no new query after the first call.
   const queriesBefore = stats.queries;
@@ -173,7 +174,7 @@ try {
     ownItemsDoNotNarrowDates: same(ownItems.necessityDates, options.necessityDates),
     ownPeriodNarrowsDates: ownPeriod.necessityDates.every(day => day.value !== "" && day.value >= (days.at(-1)?.value ?? "")),
     invalidItemRefused: invalid.status === 400,
-    chartAndTextFieldsRefusedInOptions: chartField.status === 400 && textField.status === 400,
+    chartFieldRefusedListFieldTaken: chartField.status === 400 && listField.status === 200,
     burstReadsOnce: burst.every(response => response.status === 200) && burstQueries === 0,
     unchanged: same(before, after),
   };
