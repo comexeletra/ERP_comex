@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import { z } from "zod";
 import { registerAuthorization } from "../dist/authorization.js";
 import { agingRange, PRE_SHIPMENT_AGING_RANGES, PRE_SHIPMENT_AGING_STATUSES, PRE_SHIPMENT_DIRECT_PURPOSES,
-  preShipmentFilterOptions, preShipmentQuery, registerPreShipmentDashboardRoutes, summarizePreShipment } from "../dist/pre-shipment-dashboard.js";
+  preShipmentFilterOptions, preShipmentOptionsQuery, preShipmentQuery, registerPreShipmentDashboardRoutes, summarizePreShipment } from "../dist/pre-shipment-dashboard.js";
 import { shipmentLineStatuses } from "../dist/shipment-lines.js";
 import { createWorkGate } from "../dist/work-gate.js";
 
@@ -203,13 +203,13 @@ test("the summary and the table wait in the gate of the End to End calculations"
 });
 
 test("the filters built by the web pass the API query schema", async () => {
-  const { emptyPreShipmentFilters, preShipmentLinesQuery, preShipmentSummaryQuery } =
+  const { emptyPreShipmentFilters, preShipmentFilterBody, preShipmentLinesQuery, preShipmentSummaryQuery } =
     await import("../../web/lib/pre-shipment-dashboard.ts");
   const filters = { ...emptyPreShipmentFilters, status: ["AGUARDANDO PRODUÇÃO", "CANCELADO"], aging: ["days120Plus"],
     priority: "priority", direct: "notDirect", ip: "with", demand: ["MRP"], requester: ["PCM - JOSIVAN"], group: ["Energy"],
     supplier: ["Hexing"], purpose: ["Despesa", "Software"], importers: ["FOR"], modes: ["SEA"], scNumber: " 238 ",
     ipNumber: "H-For", purchaseOrder: "235", productCode: "2140", productDescription: "antena",
-    necessityFrom: "2026-02-01", necessityTo: "2026-02-28", necessityPeriod: "month:0:0" };
+    necessityFrom: "2026-02-01", necessityTo: "2026-02-28", necessityDates: ["2026-02", "2026-02-10"], necessityBlank: true };
   const asQuery = params => Object.fromEntries([...new Set(params.keys())].map(key =>
     [key, params.getAll(key).length > 1 ? params.getAll(key) : params.get(key)]));
   const summary = asQuery(preShipmentSummaryQuery(filters));
@@ -217,6 +217,18 @@ test("the filters built by the web pass the API query schema", async () => {
   assert.equal(parsed.success, true, JSON.stringify(summary));
   assert.deepEqual([parsed.data.status, parsed.data.aging, parsed.data.purpose, parsed.data.scNumber, parsed.data.necessityTo,
     parsed.data.ip], [["AGUARDANDO PRODUÇÃO", "CANCELADO"], ["days120Plus"], ["Despesa", "Software"], "238", "2026-02-28", "with"]);
+  assert.deepEqual([parsed.data.necessityDates, parsed.data.necessityBlank], [["2026-02", "2026-02-10"], true]);
+  // The options query of the screen is the part of the form the options route reads (no aging, no text fields).
+  const { preShipmentOptionsQuery: optionsOfScreen } = await import("../../web/lib/pre-shipment-dashboard.ts");
+  const options = asQuery(optionsOfScreen(filters));
+  const parsedOptions = preShipmentOptionsQuery.safeParse(options);
+  assert.equal(parsedOptions.success, true, JSON.stringify(options));
+  assert.deepEqual(parsedOptions.data.necessityDates, ["2026-02", "2026-02-10"]);
+  assert.deepEqual(asQuery(optionsOfScreen({ ...emptyPreShipmentFilters, necessityDates: [] })), { necessityDates: "" });
+  assert.deepEqual(preShipmentOptionsQuery.parse({ necessityDates: "" }).necessityDates, []);
+  // The export body carries the same items and blank as the table.
+  const body = preShipmentQuery.parse(preShipmentFilterBody(filters));
+  assert.deepEqual([body.necessityDates, body.necessityBlank], [["2026-02", "2026-02-10"], true]);
   const page = asQuery(preShipmentLinesQuery(filters, 3, 50));
   assert.equal(preShipmentQuery.extend({ page: z.coerce.number(), pageSize: z.coerce.number() }).strict()
     .safeParse(page).success, true, JSON.stringify(page));

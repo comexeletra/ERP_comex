@@ -1820,6 +1820,7 @@ export const en: Messages = {
       label: "Pre-shipment dashboard",
       loading: "Loading the dashboard…",
       loadFailed: "Could not load the pre-shipment dashboard.",
+      optionsFailed: "The filter options could not be loaded; the lists only show what is already chosen.",
       filtersLabel: "Dashboard filters",
       allOption: "All",
       purchaseOrder: "PO",

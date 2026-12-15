@@ -1823,6 +1823,7 @@ export const ptBR = {
       label: "Painel de Pré Embarque",
       loading: "Carregando o painel…",
       loadFailed: "Não foi possível carregar o painel de Pré Embarque.",
+      optionsFailed: "Não foi possível carregar as opções dos filtros; as listas mostram só o que já está escolhido.",
       filtersLabel: "Filtros do painel",
       allOption: "Todos",
       purchaseOrder: "PO",

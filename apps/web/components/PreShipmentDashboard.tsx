@@ -3,19 +3,19 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch, readApiJson } from "../lib/api";
-import { dateRangeValue, formatRelativeSpec, resolveDateRange, type DateRangeValue } from "../lib/date-range";
+import type { DateItemsFilter } from "../lib/date-tree";
 import { e2eToday, formatE2eDate } from "../lib/e2e-analysis";
 import { formatNumber } from "../lib/format-number";
 import { statusLabel } from "../lib/i18n/labels";
 import { effectiveSelection } from "../lib/multi-select";
-import { formatProducts, parsePreShipmentFilters, preShipmentFilterBody, preShipmentFilterCount, preShipmentLinesQuery, preShipmentStatusColors,
-  preShipmentStatuses, preShipmentSummaryQuery, preShipmentUrlQuery, emptyPreShipmentFilters, type PreShipmentAgingRange,
+import { formatProducts, parsePreShipmentFilters, preShipmentFilterBody, preShipmentFilterCount, preShipmentLinesQuery, preShipmentOptionsQuery,
+  preShipmentStatusColors, preShipmentStatuses, preShipmentSummaryQuery, preShipmentUrlQuery, emptyPreShipmentFilters, type PreShipmentAgingRange,
   type PreShipmentFilterOptions, type PreShipmentFilters, type PreShipmentLinesPage, type PreShipmentStatus,
   type PreShipmentSummary } from "../lib/pre-shipment-dashboard";
 import { nextChartSelection } from "../lib/purchase-order-lines";
 import type { SearchableOption } from "../lib/searchable-options";
 import { fetchRetryingTransient } from "../lib/transient-retry";
-import DateRangeFilter from "./DateRangeFilter";
+import DateTreeFilter from "./DateTreeFilter";
 import E2eCollapsible from "./E2eCollapsible";
 import ExportColumnsDialog from "./ExportColumnsDialog";
 import { getMessages, useI18n } from "./I18nProvider";
@@ -32,14 +32,12 @@ const textOptions = (values: string[] | undefined): SearchableOption[] => (value
 /** A result kept with the query it answers, so a newer query shows as loading without clearing the screen. */
 type Loaded<T> = { query: string; data?: T; error?: string };
 
-/** The necessity fields of a period: its dates from today, and the relative period kept in the URL. */
-function necessityFields(value: DateRangeValue, today: string): Pick<PreShipmentFilters, "necessityFrom" | "necessityTo" | "necessityPeriod"> {
-  const { from, to } = resolveDateRange(value, today);
-  return { necessityFrom: from, necessityTo: to,
-    necessityPeriod: value.kind === "relative" ? formatRelativeSpec(value.range, value.excludeOpen) : "" };
-}
-const necessityValue = (filters: PreShipmentFilters) =>
-  dateRangeValue(filters.necessityPeriod, filters.necessityFrom, filters.necessityTo);
+/** The necessity filter of the form as the tree reads it, and the necessity fields of what the tree applies. */
+const necessityValue = (filters: PreShipmentFilters): DateItemsFilter => ({ ...filters.necessityFrom ? { from: filters.necessityFrom } : {},
+  ...filters.necessityTo ? { to: filters.necessityTo } : {}, ...filters.necessityDates ? { dates: filters.necessityDates } : {},
+  ...filters.necessityBlank ? { blank: true } : {} });
+const necessityFields = (value: DateItemsFilter): Pick<PreShipmentFilters, "necessityFrom" | "necessityTo" | "necessityDates" | "necessityBlank"> =>
+  ({ necessityFrom: value.from ?? "", necessityTo: value.to ?? "", necessityDates: value.dates ?? null, necessityBlank: Boolean(value.blank) });
 
 /** GET with the retries of a transient failure; the result is set only while the request is current. */
 function useLoaded<T>(path: string, query: string): Loaded<T> | undefined {
@@ -70,8 +68,9 @@ function LineStatus({ status }: { status: string }) {
 
 /**
  * The pre-shipment dashboard (the BI "Pré Embarque" metrics): the filter form, the charts and the table of the
- * product lines. The form waits for Apply; the period and the chart clicks apply at once. The API is called once
- * the choices stop for a moment, and the last summary stays on screen while a new one loads.
+ * product lines. The form waits for Apply; the necessity date and the chart clicks apply at once. The API is called once
+ * the choices stop for a moment, and the last summary stays on screen while a new one loads. The lists and the necessity date
+ * follow the other fields of the form, as in a spreadsheet: one request for all of them, also before Apply.
  */
 export default function PreShipmentDashboard({ initialQuery }: { initialQuery: string }) {
   const { m, locale } = useI18n();
@@ -82,14 +81,13 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
     const query = new URLSearchParams(initialQuery);
     const filters = parsePreShipmentFilters(query);
     const requestedPage = Number(query.get("page"));
-    // A relative period from a link counts from today, not from the day the link was made.
-    return { filters: { ...filters, ...necessityFields(necessityValue(filters), e2eToday()) },
-      page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1 };
+    return { filters, page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1 };
   });
   const [draft, setDraft] = useState(initial.filters);
   const [applied, setApplied] = useState(initial.filters);
   const [page, setPage] = useState(initial.page);
   const [options, setOptions] = useState<PreShipmentFilterOptions>();
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const { exporting, exportStatus, exportError, runExport } = useExcelExport("pre-embarque");
   const [choosingColumns, setChoosingColumns] = useState(false);
   const summaryQuery = useDebouncedValue(preShipmentSummaryQuery(applied).toString(), fetchDelayMs);
@@ -99,15 +97,17 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
   const summary = summaryLoaded?.data;
   const lines = linesLoaded?.query === linesQuery ? linesLoaded : undefined;
 
-  // The options do not depend on the filters: loaded once. Without them the fields keep only the chosen values.
+  // One request for every list and the date, with what is being edited (no wait for Apply), once the clicks stop; the previous one
+  // is cancelled and the lists on the screen stay until the new ones arrive. Without them the fields keep only the chosen values.
+  const optionsQuery = useDebouncedValue(preShipmentOptionsQuery(draft).toString(), fetchDelayMs);
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/api/v1/reports/pre-shipment/filter-options", { signal: controller.signal })
+    apiFetch(`/api/v1/reports/pre-shipment/filter-options?${optionsQuery}`, { signal: controller.signal })
       .then(response => readApiJson<PreShipmentFilterOptions>(response))
-      .then(data => { if (!controller.signal.aborted) setOptions(data); })
-      .catch(() => undefined);
+      .then(data => { if (!controller.signal.aborted) { setOptions(data); setOptionsFailed(false); } })
+      .catch(() => { if (!controller.signal.aborted) setOptionsFailed(true); });
     return () => controller.abort();
-  }, []);
+  }, [optionsQuery]);
 
   function apply(filters: PreShipmentFilters, nextPage = 1) {
     setApplied(filters); setPage(nextPage);
@@ -116,7 +116,7 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
   }
   // Every value of a list checked is the same as none, so the URL and the API stay short.
   function effective(filters: PreShipmentFilters): PreShipmentFilters {
-    return { ...filters, status: effectiveSelection(filters.status, preShipmentStatuses) as PreShipmentStatus[],
+    return { ...filters, status: effectiveSelection(filters.status, statusChoices(filters)) as PreShipmentStatus[],
       demand: effectiveSelection(filters.demand, options?.demands ?? []),
       requester: effectiveSelection(filters.requester, options?.requesters ?? []),
       group: effectiveSelection(filters.group, options?.groups ?? []),
@@ -131,9 +131,9 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
     setDraft(filters); apply(filters);
   }
   function clear() { setDraft(emptyPreShipmentFilters); apply(emptyPreShipmentFilters); }
-  // The period picker has its own Apply, so its choice applies at once, keeping the other fields being edited.
-  function applyNecessity(value: DateRangeValue) {
-    const fields = necessityFields(value, today);
+  // The date picker has its own Apply, so its choice applies at once, keeping the other fields being edited.
+  function applyNecessity(value: DateItemsFilter) {
+    const fields = necessityFields(value);
     setDraft({ ...draft, ...fields }); apply({ ...applied, ...fields });
   }
   // Chart clicks as in Power BI: a click keeps one category, Ctrl+click adds or removes it.
@@ -149,7 +149,13 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
   const date = (value: string | null) => formatE2eDate(value, locale);
   const all = d.allOption;
   const p = m.productLines;
-  const statusOptions: SearchableOption[] = preShipmentStatuses.map(status => ({ value: status, label: statusLabel(m, status) }));
+  // Only the categories that still have a line, and the ones already chosen so that they can be unticked.
+  function statusChoices(filters: PreShipmentFilters) {
+    return options ? preShipmentStatuses.filter(status => options.statuses.includes(status) || filters.status.includes(status))
+      : preShipmentStatuses;
+  }
+  const statusOptions: SearchableOption[] = statusChoices(draft).map(status => ({ value: status, label: statusLabel(m, status) }));
+  const priorityShown = (value: "priority" | "normal") => !options || options.priorities.includes(value) || draft.priority === value;
   const list = (key: "demand" | "requester" | "group" | "supplier" | "purpose" | "importers" | "modes", label: string,
     values: string[] | undefined) => <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]}
     options={textOptions(values)} onChange={next => setDraft({ ...draft, [key]: next })} /></label>;
@@ -174,8 +180,8 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
         <label>{d.priority}<select value={draft.priority}
           onChange={event => setDraft({ ...draft, priority: event.target.value as PreShipmentFilters["priority"] })}>
           <option value="">{all}</option>
-          <option value="priority">{d.priorityOption}</option>
-          <option value="normal">{d.normalOption}</option>
+          {priorityShown("priority") && <option value="priority">{d.priorityOption}</option>}
+          {priorityShown("normal") && <option value="normal">{d.normalOption}</option>}
         </select></label>
         {list("modes", d.mode, options?.modes)}
         {list("requester", d.requester, options?.requesters)}
@@ -194,8 +200,9 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
         {list("group", d.group, options?.groups)}
         {list("supplier", d.supplier, options?.suppliers)}
         {list("purpose", d.purpose, options?.purposes)}
-        <label>{d.necessity}<DateRangeFilter ariaLabel={d.necessity} today={today} value={necessityValue(draft)}
-          onApply={applyNecessity} /></label>
+        <label>{d.necessity}<DateTreeFilter ariaLabel={d.necessity} today={today} value={necessityValue(draft)}
+          options={options?.necessityDates} onApply={applyNecessity} /></label>
+        {optionsFailed && <p className="notice warning dashboard-filter-notice" role="status">{d.optionsFailed}</p>}
         <div className="button-row product-lines-filter-actions"><button className="button" type="submit">{d.apply}</button>
           <button className="button secondary" type="button" onClick={clear}>{d.clear}</button></div>
       </form>

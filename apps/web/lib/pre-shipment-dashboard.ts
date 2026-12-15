@@ -1,3 +1,5 @@
+import type { DateOption } from "./date-tree";
+
 /**
  * Filters and categories of the pre-shipment dashboard (the BI "Pré Embarque" metrics), sent to
  * GET /api/v1/reports/pre-shipment/summary and /lines. The API test checks that these lists match its own.
@@ -30,7 +32,9 @@ export const preShipmentAgingColors: Record<PreShipmentAgingRange, string> = {
 
 /**
  * Text fields match a part of the value; lists hold any of the values chosen (none is "Todos"). `status` and
- * `aging` are the chart selections. `necessityPeriod` keeps a relative period in the URL and is not sent.
+ * `aging` are the chart selections. The necessity date is a period (`necessityFrom`/`necessityTo`) plus the items of the
+ * Year > Month > Day tree, as year, month or day prefixes (`necessityDates`: null is no choice, an empty list keeps no
+ * line) and the blank item (`necessityBlank`: the lines without a necessity date).
  */
 export type PreShipmentFilters = {
   status: PreShipmentStatus[]; aging: PreShipmentAgingRange[];
@@ -40,17 +44,18 @@ export type PreShipmentFilters = {
   demand: string[]; requester: string[]; group: string[]; supplier: string[]; purpose: string[]; importers: string[];
   modes: string[];
   scNumber: string; ipNumber: string; purchaseOrder: string; productCode: string; productDescription: string;
-  necessityFrom: string; necessityTo: string; necessityPeriod: string;
+  necessityFrom: string; necessityTo: string; necessityDates: string[] | null; necessityBlank: boolean;
 };
 
 export const emptyPreShipmentFilters: PreShipmentFilters = { status: [], aging: [], priority: "", direct: "", ip: "",
   demand: [], requester: [], group: [], supplier: [], purpose: [], importers: [], modes: [],
   scNumber: "", ipNumber: "", purchaseOrder: "", productCode: "", productDescription: "",
-  necessityFrom: "", necessityTo: "", necessityPeriod: "" };
+  necessityFrom: "", necessityTo: "", necessityDates: null, necessityBlank: false };
 
 const listKeys = ["demand", "requester", "group", "supplier", "purpose", "importers", "modes"] as const;
 const textKeys = ["scNumber", "ipNumber", "purchaseOrder", "productCode", "productDescription"] as const;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/u;
+const datePrefix = /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/u;
 const cleanList = (values: readonly string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))];
 const inOrder = <Key extends string>(keys: readonly Key[], values: readonly string[]): Key[] =>
   keys.filter(key => values.includes(key));
@@ -66,7 +71,10 @@ export function parsePreShipmentFilters(params: URLSearchParams): PreShipmentFil
     direct: direct === "direct" || direct === "notDirect" ? direct : "",
     ip: ip === "with" || ip === "without" ? ip : "",
     necessityFrom: date("necessityFrom"), necessityTo: date("necessityTo"),
-    necessityPeriod: (params.get("necessityPeriod") ?? "").slice(0, 24) };
+    // `?necessityDates=` is the tree with no item chosen; a link of an older version with `necessityPeriod` opens without it.
+    necessityDates: params.has("necessityDates")
+      ? cleanList(params.getAll("necessityDates")).filter(item => datePrefix.test(item)).slice(0, 200) : null,
+    necessityBlank: params.get("necessityBlank") === "true" };
   for (const key of listKeys) filters[key] = cleanList(params.getAll(key));
   for (const key of textKeys) filters[key] = (params.get(key) ?? "").slice(0, 200);
   return filters;
@@ -89,6 +97,8 @@ export function preShipmentFilterBody(filters: PreShipmentFilters): Record<strin
   for (const key of textKeys) if (filters[key].trim()) body[key] = filters[key].trim();
   if (filters.necessityFrom) body.necessityFrom = filters.necessityFrom;
   if (filters.necessityTo) body.necessityTo = filters.necessityTo;
+  if (filters.necessityDates) body.necessityDates = cleanList(filters.necessityDates).filter(item => datePrefix.test(item));
+  if (filters.necessityBlank) body.necessityBlank = "true";
   return body;
 }
 
@@ -96,7 +106,10 @@ export function preShipmentFilterBody(filters: PreShipmentFilters): Record<strin
 function filterParams(filters: PreShipmentFilters): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(preShipmentFilterBody(filters))) {
-    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+    const items = Array.isArray(value) ? value : [value];
+    // No item chosen in the date tree is the key without a value: a list left empty would be no filter.
+    if (key === "necessityDates" && !items.length) params.append(key, "");
+    for (const item of items) params.append(key, item);
   }
   return params;
 }
@@ -110,20 +123,32 @@ export function preShipmentLinesQuery(filters: PreShipmentFilters, page: number,
   return params;
 }
 
-/** The URL of the screen: the filters and the relative necessity period, so a link keeps "this month". */
+/**
+ * The query of the options of the lists and of the necessity date: `GET /api/v1/reports/pre-shipment/filter-options`, one request
+ * for all of them. Only the fields of the form narrow the lists, as the other fields do in a spreadsheet; the chart selection
+ * (aging) and the text fields do not.
+ */
+export function preShipmentOptionsQuery(filters: PreShipmentFilters): URLSearchParams {
+  const fields = new Set(["status", "priority", "direct", "ip", ...listKeys, "necessityFrom", "necessityTo", "necessityDates",
+    "necessityBlank"]);
+  const params = new URLSearchParams();
+  for (const [key, value] of filterParams(filters)) if (fields.has(key)) params.append(key, value);
+  return params;
+}
+
+/** The URL of the screen: the same filters as the API query. */
 export function preShipmentUrlQuery(filters: PreShipmentFilters, page: number): URLSearchParams {
   const params = filterParams(filters);
-  if (filters.necessityPeriod) params.set("necessityPeriod", filters.necessityPeriod);
   if (page > 1) params.set("page", String(page));
   return params;
 }
 
-/** How many filters of the form are applied (the chart selections and the necessity period count once each). */
+/** How many filters of the form are applied (the chart selections count once each; the period and the tree items count once). */
 export function preShipmentFilterCount(filters: PreShipmentFilters): number {
-  const params = filterParams(filters);
-  const keys = new Set(params.keys());
-  if (keys.has("necessityFrom") && keys.has("necessityTo")) keys.delete("necessityTo");
-  return keys.size;
+  const keys = new Set(filterParams(filters).keys());
+  const before = keys.size;
+  for (const key of ["necessityFrom", "necessityTo", "necessityDates", "necessityBlank"]) keys.delete(key);
+  return keys.size + (keys.size < before ? 1 : 0);
 }
 
 // Built once per language: a transition formats the counts of the charts on each frame.
@@ -152,5 +177,10 @@ export type PreShipmentLine = {
   priority: string | null; demand: string | null; group: string | null;
 };
 export type PreShipmentLinesPage = { page: number; pageSize: number; totalCount: number; lines: PreShipmentLine[] };
+/**
+ * The options of the form: the lists and the necessity dates that exist in the lines the other fields leave. The statuses and
+ * priorities are the categories that still have a line; a date option with no value is the lines without a necessity date.
+ */
 export type PreShipmentFilterOptions = { demands: string[]; requesters: string[]; groups: string[]; suppliers: string[];
-  purposes: string[]; importers: string[]; modes: string[] };
+  purposes: string[]; importers: string[]; modes: string[]; statuses: PreShipmentStatus[]; priorities: ("priority" | "normal")[];
+  necessityDates: DateOption[] };
