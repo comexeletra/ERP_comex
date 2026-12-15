@@ -148,7 +148,7 @@ try {
       underYear: under(year), underMonth: under(month) });
   }
   // The summary takes the same items as the table (one heavy calculation, through the gate).
-  const [necessity, eta] = treeResults;
+  const [, eta] = treeResults;
   const etaSummary = await ok(app, `${base}/e2e-stages?situation=all&${q("etaDates", [eta.year])}`);
   const noneSummary = await ok(app, `${base}/e2e-stages?situation=all&necessityDates=`);
   const invalid = await call(app, `${base}?etaDates=2026-13`);
@@ -194,8 +194,8 @@ try {
     scopes: scopes.length, checks, before, after, queries: stats.queries, lines: total,
     options: { firstMs: allCall.ms, groups: all.groups.length, purposes: all.purposes.length, importers: all.importers.length,
       purchaseOrders: all.purchaseOrders.length, ipNumbers: all.ipNumbers.length, products: all.products.length,
-      statuses: all.statuses, necessityDays: necessity.days.length, necessityBlank: necessity.blank, etaDays: eta.days.length,
-      etaBlank: eta.blank, poLines },
+      statuses: all.statuses, necessityDays: trees[0].days.length, necessityBlank: trees[0].blank, etaDays: trees[1].days.length,
+      etaBlank: trees[1].blank, poLines },
     trees: treeResults, importer, summaryMs: etaSummary.ms,
     burst: { calls: burst.length, ms: burstMs, queries: burstQueries }, heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
   };
