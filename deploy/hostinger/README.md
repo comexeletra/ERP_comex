@@ -1,5 +1,27 @@
 # API ERP na VPS Hostinger
 
+## End to End: listas em cascata, Necessidade e ETA em árvore no HML (2026-12-15)
+
+O commit `4d37bfd` (API e web) faz as listas do End to End (PO, Importadora, Produto, IP, Status, Grupo e Finalidade) mostrarem só o que as
+outras escolhas deixam e troca a Necessidade e os campos "ETA de/até" por duas árvores Ano > Mês > Dia com "(Vazio)". `filter-options` passa a
+receber os campos do formulário (`status`, `ip`, `situation`, listas e datas) e devolve também `statuses`, `necessityDates` e `etaDates`; a API lê
+as combinações das linhas (cerca de uma por linha, 7,5 mil no HML) uma vez a cada 15 s por escopo, pela fila de `work-gate.ts`. Tabela, resumo e
+exportação aceitam `necessityDates`, `necessityBlank`, `etaDates` e `etaBlank` (a ETA das linhas sem IP é vazia). Só leituras; sem migration
+(ledger 82). A web nova exige a API nova.
+
+Release `/opt/import-erp/apps/api/hml-release-4d37bfd` (`git -c core.autocrlf=false archive 4d37bfd:apps/api`, `api.tar` SHA-256 `b550fe9c…`,
+`deploy.tar` `275a32ed…` do commit `bb5b355`, nenhuma fonte com CR), com o `node_modules` de `hml-release-1061c81`.
+- **Testes no release:** `shipment-lines`, `shared-cache`, `work-gate`, `export-jobs`, `web-route-contract` e `api-error-response`, sem falhas.
+- **Ensaio só leitura** (`rehearse-end-to-end.mjs`, release anterior e novo contra o HML, 20 conferências): listas contidas nas do release
+  anterior; datas cobrem as 7.540 linhas; uma importadora escolhida deixa, nas outras listas, só valores com linhas na tabela e nenhum valor
+  sem linhas; itens de ano, mês, vazio, nenhum e a soma conferem com a tabela e o resumo; os próprios itens não estreitam a árvore e o próprio
+  De/Até estreita; campo de gráfico e parte de texto recusados. Rajada de 8 chamadas sem nova consulta; heap 34 MB; nada gravado. A primeira
+  tentativa falhou só ao montar o resumo do próprio script (`stage-attempt1.log`); o release não foi ativado.
+- **Ativação:** drop-in de 96 `z` `…-release-4d37bfd.conf`; worker movido com `enable-homologation-export-worker.sh 4d37bfd`. Drop-ins anteriores
+  em `/var/backups/import-erp/hml-e2e-filters-4d37bfd-predeploy`. Health 200, rota sem sessão 401, API e worker ativos, RSS 139 MB.
+- **Rollback somente do código:** remova o drop-in `4d37bfd`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `1061c81`); mova o worker com `enable-homologation-export-worker.sh 1061c81`. A web do Preview precisa voltar junto.
+
 ## Pré Embarque: PO, SC, IP, produto e descrição como listas no HML (2026-12-15)
 
 O commit `1061c81` (API e web, pedido do usuário depois de ver a tela do release `345f773`) troca os cinco campos de texto do Pré Embarque
