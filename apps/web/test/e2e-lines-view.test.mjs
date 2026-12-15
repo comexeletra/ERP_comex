@@ -220,33 +220,16 @@ test("the filter form lists the available values with search and has the summary
   }
 });
 
-test("the period picker has every date, a fixed period on the calendar, a relative period and the shortcuts", async () => {
-  const picker = await read("components/DateRangeFilter.tsx");
+test("the fixed period (De/Até) of the date trees has the calendar, in the colours of the application", async () => {
   const fixedPeriod = await read("components/DateRangeFixed.tsx");
   const components = await read("app/styles/components.css");
-  // Modes, the calendar, the unit tabs with the standard tabs and the shortcuts grouped by unit.
-  assert.match(picker, /\{option\("all", t\.allTime\)\}/u);
-  assert.match(picker, /\{option\("static", t\.staticPeriod\)\}/u);
-  assert.match(picker, /\{option\("relative", t\.relativePeriod\)\}/u);
-  // The fixed period (dates and calendar) is shared with the date filter of the Follow Up (components/DateRangeFixed.tsx).
-  assert.match(picker, /<DateRangeFixed value=\{fixed\} today=\{today\} onChange=\{setFixed\} \/>/u);
   assert.match(fixedPeriod, /calendarWeeks\(view\.year, view\.month\)/u);
   assert.match(fixedPeriod, /onClick=\{\(\) => onChange\(pickCalendarDay\(value, day\.date\)\)\}/u);
-  assert.match(picker, /className="tabs date-range-units" role="tablist"/u);
-  assert.match(picker, /className=\{unit === range\.unit \? "tab active" : "tab"\}/u);
-  assert.match(picker, /dateRangePresets\.filter\(preset => preset\.range\.unit === unit\)/u);
-  // Nothing changes until Apply; a fixed period needs both dates in order; Escape and Cancel close it.
-  assert.match(picker, /const valid = mode !== "static" \|\| \(isIsoDate\(fixed\.from\) && isIsoDate\(fixed\.to\) && fixed\.from <= fixed\.to\);/u);
-  assert.match(picker, /<button type="button" className="button" disabled=\{!valid\} onClick=\{apply\}>\{t\.apply\}<\/button>/u);
-  assert.match(picker, /<button type="button" className="button secondary" onClick=\{close\}>\{t\.cancel\}<\/button>/u);
-  assert.match(picker, /if \(event\.key === "Escape"\)/u);
-  // "Exclude open period" only for a relative period that includes the current one.
-  assert.match(picker, /const canExclude = \(mode === "relative" \|\| mode === "preset"\) && includesOpenPeriod\(range\);/u);
-  // The panel is a portal above the page, in the colours of the application.
-  assert.match(picker, /createPortal\(<div className="date-range-panel" role="dialog"/u);
   assert.match(components, /\.date-range-panel \{[^}]*z-index: var\(--z-popover\)/u);
   assert.match(components, /\.date-range-day\.is-edge \{ background: var\(--color-primary\); color: var\(--color-on-primary\)/u);
   assert.match(components, /\.date-range-day\.is-in-range \{ background: var\(--color-primary-tint\)/u);
+  // The older period picker, with its relative periods and shortcuts, no longer exists.
+  await assert.rejects(read("components/DateRangeFilter.tsx"));
 });
 
 test("both overview charts are clickable through their legends and keep the keyboard out of the images", () => {

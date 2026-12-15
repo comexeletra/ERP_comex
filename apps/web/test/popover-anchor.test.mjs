@@ -27,7 +27,7 @@ test("the button out of the window ends the panel", () => {
 });
 
 // Every anchored panel keeps following its button when the page scrolls, instead of closing and making the person reopen it.
-const anchored = [["DateTreeFilter", "triggerRef", "panelRef"], ["DateRangeFilter", "triggerRef", "panelRef"],
+const anchored = [["DateTreeFilter", "triggerRef", "panelRef"],
   ["MultiSelectFilter", "triggerRef", "menuRef"], ["SearchableSelect", "pickerRef", "menuRef"],
   ["OperationalOptionSelect", "pickerRef", "menuRef"]];
 for (const [name, anchorRef, panelRef] of anchored) {

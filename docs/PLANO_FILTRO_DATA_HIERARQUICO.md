@@ -39,7 +39,7 @@ Trocar o painel de período (atalhos + relativo + fixo) por um painel com De/At�
 
 ## Fora do escopo
 
-- Pré Embarque, Pós Embarque e End to End nesta etapa (etapa 2, abaixo). Até lá, elas seguem com o `DateRangeFilter` atual, com os atalhos.
+- Pré Embarque, Pós Embarque e End to End na etapa 1 (a etapa 2, abaixo, as levou para o mesmo filtro em 2026-12-15).
 - Seleção de horas, semanas ou trimestres.
 - Mudar a regra do que é a data de cada coluna.
 
@@ -51,7 +51,7 @@ Etapa 1 — Follow Up (API e web, uma publicação em homologação):
 3. Componente `DateTreeFilter` (substitui `DateRangeFilter` só no Follow Up), CSS, i18n; página sem `periods`; opções com colunas de data (E, F).
 4. Ensaio do HML (G), liberação da API na VPS (com sua autorização) e verificação do Preview.
 
-Etapa 2 — Pré Embarque, Pós Embarque e End to End: cada tela ganha a lista de datas (endpoint de opções) e aceita `dates` na API, uma tela por vez; ao fim sai o `DateRangeFilter` antigo, `dateRangePresets` e as mensagens de atalho.
+Etapa 2 — Pré Embarque, Pós Embarque e End to End: cada tela ganha a lista de datas (endpoint de opções) e aceita `dates` na API, uma tela por vez; ao fim sai o `DateRangeFilter` antigo, `dateRangePresets` e as mensagens de atalho. Entregue em 2026-12-15, na ordem Pós, Pré e End to End (spec em `docs/superpowers/specs/2026-12-15-filtros-cascata-e-data-indicadores-design.md`).
 
 ## Pontos em aberto (a confirmar)
 
@@ -59,7 +59,7 @@ Etapa 2 — Pré Embarque, Pós Embarque e End to End: cada tela ganha a lista d
 
 ## Situação (2026-12-12)
 
-Etapa 1 (Follow Up) entregue em homologação; etapa 2 não iniciada (precisa do aval do usuário e de uma publicação por tela).
+Etapa 1 (Follow Up) entregue em homologação em 2026-12-12. Etapa 2 (2026-12-15): Pós Embarque (`f03572e` e `07f5208`), Pré Embarque (`1661580`, `7dc0cbe` e as listas de PO, SC, IP e produto em `1061c81`) e End to End (`4d37bfd`, com a Necessidade e a ETA como duas árvores). As telas mandam `necessityDates`/`etaDates` (chave repetida; `?chave=` é a árvore sem item) e `necessityBlank`/`etaBlank` (`true`); as listas seguem os outros campos em uma única chamada de opções por tela, que a API responde de uma leitura por escopo a cada 15 s. O `DateRangeFilter`, os atalhos, o período relativo e suas mensagens e estilos foram removidos; `lib/date-range.ts` ficou só com o calendário do De/Até (`DateRangeFixed`). Um link antigo com `necessityPeriod` abre sem o período relativo (as datas De/Até que ele também levava continuam).
 
 | Parte | Commits | Onde está |
 |---|---|---|
@@ -82,4 +82,4 @@ Testes: `apps/api/test/follow-up.test.mjs` (itens, recusas, cascata), `apps/web/
 
 Não verificado por mim: o Preview da Vercel (sem credenciais na sessão) e a tela num navegador; a validação visual é do usuário.
 
-Pendências combinadas: etapa 2 (Pré, Pós e End to End, uma por vez; no fim removem-se o `DateRangeFilter` antigo, `dateRangePresets`, o período relativo e as mensagens de atalho); depois da aprovação dos testes, Pull Request de `homologacao` para `main`.
+Pendência combinada: depois da aprovação dos testes, Pull Request de `homologacao` para `main`.
