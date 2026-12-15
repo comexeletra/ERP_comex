@@ -1,4 +1,5 @@
 import type { E2eStageCode } from "./e2e-analysis";
+import type { DateOption } from "./date-tree";
 
 /**
  * Status of a product line, as calculated by the API from the dates of its IP. The balance without IP is
@@ -26,25 +27,31 @@ export const e2eStatusColor = (status: string): string | undefined =>
 
 /**
  * The text fields match a part of the value (the Linhas de produto screen). `status` and the lists hold any
- * of the values chosen on the End to End filter form, compared exactly by the API; empty is "Todas". The API
- * gets the necessity dates; `necessityPeriod` keeps a relative period (lib/date-range.ts) in the URL, so a link
- * keeps "this month" as the current month, and is never sent to the API.
+ * of the values chosen on the End to End filter form, compared exactly by the API; empty is "Todas". The necessity
+ * and the ETA are date trees (docs/PLANO_FILTRO_DATA_HIERARQUICO.md): De/Até plus the items chosen (`dates`: year, month or day
+ * prefixes, null when the tree has no item filter and `[]` when it is on with none) and whether the lines without date pass.
  */
 export type ProductLineFilters = {
   importer: string; purchaseOrder: string; ipNumber: string; product: string;
   status: ProductLineStatus[]; etaFrom: string; etaTo: string; situation: "open" | "all"; ip: ProductLineIpFilter;
   group: string[]; purpose: string[]; importers: string[]; purchaseOrders: string[]; ipNumbers: string[]; productCodes: string[];
-  necessityFrom: string; necessityTo: string; necessityPeriod: string;
+  necessityFrom: string; necessityTo: string; necessityDates: string[] | null; necessityBlank: boolean;
+  etaDates: string[] | null; etaBlank: boolean;
 };
 
 export const emptyProductLineFilters: ProductLineFilters = { importer: "", purchaseOrder: "", ipNumber: "", product: "",
   status: [], etaFrom: "", etaTo: "", situation: "open", ip: "", group: [], purpose: [], importers: [], purchaseOrders: [],
-  ipNumbers: [], productCodes: [], necessityFrom: "", necessityTo: "", necessityPeriod: "" };
+  ipNumbers: [], productCodes: [], necessityFrom: "", necessityTo: "", necessityDates: null, necessityBlank: false,
+  etaDates: null, etaBlank: false };
 
 const textKeys = ["importer", "purchaseOrder", "ipNumber", "product"] as const;
 const listKeys = ["group", "purpose", "importers", "purchaseOrders", "ipNumbers", "productCodes"] as const;
 const dateKeys = ["etaFrom", "etaTo", "necessityFrom", "necessityTo"] as const;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/u;
+const datePrefix = /^\d{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/u;
+/** The date trees: their items and blank flag, with the De/Até of each. */
+const dateTrees = [["necessityFrom", "necessityTo", "necessityDates", "necessityBlank"],
+  ["etaFrom", "etaTo", "etaDates", "etaBlank"]] as const;
 
 /** Values trimmed, without the empty and the repeated ones. */
 const cleanList = (values: readonly string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))];
@@ -54,6 +61,9 @@ const statusList = (values: readonly string[]) => productLineStatuses.filter(sta
 export function parseProductLineFilters(params: URLSearchParams): ProductLineFilters {
   const date = (key: typeof dateKeys[number]) => { const value = params.get(key) ?? ""; return isoDate.test(value) ? value : ""; };
   const list = (key: typeof listKeys[number]) => cleanList(params.getAll(key));
+  // `?necessityDates=` is the tree with no item chosen; a link of an older version with `necessityPeriod` opens without it.
+  const items = (key: "necessityDates" | "etaDates") => params.has(key)
+    ? cleanList(params.getAll(key)).filter(item => datePrefix.test(item)).slice(0, 200) : null;
   return {
     importer: params.get("importer") ?? "", purchaseOrder: params.get("purchaseOrder") ?? "",
     ipNumber: params.get("ipNumber") ?? "", product: params.get("product") ?? "",
@@ -63,8 +73,8 @@ export function parseProductLineFilters(params: URLSearchParams): ProductLineFil
     group: list("group"), purpose: list("purpose"), importers: list("importers"), purchaseOrders: list("purchaseOrders"),
     ipNumbers: list("ipNumbers"), productCodes: list("productCodes"),
     necessityFrom: date("necessityFrom"), necessityTo: date("necessityTo"),
-    // Checked and resolved to dates by the screen (lib/date-range.ts parseRelativeSpec).
-    necessityPeriod: (params.get("necessityPeriod") ?? "").slice(0, 24),
+    necessityDates: items("necessityDates"), necessityBlank: params.get("necessityBlank") === "true",
+    etaDates: items("etaDates"), etaBlank: params.get("etaBlank") === "true",
   };
 }
 
@@ -161,6 +171,11 @@ export function productLineFilterBody(filters: ProductLineFilters, stage = empty
     if (values.length) body[key] = values;
   }
   for (const key of dateKeys) if (filters[key]) body[key] = filters[key];
+  for (const [, , datesKey, blankKey] of dateTrees) {
+    const dates = filters[datesKey];
+    if (dates) body[datesKey] = cleanList(dates).filter(item => datePrefix.test(item));
+    if (filters[blankKey]) body[blankKey] = "true";
+  }
   return { ...body, ...e2eStageFilterBody(stage) };
 }
 
@@ -168,25 +183,28 @@ export function productLineFilterBody(filters: ProductLineFilters, stage = empty
 function filterSearchParams(body: Record<string, string | string[]>): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(body)) {
-    for (const item of Array.isArray(value) ? value : [value]) params.append(key, item);
+    const items = Array.isArray(value) ? value : [value];
+    // No item chosen in a date tree is the key without a value: a list left empty would be no filter.
+    if ((key === "necessityDates" || key === "etaDates") && !items.length) params.append(key, "");
+    for (const item of items) params.append(key, item);
   }
   return params;
 }
 
 /**
- * Filters counted on the collapsed End to End summary panel: those of its filter form, the necessity
- * period as one, and the chart selections. The stage and the demand type are also on the toolbar, which shows them.
+ * Filters counted on the collapsed End to End summary panel: those of its filter form and the chart selections. The stage and the
+ * demand type are also on the toolbar, which shows them.
  */
 export function e2eOverviewFilterCount(filters: ProductLineFilters, stage: E2eStageFilter): number {
-  const bothNecessityBounds = filters.necessityFrom && filters.necessityTo ? 1 : 0;
-  return activeProductLineFilterCount(filters) - bothNecessityBounds + (stage.deadline.length ? 1 : 0)
-    + (stage.delayRange.length ? 1 : 0);
+  return activeProductLineFilterCount(filters) + (stage.deadline.length ? 1 : 0) + (stage.delayRange.length ? 1 : 0);
 }
 
-/** How many applied filters change the table, shown while the filter bar is collapsed. */
+/** How many applied filters change the table, shown while the filter bar is collapsed; a date (De/Até and items) counts as one. */
 export function activeProductLineFilterCount(filters: ProductLineFilters): number {
   const body = productLineFilterBody(filters);
-  return Object.keys(body).length - (body.situation === "open" ? 1 : 0);
+  const dateFields = new Set<string>(dateTrees.flat());
+  const others = Object.keys(body).filter(key => !dateFields.has(key)).length - (body.situation === "open" ? 1 : 0);
+  return others + dateTrees.filter(fields => fields.some(key => key in body)).length;
 }
 
 /**
@@ -195,6 +213,28 @@ export function activeProductLineFilterCount(filters: ProductLineFilters): numbe
  */
 export function e2eSummaryQuery(filters: ProductLineFilters, stage: E2eStageFilter): URLSearchParams {
   return filterSearchParams(productLineFilterBody(filters, stage));
+}
+
+/**
+ * The values of the End to End filter form (`GET /api/v1/purchase-order-lines/filter-options`): each field only has what the
+ * lines left by the other fields have. `statuses` are the statuses that still have a line and a date option with no value is the
+ * lines without that date.
+ */
+export type E2eFilterOptions = { groups: string[]; purposes: string[]; importers: string[]; purchaseOrders: string[];
+  ipNumbers: string[]; products: { code: string; description: string | null }[]; statuses: ProductLineStatus[];
+  necessityDates: DateOption[]; etaDates: DateOption[] };
+
+/** The fields of the form that narrow the lists; the chart selections and the text parts do not. */
+const optionFields = new Set<string>(["status", "ip", "situation", ...listKeys, ...dateTrees.flat()]);
+
+/**
+ * The query of the options of the form: every field of the form narrows the lists, as in a spreadsheet, one request for all of
+ * them. The form being edited (not only what was applied) is what counts.
+ */
+export function e2eOptionsQuery(filters: ProductLineFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const [key, value] of filterSearchParams(productLineFilterBody(filters))) if (optionFields.has(key)) params.append(key, value);
+  return params;
 }
 
 export function productLineQuery(filters: ProductLineFilters, page: number, pageSize: number,

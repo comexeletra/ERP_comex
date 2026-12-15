@@ -4,6 +4,8 @@ import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
 import { loadE2eTargetSets } from "./e2e-targets.js";
 import { createWorkGate, WorkCancelledError, type WorkGate } from "./work-gate.js";
+import { createSharedCache } from "./shared-cache.js";
+import { dateItemsParam, startsWithAny } from "./date-items.js";
 import { calculateE2e, calculateFollowup, E2E_DELAY_RANGES, E2E_STAGE_CODES, e2eDeadlineStatus, e2eDelayRange,
   e2eTargetSetFor, todayInBrasilia, type E2eDeadlineStatus, type E2eDelayRange, type E2eStageCode } from "./followup-calculations.js";
 
@@ -33,6 +35,11 @@ export type ShipmentLineFilters = {
    */
   group?: string[]; purpose?: string[]; importers?: string[]; purchaseOrders?: string[]; ipNumbers?: string[];
   productCodes?: string[]; necessityFrom?: string; necessityTo?: string;
+  /**
+   * The items chosen in the date tree of the necessity and of the ETA (docs/PLANO_FILTRO_DATA_HIERARQUICO.md): year, month or day
+   * prefixes, and whether the lines without date pass too. `[]` is the tree with no item chosen, which keeps no line; absent is no filter.
+   */
+  necessityDates?: string[]; necessityBlank?: boolean; etaDates?: string[]; etaBlank?: boolean;
   /** E2E stage: the lines now in it (`current`) or those that already have its actual date (`reached`). */
   stage?: E2eStageCode; view?: "current" | "reached"; late?: "true";
   /** Any of the total End to End delay statuses (Power BI in_time_late) of the line. */
@@ -86,7 +93,8 @@ export function shipmentStatusSql(process: string): string {
 const anyValue = (column: string, index: number) =>
   `($${index}::text[] IS NULL OR lower(btrim(coalesce(${column}, ''))) IN (SELECT lower(value) FROM unnest($${index}::text[]) AS value))`;
 
-const linesSql = `WITH balance AS (
+/** The product lines before any filter: one per active allocation plus the balance without IP. */
+const lineSourceSql = `WITH balance AS (
     SELECT item.id AS item_id,
            item.ordered_quantity - coalesce(sum(a.quantity) FILTER (WHERE a.status = 'ACTIVE'), 0) AS remaining
     FROM procurement.purchase_order_item AS item
@@ -99,14 +107,34 @@ const linesSql = `WITH balance AS (
     UNION ALL
     SELECT b.item_id, 'BALANCE', b.item_id, NULL::uuid, b.remaining, NULL::date
     FROM balance AS b WHERE b.remaining > 0
-  ), enriched AS MATERIALIZED (
-    SELECT l.line_id, l.line_kind, l.line_quantity, l.factory_ship_date, item.line_number, po.id AS po_id,
-      po.normalized_number, p.ip_number AS sort_ip_number,
-      CASE WHEN l.line_kind = 'BALANCE' THEN '${BALANCE_STATUS}' ELSE ${shipmentStatusSql("p")} END AS line_status,
-      CASE WHEN p.id IS NULL THEN NULL ELSE coalesce(p.eta_confirmed,
+  )`;
+
+/** The status of the line: the balance without IP waits for production, an allocation has the status of its IP. */
+const lineStatusSql = `CASE WHEN l.line_kind = 'BALANCE' THEN '${BALANCE_STATUS}' ELSE ${shipmentStatusSql("p")} END`;
+/** The ETA of the line: the confirmed one or, without it, the ETD plus the transit of the transport mode; none without IP. */
+const lineEtaSql = `CASE WHEN p.id IS NULL THEN NULL ELSE coalesce(p.eta_confirmed,
         CASE WHEN nullif(btrim(p.transport_mode), '') IS NULL THEN NULL
           WHEN upper(btrim(p.transport_mode)) IN ('SEA', 'MARITIMO', 'MARÍTIMO') THEN p.etd + 55
-          ELSE p.etd + 10 END) END AS line_eta,
+          ELSE p.etd + 10 END) END`;
+/** The lines of the importers of the user: the allocations of active and closed POs and the balance of the active ones. */
+const lineScopeSql = `po.importer = ANY($1::text[])
+      AND (l.line_kind = 'ALLOCATION' AND po.lifecycle_status IN ('ACTIVE', 'CLOSED')
+        OR l.line_kind = 'BALANCE' AND po.lifecycle_status = 'ACTIVE'
+          AND upper(coalesce(item.source_status, '')) NOT IN ('CANCELLED', 'CANCELED'))`;
+
+/**
+ * SQL condition of the items of a date tree: `datesParam` is the prefixes (null when the tree is off) and `blankParam` whether the
+ * lines without date pass. Off (no prefixes, no blank) keeps every line; no item chosen (`[]`) keeps none.
+ */
+const dateItemsSql = (column: string, datesParam: number, blankParam: number) =>
+  `($${datesParam}::text[] IS NULL AND NOT $${blankParam}::boolean
+        OR ${column} IS NULL AND $${blankParam}::boolean
+        OR ${column} IS NOT NULL AND EXISTS (SELECT 1 FROM unnest($${datesParam}::text[]) AS prefix WHERE to_char(${column}, 'YYYY-MM-DD') LIKE prefix || '%'))`;
+
+const linesSql = `${lineSourceSql}, enriched AS MATERIALIZED (
+    SELECT l.line_id, l.line_kind, l.line_quantity, l.factory_ship_date, item.line_number, po.id AS po_id,
+      po.normalized_number, p.ip_number AS sort_ip_number,
+      ${lineStatusSql} AS line_status, ${lineEtaSql} AS line_eta,
       jsonb_build_object('id', po.id, 'number', po.external_number, 'importer', po.importer,
         'supplierText', coalesce(supplier.code, po.supplier_text), 'analyst', po.analyst, 'siNumber', po.si_number,
         'orderDate', coalesce(po.order_date, CASE WHEN po.source_kind = 'MANUAL_TOTVS_REFERENCE'
@@ -130,10 +158,7 @@ const linesSql = `WITH balance AS (
     JOIN procurement.purchase_order AS po ON po.id = item.purchase_order_id
     LEFT JOIN catalog.entry AS supplier ON supplier.id = po.supplier_entry_id
     LEFT JOIN imports.import_process AS p ON p.id = l.process_id
-    WHERE po.importer = ANY($1::text[])
-      AND (l.line_kind = 'ALLOCATION' AND po.lifecycle_status IN ('ACTIVE', 'CLOSED')
-        OR l.line_kind = 'BALANCE' AND po.lifecycle_status = 'ACTIVE'
-          AND upper(coalesce(item.source_status, '')) NOT IN ('CANCELLED', 'CANCELED'))
+    WHERE ${lineScopeSql}
       AND ($2::text IS NULL OR strpos(lower(po.importer), lower($2)) > 0)
       AND ($3::text IS NULL OR strpos(po.normalized_number, upper($3)) > 0)
       AND ($4::text IS NULL OR strpos(lower(coalesce(p.ip_number, '')), lower($4)) > 0)
@@ -142,6 +167,7 @@ const linesSql = `WITH balance AS (
       AND ${anyValue("to_jsonb(item)->>'item_group'", 10)} AND ${anyValue("item.purpose", 11)}
       AND ($12::date IS NULL OR item.necessity_date >= $12::date)
       AND ($13::date IS NULL OR item.necessity_date <= $13::date)
+      AND ${dateItemsSql("item.necessity_date", 19, 20)}
       AND ${anyValue("po.importer", 14)} AND ${anyValue("po.external_number", 15)}
       AND ${anyValue("p.ip_number", 16)} AND ${anyValue("item.product_code", 17)}
       AND ($18::text IS NULL OR ($18::text = 'without') = (l.line_kind = 'BALANCE'))
@@ -149,11 +175,12 @@ const linesSql = `WITH balance AS (
     SELECT * FROM enriched
     WHERE ($6::text[] IS NULL OR line_status = ANY($6::text[]))
       AND ($7::date IS NULL OR line_eta >= $7::date) AND ($8::date IS NULL OR line_eta <= $8::date)
+      AND ${dateItemsSql("line_eta", 21, 22)}
       AND ($9::text = 'all' OR line_status NOT IN ('ENTREGUE', 'CANCELADO'))
   ), page AS (
     SELECT * FROM filtered
     ORDER BY normalized_number, po_id, line_number, line_kind, sort_ip_number NULLS LAST, line_id
-    LIMIT $19 OFFSET $20
+    LIMIT $23 OFFSET $24
   )
   SELECT (SELECT count(*)::int FROM filtered) AS total_count,
     coalesce(jsonb_agg(jsonb_build_object('line_id', page.line_id, 'line_kind', page.line_kind,
@@ -307,7 +334,8 @@ async function queryLineRows(pool: Pool, scopes: readonly string[], filters: Shi
     values(filters.status), filters.etaFrom ?? null, filters.etaTo ?? null, lineSituation(filters),
     values(filters.group), values(filters.purpose), filters.necessityFrom ?? null, filters.necessityTo ?? null,
     values(filters.importers), values(filters.purchaseOrders), values(filters.ipNumbers), values(filters.productCodes),
-    filters.ip ?? null, limit, offset]);
+    filters.ip ?? null, filters.necessityDates ?? null, filters.necessityBlank === true, filters.etaDates ?? null,
+    filters.etaBlank === true, limit, offset]);
   return { totalCount: Number(result.rows[0]?.total_count ?? 0), rows: result.rows[0]?.items ?? [] };
 }
 
@@ -336,42 +364,135 @@ export async function queryAllShipmentLines(pool: Pool, scopes: readonly string[
   return calculateLines(pool, rows);
 }
 
-// Values of every product line of the importers for the End to End filter form; they do not
-// depend on the filters, so choosing one does not hide the others.
-const filterOptionsSql = `WITH scoped AS (
-    SELECT item.id AS item_id, po.importer, po.external_number, item.product_code, item.description,
-      to_jsonb(item)->>'item_group' AS item_group, item.purpose
-    FROM procurement.purchase_order_item AS item
-    JOIN procurement.purchase_order AS po ON po.id = item.purchase_order_id
-    WHERE po.importer = ANY($1::text[]) AND po.lifecycle_status IN ('ACTIVE', 'CLOSED')
-  )
-  SELECT
-    coalesce(array_agg(DISTINCT btrim(item_group)) FILTER (WHERE nullif(btrim(item_group), '') IS NOT NULL), '{}') AS filter_groups,
-    coalesce(array_agg(DISTINCT btrim(purpose)) FILTER (WHERE nullif(btrim(purpose), '') IS NOT NULL), '{}') AS filter_purposes,
-    coalesce(array_agg(DISTINCT importer), '{}') AS filter_importers,
-    coalesce(array_agg(DISTINCT btrim(external_number)) FILTER (WHERE nullif(btrim(external_number), '') IS NOT NULL), '{}')
-      AS filter_purchase_orders,
-    (SELECT coalesce(array_agg(DISTINCT btrim(p.ip_number)) FILTER (WHERE nullif(btrim(p.ip_number), '') IS NOT NULL), '{}')
-      FROM procurement.po_item_allocation AS a JOIN imports.import_process AS p ON p.id = a.process_id
-      WHERE a.status = 'ACTIVE' AND a.purchase_order_item_id IN (SELECT item_id FROM scoped)) AS filter_ip_numbers,
-    (SELECT coalesce(jsonb_agg(jsonb_build_object('code', product.code, 'description', product.description)), '[]')
-      FROM (SELECT btrim(product_code) AS code, min(description) AS description FROM scoped
-        WHERE nullif(btrim(product_code), '') IS NOT NULL GROUP BY 1) AS product) AS filter_products
-  FROM scoped`;
+/** The fields of the End to End filter form, which narrow each other's lists; the chart selections and the text parts do not. */
+const optionKeys = { status: true, ip: true, situation: true, group: true, purpose: true, importers: true, purchaseOrders: true,
+  ipNumbers: true, productCodes: true, necessityFrom: true, necessityTo: true, necessityDates: true, necessityBlank: true,
+  etaFrom: true, etaTo: true, etaDates: true, etaBlank: true } as const;
+export type E2eOptionFilters = Pick<ShipmentLineFilters, keyof typeof optionKeys>;
 
-type FilterOptionRow = { filter_groups: string[] | null; filter_purposes: string[] | null; filter_importers: string[] | null;
-  filter_purchase_orders: string[] | null; filter_ip_numbers: string[] | null;
-  filter_products: { code: string; description: string | null }[] | null };
+/** One combination of the form fields among the lines of the scope, with how many lines have it. */
+export type E2eOptionRow = { purchaseOrder: string | null; importer: string | null; productCode: string | null;
+  description: string | null; ipNumber: string | null; status: string; group: string | null; purpose: string | null;
+  necessityDate: string | null; eta: string | null; lineKind: "ALLOCATION" | "BALANCE"; rowCount: number };
+
+type OptionDatabaseRow = { purchase_order: string | null; importer: string | null; product_code: string | null;
+  description: string | null; ip_number: string | null; status: string; item_group: string | null; purpose: string | null;
+  necessity_date: string | null; eta: string | null; line_kind: "ALLOCATION" | "BALANCE"; option_row_count: number };
+
+// The distinct combinations of the form fields of every line of the scope, with no filter: one reading of the database whatever
+// the filters, from which the lists of each request are cut in memory. With the PO, IP and product a combination is close to a
+// line (about 7.5 thousand in the HML), which the API keeps for a few seconds.
+const optionRowsSql = `${lineSourceSql}
+  SELECT nullif(btrim(po.external_number), '') AS purchase_order, nullif(btrim(po.importer), '') AS importer,
+    nullif(btrim(item.product_code), '') AS product_code, nullif(btrim(item.description), '') AS description,
+    nullif(btrim(p.ip_number), '') AS ip_number, ${lineStatusSql} AS status,
+    nullif(btrim(to_jsonb(item)->>'item_group'), '') AS item_group, nullif(btrim(item.purpose), '') AS purpose,
+    to_char(item.necessity_date, 'YYYY-MM-DD') AS necessity_date, to_char(${lineEtaSql}, 'YYYY-MM-DD') AS eta,
+    l.line_kind, count(*)::int AS option_row_count
+  FROM lines AS l
+  JOIN procurement.purchase_order_item AS item ON item.id = l.item_id
+  JOIN procurement.purchase_order AS po ON po.id = item.purchase_order_id
+  LEFT JOIN imports.import_process AS p ON p.id = l.process_id
+  WHERE ${lineScopeSql}
+  GROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11`;
+
+export async function queryE2eOptionRows(pool: Pool, scopes: readonly string[]): Promise<E2eOptionRow[]> {
+  const result = await pool.query<OptionDatabaseRow>(optionRowsSql, [scopes]);
+  return result.rows.map(row => ({ purchaseOrder: row.purchase_order, importer: row.importer, productCode: row.product_code,
+    description: row.description, ipNumber: row.ip_number, status: row.status, group: row.item_group, purpose: row.purpose,
+    necessityDate: row.necessity_date, eta: row.eta, lineKind: row.line_kind, rowCount: Number(row.option_row_count) }));
+}
 
 const byText = (a: string, b: string) => a.localeCompare(b, "pt-BR", { numeric: true });
+const lower = (value: string | null | undefined) => (value ?? "").trim().toLowerCase();
 
-/** Groups, purposes, importers, POs, IPs and products (code and one description) of the importers, sorted. */
-export async function queryShipmentLineFilterOptions(pool: Pool, scopes: readonly string[]) {
-  const row = (await pool.query<FilterOptionRow>(filterOptionsSql, [scopes])).rows[0];
-  const sorted = (values: string[] | null | undefined) => [...(values ?? [])].sort(byText);
-  return { groups: sorted(row?.filter_groups), purposes: sorted(row?.filter_purposes), importers: sorted(row?.filter_importers),
-    purchaseOrders: sorted(row?.filter_purchase_orders), ipNumbers: sorted(row?.filter_ip_numbers),
-    products: [...(row?.filter_products ?? [])].sort((a, b) => byText(a.code, b.code)) };
+type ListKey = "group" | "purpose" | "importers" | "purchaseOrders" | "ipNumbers" | "productCodes";
+const lowered = new WeakMap<readonly E2eOptionRow[], Record<ListKey, string>[]>();
+/** The values of each combination compared in the lists, lower case and trimmed, made once for the rows kept in the cache. */
+function listKeysOf(rows: readonly E2eOptionRow[]): Record<ListKey, string>[] {
+  let keys = lowered.get(rows);
+  if (!keys) {
+    keys = rows.map(row => ({ group: lower(row.group), purpose: lower(row.purpose), importers: lower(row.importer),
+      purchaseOrders: lower(row.purchaseOrder), ipNumbers: lower(row.ipNumber), productCodes: lower(row.productCode) }));
+    lowered.set(rows, keys);
+  }
+  return keys;
+}
+
+/**
+ * The options of the lists, the products and the necessity and ETA trees, as in a spreadsheet: each field only has the values of the
+ * lines that pass the other fields. Its own choice does not narrow it, so it can be widened; the own De/Até of a date does, because
+ * its tree only lists the dates inside it. The lists compare as the query does (ignoring case and outer spaces) and the situation
+ * is the one the status implies (`lineSituation`), except for the status list, which always offers every status.
+ */
+export function e2eFilterOptions(rows: readonly E2eOptionRow[], filters: E2eOptionFilters) {
+  const chosen = (values: readonly string[] | undefined) => new Set((values ?? []).map(lower));
+  const lists: Record<ListKey, Set<string>> = { group: chosen(filters.group), purpose: chosen(filters.purpose),
+    importers: chosen(filters.importers), purchaseOrders: chosen(filters.purchaseOrders), ipNumbers: chosen(filters.ipNumbers),
+    productCodes: chosen(filters.productCodes) };
+  const active = (Object.keys(lists) as ListKey[]).filter(key => lists[key].size > 0);
+  const open = lineSituation({ status: filters.status, situation: filters.situation ?? "open" }) === "open";
+  const dates = {
+    necessity: { on: filters.necessityDates !== undefined || filters.necessityBlank === true, items: filters.necessityDates ?? [],
+      blank: filters.necessityBlank === true, from: filters.necessityFrom, to: filters.necessityTo },
+    eta: { on: filters.etaDates !== undefined || filters.etaBlank === true, items: filters.etaDates ?? [],
+      blank: filters.etaBlank === true, from: filters.etaFrom, to: filters.etaTo },
+  };
+  type Skip = ListKey | "status" | "necessity" | "eta";
+  const keyed = listKeysOf(rows);
+  const passes = (date: string | null, filter: typeof dates.necessity, skipItems: boolean) =>
+    // A line without date is never inside a De/Até.
+    (!(filter.from || filter.to) || (date !== null && (!filter.from || date >= filter.from) && (!filter.to || date <= filter.to)))
+    && (skipItems || !filter.on || (date === null ? filter.blank : startsWithAny(date, filter.items)));
+  const keep = (index: number, skip: Skip) => {
+    const row = rows[index];
+    for (const key of active) if (key !== skip && !lists[key].has(keyed[index][key])) return false;
+    return (skip === "status" || ((!filters.status?.length || filters.status.includes(row.status as never))
+        && (!open || (row.status !== "ENTREGUE" && row.status !== "CANCELADO"))))
+      && (!filters.ip || (filters.ip === "without") === (row.lineKind === "BALANCE"))
+      && passes(row.necessityDate, dates.necessity, skip === "necessity")
+      && passes(row.eta, dates.eta, skip === "eta");
+  };
+  const values = (skip: Skip, valueOf: (row: E2eOptionRow) => string | null) => {
+    const found = new Set<string>();
+    for (let index = 0; index < rows.length; index++) {
+      const value = keep(index, skip) ? valueOf(rows[index])?.trim() : null;
+      if (value) found.add(value);
+    }
+    return found;
+  };
+  const statuses = values("status", row => row.status);
+  const tree = (skip: "necessity" | "eta", dateOf: (row: E2eOptionRow) => string | null) => {
+    const days = new Map<string, number>();
+    for (let index = 0; index < rows.length; index++) {
+      if (!keep(index, skip)) continue;
+      const key = dateOf(rows[index]) ?? "";
+      days.set(key, (days.get(key) ?? 0) + rows[index].rowCount);
+    }
+    const blank = days.get("");
+    days.delete("");
+    return [...[...days].sort(([left], [right]) => left.localeCompare(right)).map(([value, rowCount]) => ({ value, rowCount })),
+      ...(blank ? [{ value: "", rowCount: blank }] : [])];
+  };
+  const products = new Map<string, string | null>();
+  for (let index = 0; index < rows.length; index++) {
+    const code = rows[index].productCode?.trim();
+    if (!code || !keep(index, "productCodes")) continue;
+    // One description per code: the first in order of text, as the product list always showed it.
+    const description = rows[index].description?.trim() || null;
+    const known = products.get(code);
+    if (known === undefined || (description !== null && (known === null || byText(description, known) < 0))) products.set(code, description);
+  }
+  const sorted = (found: Iterable<string>) => [...found].sort(byText);
+  return {
+    groups: sorted(values("group", row => row.group)), purposes: sorted(values("purpose", row => row.purpose)),
+    importers: sorted(values("importers", row => row.importer)),
+    purchaseOrders: sorted(values("purchaseOrders", row => row.purchaseOrder)),
+    ipNumbers: sorted(values("ipNumbers", row => row.ipNumber)),
+    products: [...products].sort(([left], [right]) => byText(left, right)).map(([code, description]) => ({ code, description })),
+    statuses: shipmentLineStatuses.filter(status => statuses.has(status)),
+    necessityDates: tree("necessity", row => row.necessityDate), etaDates: tree("eta", row => row.eta),
+  };
 }
 
 /**
@@ -422,6 +543,8 @@ const valueList = <T extends string>(value: z.ZodType<T>) => z.preprocess(input 
   return Array.isArray(list) ? list.filter(item => item !== "") : list;
 }, z.array(value).max(500).transform(list => [...new Set(list.filter(item => item !== ""))])).optional();
 const textList = (max: number) => valueList(z.string().trim().max(max));
+/** Whether the lines without date pass a date tree: "true"/"false" in the query string, a boolean in the body of an export. */
+const blankFlag = z.preprocess(input => input === "true" ? true : input === "false" ? false : input, z.boolean()).optional();
 const lineFilterQuery = z.object({
   importer: optionalText(120), purchaseOrder: optionalText(80), ipNumber: optionalText(80), product: optionalText(200),
   status: valueList(z.enum(shipmentLineStatuses)), etaFrom: z.iso.date().optional(), etaTo: z.iso.date().optional(),
@@ -430,9 +553,12 @@ const lineFilterQuery = z.object({
   group: textList(120), purpose: textList(160), importers: textList(120), purchaseOrders: textList(80),
   ipNumbers: textList(80), productCodes: textList(200),
   necessityFrom: z.iso.date().optional(), necessityTo: z.iso.date().optional(),
+  necessityDates: dateItemsParam, necessityBlank: blankFlag, etaDates: dateItemsParam, etaBlank: blankFlag,
   delayRange: valueList(z.enum(E2E_DELAY_RANGES)),
   demandType: z.enum(["mts", "notMts"]).optional(), modal: z.enum(["sea", "air"]).optional(),
 });
+/** The form fields that follow each other: not the page, the chart selections nor the text parts of the product lines screen. */
+export const e2eOptionsQuery = lineFilterQuery.pick(optionKeys).strict();
 export const shipmentLineQuery = lineFilterQuery.extend({
   stage: z.enum(E2E_STAGE_CODES).optional(), view: z.enum(["current", "reached"]).optional(),
   late: z.enum(["true"]).optional(),
@@ -450,6 +576,10 @@ function invalidQuery(request: FastifyRequest, reply: FastifyReply, error: z.Zod
  * other screens while a burst of chart clicks waits in the gate.
  */
 export const E2E_CALCULATION_CONCURRENCY = 2;
+
+/** How long the combinations read for the lists are reused, and how many scopes are kept (memory is shared with the API). */
+const OPTIONS_CACHE_MS = 15_000;
+const OPTIONS_CACHE_ENTRIES = 4;
 
 /** Aborts when the connection closes before the reply was sent: the screen already replaced the request. */
 function clientGone(reply: FastifyReply): AbortSignal {
@@ -485,11 +615,24 @@ export async function registerShipmentLineRoutes(app: FastifyInstance, pool: Poo
     return { page, pageSize, ...result };
   });
 
+  // The lists follow each other, so the screen asks again at each filter: the combinations of the scope are read once for a few
+  // seconds and the lists of each request are cut from them in memory. Requests of the same scope share one reading.
+  const readOptionRows = createSharedCache<E2eOptionRow[]>({ ttlMs: OPTIONS_CACHE_MS, maxEntries: OPTIONS_CACHE_ENTRIES });
   app.get("/api/v1/purchase-order-lines/filter-options", { config: permissionConfig("purchase-orders.read") },
     async (request, reply) => {
-      const result = await queryShipmentLineFilterOptions(pool, request.authorizationContext?.importerScopes ?? []);
+      const parsed = e2eOptionsQuery.safeParse(request.query);
+      if (!parsed.success) return invalidQuery(request, reply, parsed.error);
+      const scopes = request.authorizationContext?.importerScopes ?? [];
+      let rows;
+      try {
+        rows = await readOptionRows.get(JSON.stringify([...new Set(scopes)].sort()),
+          signal => gate.run(() => queryE2eOptionRows(pool, scopes), signal), clientGone(reply));
+      } catch (error) {
+        if (error instanceof WorkCancelledError) return cancelled(request, reply);
+        throw error;
+      }
       reply.header("Cache-Control", "no-store");
-      return result;
+      return e2eFilterOptions(rows, parsed.data);
     });
 
   app.get("/api/v1/purchase-order-lines/e2e-stages", { config: permissionConfig("purchase-orders.read") },

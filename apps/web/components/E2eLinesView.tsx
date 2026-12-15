@@ -7,17 +7,17 @@ import { E2E_STAGE_CODES, e2eDateClass, e2eToday, formatE2eDate, type E2eResult,
 import { buildE2eFlow, DEFAULT_E2E_FLOW_CONFIG } from "../lib/e2e-flow";
 import { formatNumber } from "../lib/format-number";
 import { statusLabel } from "../lib/i18n/labels";
-import { dateRangeValue, formatRelativeSpec, resolveDateRange, type DateRangeValue } from "../lib/date-range";
+import type { DateItemsFilter } from "../lib/date-tree";
 import { effectiveSelection } from "../lib/multi-select";
-import { e2eOverviewFilterCount, e2eStatusColor, e2eSummaryQuery, emptyProductLineFilters, nextChartSelection,
+import { e2eOptionsQuery, e2eOverviewFilterCount, e2eStatusColor, e2eSummaryQuery, emptyProductLineFilters, nextChartSelection,
   parseE2eStageFilter, parseProductLineFilters, productLineQuery, productLineStatuses, withE2eLists, withProductLineStatus,
-  type E2eDeadlineStatus, type E2eDelayRange, type E2eStageFilter, type ProductLineFilters,
+  type E2eDeadlineStatus, type E2eDelayRange, type E2eFilterOptions, type E2eStageFilter, type ProductLineFilters,
   type ProductLineStatus } from "../lib/purchase-order-lines";
 import type { SearchableOption } from "../lib/searchable-options";
 import { fetchRetryingTransient } from "../lib/transient-retry";
 import E2eCollapsible from "./E2eCollapsible";
 import { E2eFlowRail, Icon, useE2eStepper } from "./E2eFlowParts";
-import DateRangeFilter from "./DateRangeFilter";
+import DateTreeFilter from "./DateTreeFilter";
 import { E2eModelDetails, E2eModelSummary } from "./E2eModelPanels";
 import E2eOverviewCharts, { E2eOverviewMini, type E2eOverview, type E2eOverviewStatus } from "./E2eOverviewCharts";
 import E2eTabs from "./E2eTabs";
@@ -42,22 +42,21 @@ type LinesPage = { page: number; pageSize: number; totalCount: number; lines: E2
 type LinesEntry = { data?: LinesPage; error?: string };
 type StageCount = { current: number; currentLate: number; reached: number; reachedLate: number };
 type StageSummary = { totalCount: number; delivered: number; stages: Record<E2eStageCode, StageCount>; overview?: E2eOverview };
-/** Values of the user's product lines for the filter form, from GET /api/v1/purchase-order-lines/filter-options. */
-type FilterOptions = { groups: string[]; purposes: string[]; importers: string[]; purchaseOrders: string[]; ipNumbers: string[];
-  products: { code: string; description: string | null }[] };
 const pageSize = 50;
 // Quiet time after the last filter or chart change before the table and the summary are requested.
 const e2eFetchDelayMs = 250;
 const stageSide = (code: E2eStageCode) => E2E_STAGE_CODES.indexOf(code) < 3 ? "side-br" : "side-cn";
 const textOptions = (values: string[] | undefined): SearchableOption[] => (values ?? []).map(value => ({ value, label: value }));
-/** The necessity filter fields of a period: its dates from today, and the relative period kept in the URL. */
-function necessityFields(value: DateRangeValue, today: string): Pick<ProductLineFilters, "necessityFrom" | "necessityTo" | "necessityPeriod"> {
-  const { from, to } = resolveDateRange(value, today);
-  return { necessityFrom: from, necessityTo: to,
-    necessityPeriod: value.kind === "relative" ? formatRelativeSpec(value.range, value.excludeOpen) : "" };
-}
+/** The necessity and ETA filters of the form as their date trees read them, and the fields of what a tree applies. */
+const treeValue = (from: string, to: string, dates: string[] | null, blank: boolean): DateItemsFilter => ({
+  ...from ? { from } : {}, ...to ? { to } : {}, ...dates ? { dates } : {}, ...blank ? { blank: true } : {} });
 const necessityValue = (filters: ProductLineFilters) =>
-  dateRangeValue(filters.necessityPeriod, filters.necessityFrom, filters.necessityTo);
+  treeValue(filters.necessityFrom, filters.necessityTo, filters.necessityDates, filters.necessityBlank);
+const etaValue = (filters: ProductLineFilters) => treeValue(filters.etaFrom, filters.etaTo, filters.etaDates, filters.etaBlank);
+const necessityFields = (value: DateItemsFilter): Pick<ProductLineFilters, "necessityFrom" | "necessityTo" | "necessityDates" | "necessityBlank"> =>
+  ({ necessityFrom: value.from ?? "", necessityTo: value.to ?? "", necessityDates: value.dates ?? null, necessityBlank: Boolean(value.blank) });
+const etaFields = (value: DateItemsFilter): Pick<ProductLineFilters, "etaFrom" | "etaTo" | "etaDates" | "etaBlank"> =>
+  ({ etaFrom: value.from ?? "", etaTo: value.to ?? "", etaDates: value.dates ?? null, etaBlank: Boolean(value.blank) });
 
 /** Status as in the legend of the status chart: the swatch of its colour and the name. */
 function E2eStatus({ status }: { status: string }) {
@@ -85,8 +84,7 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
     const requestedPage = Number(query.get("page"));
     const stage = parseE2eStageFilter(query);
     const filters = withE2eLists(parseProductLineFilters(query));
-    // A relative necessity period from a link counts from today, not from the day the link was made.
-    return { filters: { ...filters, ...necessityFields(necessityValue(filters), e2eToday()) }, stage,
+    return { filters, stage,
       page: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1 };
   });
   const [draft, setDraft] = useState<ProductLineFilters>(initial.filters);
@@ -116,7 +114,8 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
   const [summaries, setSummaries] = useState<Record<string, { data?: StageSummary; error?: string }>>({});
   const [lastSummary, setLastSummary] = useState<StageSummary>();
   const today = e2eToday();
-  const [filterOptions, setFilterOptions] = useState<FilterOptions>();
+  const [filterOptions, setFilterOptions] = useState<E2eFilterOptions>();
+  const [optionsFailed, setOptionsFailed] = useState(false);
   const { exporting, exportStatus, exportError, downloadExcel } = useProductLineExport("end-to-end");
   const [choosingColumns, setChoosingColumns] = useState(false);
   const query = productLineQuery(applied, page, pageSize, stage).toString();
@@ -161,15 +160,17 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
     return () => controller.abort();
   }, [settledSummaryQuery, summaryCached]);
 
-  // The options do not depend on the filters: loaded once. Without them the fields keep only the chosen value.
+  // The lists follow the form being edited (not only what was applied): one request for all of them once the editing pauses, the
+  // previous one aborted. The lists stay while the new ones load; without them a field keeps only the chosen values.
+  const optionsQuery = useDebouncedValue(e2eOptionsQuery(draft).toString(), e2eFetchDelayMs);
   useEffect(() => {
     const controller = new AbortController();
-    apiFetch("/api/v1/purchase-order-lines/filter-options", { signal: controller.signal })
-      .then(result => readApiJson<FilterOptions>(result))
-      .then(data => { if (!controller.signal.aborted) setFilterOptions(data); })
-      .catch(() => undefined);
+    apiFetch(`/api/v1/purchase-order-lines/filter-options?${optionsQuery}`, { signal: controller.signal })
+      .then(result => readApiJson<E2eFilterOptions>(result))
+      .then(data => { if (!controller.signal.aborted) { setFilterOptions(data); setOptionsFailed(false); } })
+      .catch(() => { if (!controller.signal.aborted) setOptionsFailed(true); });
     return () => controller.abort();
-  }, []);
+  }, [optionsQuery]);
 
   const entry = cache[query];
   const result = entry?.data;
@@ -181,7 +182,6 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
 
   function syncUrl(filters: ProductLineFilters, nextStage: E2eStageFilter, nextPage: number) {
     const url = productLineQuery(filters, nextPage, pageSize, nextStage);
-    if (filters.necessityPeriod) url.set("necessityPeriod", filters.necessityPeriod);
     window.history.replaceState(null, "", `/reports/end-to-end?${url}`);
   }
   function applyFilters(filters: ProductLineFilters, nextStage = stage) {
@@ -191,7 +191,7 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
   // Every value of a list checked is the same as none, so the URL and the API stay short.
   function effectiveFilters(filters: ProductLineFilters): ProductLineFilters {
     const o = filterOptions;
-    return { ...filters, status: effectiveSelection(filters.status, productLineStatuses) as ProductLineStatus[],
+    return { ...filters, status: effectiveSelection(filters.status, statusChoices(filters)) as ProductLineStatus[],
       group: effectiveSelection(filters.group, o?.groups ?? []), purpose: effectiveSelection(filters.purpose, o?.purposes ?? []),
       importers: effectiveSelection(filters.importers, o?.importers ?? []),
       purchaseOrders: effectiveSelection(filters.purchaseOrders, o?.purchaseOrders ?? []),
@@ -219,9 +219,13 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
     stepper.goTo(k); setView("current");
     syncUrl(applied, { ...stage, stage: code, view: "current" }, 1);
   }
-  // The period picker has its own Apply, so its choice applies at once, keeping the other fields being edited.
-  function applyNecessity(value: DateRangeValue) {
-    const fields = necessityFields(value, today);
+  // The date pickers have their own Apply, so their choice applies at once, keeping the other fields being edited.
+  function applyNecessity(value: DateItemsFilter) {
+    const fields = necessityFields(value);
+    setDraft({ ...draft, ...fields }); applyFilters({ ...applied, ...fields });
+  }
+  function applyEta(value: DateItemsFilter) {
+    const fields = etaFields(value);
     setDraft({ ...draft, ...fields }); applyFilters({ ...applied, ...fields });
   }
   function clearFilters() {
@@ -271,7 +275,12 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
   const all = m.processDirectory.all;
   const productOptions: SearchableOption[] = (filterOptions?.products ?? []).map(product => ({ value: product.code,
     label: product.description ? `${product.code} · ${product.description}` : product.code }));
-  const statusOptions: SearchableOption[] = productLineStatuses.map(status => ({ value: status, label: statusLabel(m, status) }));
+  // Only the statuses that still have a line, and the ones already chosen so that they can be unticked.
+  function statusChoices(filters: ProductLineFilters) {
+    return filterOptions ? productLineStatuses.filter(status => filterOptions.statuses.includes(status) || filters.status.includes(status))
+      : productLineStatuses;
+  }
+  const statusOptions: SearchableOption[] = statusChoices(draft).map(status => ({ value: status, label: statusLabel(m, status) }));
 
   return <main className="shell e2e-flow" data-side={current === null ? undefined : model.phases[current].side}>
     <PageHeader eyebrow={m.reports.eyebrow} title={t.title}><p>{t.intro}</p></PageHeader>
@@ -398,10 +407,11 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
           options={textOptions(filterOptions?.groups)} onChange={values => setDraft({ ...draft, group: values })} /></label>
         <label>{f.purpose}<MultiSelectFilter ariaLabel={f.purpose} allLabel={all} values={draft.purpose}
           options={textOptions(filterOptions?.purposes)} onChange={values => setDraft({ ...draft, purpose: values })} /></label>
-        <label>{p.etaFrom}<input type="date" value={draft.etaFrom} onChange={event => setDraft({ ...draft, etaFrom: event.target.value })} /></label>
-        <label>{p.etaTo}<input type="date" value={draft.etaTo} onChange={event => setDraft({ ...draft, etaTo: event.target.value })} /></label>
-        <label>{f.necessity}<DateRangeFilter ariaLabel={f.necessity} today={today} value={necessityValue(draft)}
-          onApply={applyNecessity} /></label>
+        <label>{f.eta}<DateTreeFilter ariaLabel={f.eta} today={today} value={etaValue(draft)}
+          options={filterOptions?.etaDates} onApply={applyEta} /></label>
+        <label>{f.necessity}<DateTreeFilter ariaLabel={f.necessity} today={today} value={necessityValue(draft)}
+          options={filterOptions?.necessityDates} onApply={applyNecessity} /></label>
+        {optionsFailed && <p className="notice warning dashboard-filter-notice" role="status">{f.optionsFailed}</p>}
         <div className="button-row product-lines-filter-actions"><button className="button" type="submit">{p.apply}</button>
           <button className="button secondary" type="button" onClick={clearFilters}>{m.processDirectory.clear}</button></div>
       </form>

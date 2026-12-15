@@ -2392,6 +2392,8 @@ export const en: Messages = {
         label: "Summary filters",
         currentStage: "Current stage",
         necessity: "Necessity",
+        eta: "ETA",
+        optionsFailed: "The filter options could not be loaded; the lists only show what is already chosen.",
         demandType: "MTS / Not MTS",
         mts: "MTS",
         notMts: "Not MTS",

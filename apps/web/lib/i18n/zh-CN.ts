@@ -2388,6 +2388,8 @@ export const zhCN: Messages = {
         label: "摘要筛选",
         currentStage: "当前阶段",
         necessity: "需求日期",
+        eta: "ETA",
+        optionsFailed: "无法加载筛选选项；列表仅显示已选内容。",
         demandType: "MTS / 非 MTS",
         mts: "MTS",
         notMts: "非 MTS",

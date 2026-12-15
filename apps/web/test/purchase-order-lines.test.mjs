@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { activeProductLineFilterCount, e2eDeadlineStatuses, e2eDelayRanges, e2eOverviewFilterCount, e2eStageCodes, e2eStageFilterBody,
+import { activeProductLineFilterCount, e2eDeadlineStatuses, e2eDelayRanges, e2eOptionsQuery, e2eOverviewFilterCount, e2eStageCodes,
+  e2eStageFilterBody,
   e2eSummaryQuery, emptyE2eStageFilter, emptyProductLineFilters, nextChartSelection, parseE2eStageFilter,
   parseProductLineFilters, productLineFilterBody, productLineQuery, productLineStatuses, withE2eLists,
   withProductLineStatus } from "../lib/purchase-order-lines.ts";
@@ -36,7 +37,7 @@ test("the list filters keep several values in the URL, repeating the key, and se
   const query = productLineQuery(filters, 1, 50);
   assert.deepEqual(query.getAll("status"), ["AGUARDANDO PRODUÇÃO", "ENTREGUE"]);
   assert.deepEqual(query.getAll("purchaseOrders"), ["PO-9", "PO-10"]);
-  assert.deepEqual(parseProductLineFilters(query), { ...filters, necessityPeriod: "" });
+  assert.deepEqual(parseProductLineFilters(query), filters);
   // "Todas" sends nothing; a list counts as one filter.
   for (const key of ["status", "group", "purpose", "importers", "purchaseOrders", "ipNumbers", "productCodes"]) {
     assert.deepEqual(emptyProductLineFilters[key], [], key);
@@ -179,18 +180,46 @@ test("the group, purpose and necessity filters round-trip through the URL and go
   assert.deepEqual(productLineFilterBody({ ...filters, group: [" Energy "] }), { situation: "open", group: ["Energy"],
     purpose: ["Estoque Revenda"], necessityFrom: "2026-11-01", necessityTo: "2026-11-30" });
   assert.deepEqual(Object.fromEntries(e2eSummaryQuery({ ...emptyProductLineFilters, group: ["  "] }, emptyE2eStageFilter)), { situation: "open" });
-  for (const key of ["necessityFrom", "necessityTo", "necessityPeriod"]) assert.equal(emptyProductLineFilters[key], "", key);
+  for (const key of ["necessityFrom", "necessityTo"]) assert.equal(emptyProductLineFilters[key], "", key);
 });
 
-test("the relative necessity period is read from the URL but never sent to the API", () => {
-  const filters = parseProductLineFilters(new URLSearchParams(
-    "necessityPeriod=month:-11:0:x&necessityFrom=2025-11-01&necessityTo=2026-10-31"));
-  assert.equal(filters.necessityPeriod, "month:-11:0:x");
-  assert.equal(parseProductLineFilters(new URLSearchParams(`necessityPeriod=${"m".repeat(40)}`)).necessityPeriod.length, 24);
+test("the necessity and ETA date trees keep their items in the URL and send them to the API", () => {
+  const filters = parseProductLineFilters(new URLSearchParams("necessityDates=2026-03&necessityDates=2026-04-15&necessityDates=26"
+    + "&necessityBlank=true&etaDates=2026&etaFrom=2026-01-01&etaBlank=false"));
+  // An item that is no year, month or day is dropped; the blank is only the word true.
+  assert.deepEqual([filters.necessityDates, filters.necessityBlank, filters.etaDates, filters.etaBlank],
+    [["2026-03", "2026-04-15"], true, ["2026"], false]);
   const body = productLineFilterBody(filters);
-  assert.equal("necessityPeriod" in body, false);
-  assert.deepEqual([body.necessityFrom, body.necessityTo], ["2025-11-01", "2026-10-31"]);
-  assert.equal(productLineQuery(filters, 1, 50).has("necessityPeriod"), false);
+  assert.deepEqual([body.necessityDates, body.necessityBlank, body.etaDates, body.etaBlank, body.etaFrom],
+    [["2026-03", "2026-04-15"], "true", ["2026"], undefined, "2026-01-01"]);
+  assert.deepEqual(parseProductLineFilters(productLineQuery(filters, 1, 50)), filters);
+  // No item chosen is the key without a value, which the API reads as the tree keeping no line; no tree is no key.
+  const none = { ...emptyProductLineFilters, etaDates: [] };
+  assert.deepEqual(productLineQuery(none, 1, 50).getAll("etaDates"), [""]);
+  assert.deepEqual(parseProductLineFilters(productLineQuery(none, 1, 50)).etaDates, []);
+  assert.equal(productLineQuery(emptyProductLineFilters, 1, 50).has("etaDates"), false);
+  assert.equal(parseProductLineFilters(new URLSearchParams("")).necessityDates, null);
+  // A link of an older version with a relative period opens without it, and its dates stay.
+  const older = parseProductLineFilters(new URLSearchParams("necessityPeriod=month:0:0&necessityFrom=2026-11-01&necessityTo=2026-11-30"));
+  assert.equal("necessityPeriod" in older, false);
+  assert.deepEqual([older.necessityFrom, older.necessityTo], ["2026-11-01", "2026-11-30"]);
+  assert.equal(productLineQuery(older, 1, 50).has("necessityPeriod"), false);
+  // De/Até and items of a date count as one filter.
+  assert.equal(activeProductLineFilterCount(filters), 2);
+  assert.equal(e2eOverviewFilterCount({ ...emptyProductLineFilters, etaBlank: true, etaFrom: "2026-01-01" }, emptyE2eStageFilter), 1);
+});
+
+test("the options of the form follow the fields of the form being edited and nothing else", () => {
+  const filters = { ...emptyProductLineFilters, status: ["ENTREGUE"], ip: "with", group: ["Water"], purpose: ["Despesa"], importers: ["FOR"],
+    purchaseOrders: ["PO-9"], ipNumbers: ["IP-1"], productCodes: ["P-2"], necessityFrom: "2026-01-01", necessityDates: ["2026-03"],
+    necessityBlank: true, etaTo: "2026-12-31", etaDates: [], ipNumber: "text", product: "text", situation: "all" };
+  const query = e2eOptionsQuery(filters);
+  assert.deepEqual([...new Set(query.keys())].sort(), ["etaDates", "etaTo", "group", "importers", "ip", "ipNumbers", "necessityBlank",
+    "necessityDates", "necessityFrom", "productCodes", "purchaseOrders", "purpose", "situation", "status"]);
+  assert.deepEqual(query.getAll("etaDates"), [""]);
+  // The text parts of the product lines screen are not form fields of this screen, and the stage and the charts are not in the query.
+  assert.equal(query.has("ipNumber") || query.has("product") || query.has("stage") || query.has("deadline"), false);
+  assert.equal(e2eOptionsQuery(emptyProductLineFilters).toString(), "situation=open");
 });
 
 test("the summary panel counts its own filters and the chart selections", () => {

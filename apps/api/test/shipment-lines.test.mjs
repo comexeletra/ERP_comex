@@ -4,8 +4,9 @@ import test from "node:test";
 import Fastify from "fastify";
 import { registerAuthorization } from "../dist/authorization.js";
 import { z } from "zod";
-import { registerShipmentLineRoutes, shipmentLineQuery, shipmentLineStatuses, shipmentStatusSql,
+import { e2eFilterOptions, e2eOptionsQuery as optionsSchema, registerShipmentLineRoutes, shipmentLineQuery, shipmentLineStatuses, shipmentStatusSql,
   summarizeE2eStages } from "../dist/shipment-lines.js";
+import { createWorkGate } from "../dist/work-gate.js";
 
 const actorId = "00000000-0000-4000-8000-000000000001";
 const poId = "00000000-0000-4000-8000-000000000041";
@@ -28,15 +29,32 @@ const defaultRows = [
 const defaultDocuments = [{ id: "00000000-0000-4000-8000-000000000045", process_id: processId, kind: "INVOICE",
   status: "ACTIVE", number: "INV-1", purchase_order_item_id: null }];
 
-async function linesApp(t, rows = defaultRows, documents = defaultDocuments) {
+/** One combination of the form fields among the lines, as the database returns it. */
+const tuple = overrides => ({ purchase_order: "PO-9", importer: "ELETRA MATRIZ", product_code: "P-2", description: "Produto 2",
+  ip_number: null, status: "AGUARDANDO PRODUÇÃO", item_group: "Water", purpose: "Revenda", necessity_date: null, eta: null,
+  line_kind: "BALANCE", option_row_count: 1, ...overrides });
+const optionTuples = [
+  tuple({ ip_number: "IP-1", status: "AGUARDANDO CHEGADA", necessity_date: "2026-03-10", eta: "2026-10-20", line_kind: "ALLOCATION",
+    option_row_count: 2 }),
+  tuple({ purchase_order: "PO-10", importer: "FOR", product_code: "P-10", description: null, ip_number: "IP-2", status: "ENTREGUE",
+    item_group: "Energy", purpose: "Despesa", necessity_date: "2026-02-01", eta: "2026-04-05", line_kind: "ALLOCATION" }),
+  tuple({ purchase_order: "PO-10", importer: "FOR", product_code: "P-10", description: null, item_group: "Energy", purpose: "Despesa",
+    necessity_date: "2026-03-20", option_row_count: 3 }),
+  tuple({ necessity_date: null }),
+];
+/** The same combinations as the function of the lists reads them. */
+const optionRows = optionTuples.map(row => ({ purchaseOrder: row.purchase_order, importer: row.importer, productCode: row.product_code,
+  description: row.description, ipNumber: row.ip_number, status: row.status, group: row.item_group, purpose: row.purpose,
+  necessityDate: row.necessity_date, eta: row.eta, lineKind: row.line_kind, rowCount: row.option_row_count }));
+const days = options => options.map(option => `${option.value}:${option.rowCount}`);
+
+async function linesApp(t, rows = defaultRows, documents = defaultDocuments, { gate } = {}) {
   const queries = [];
   const pool = {
     async query(sql, params = []) {
       queries.push({ sql, params });
       if (sql.includes("identity.erp_user AS u")) return { rows: [{ role: "Consulta", importer_code: "ELETRA MATRIZ" }] };
-      if (sql.includes("filter_groups")) return { rows: [{ filter_groups: ["Water", "Energy"], filter_purposes: ["Revenda", "Despesa"],
-        filter_importers: ["FOR", "ELETRA MATRIZ"], filter_purchase_orders: ["PO-10", "PO-9"], filter_ip_numbers: ["IP-2", "IP-1"],
-        filter_products: [{ code: "P-10", description: null }, { code: "P-2", description: "Produto 2" }] }] };
+      if (sql.includes("option_row_count")) return { rows: optionTuples };
       if (sql.includes("line_kind")) return { rows: [{ total_count: rows.length, items: rows }] };
       if (sql.includes("FROM imports.process_document")) return { rows: documents };
       return { rows: [] };
@@ -49,7 +67,7 @@ async function linesApp(t, rows = defaultRows, documents = defaultDocuments) {
   app.addHook("onRequest", async request => {
     request.authContext = { issuer: "ci", subject: "reader", userId: actorId, displayName: null, sessionToken: "ci" };
   });
-  await registerShipmentLineRoutes(app, pool);
+  await registerShipmentLineRoutes(app, pool, gate);
   return { app, queries };
 }
 
@@ -109,12 +127,12 @@ test("the IP filter keeps the lines with an IP or only the balance without IP", 
     for (const route of ["/api/v1/purchase-order-lines", "/api/v1/purchase-order-lines/e2e-stages"]) {
       const response = await app.inject({ method: "GET", url: `${route}?${query}` });
       assert.equal(response.statusCode, 200, response.body);
-      // The IP filter is the last parameter before the page.
-      assert.equal(lineQuery().params.at(-3), value, `${route}?${query}`);
+      // The IP filter is $18, the parameter after the lists and before the date items and the page.
+      assert.equal(lineQuery().params[17], value, `${route}?${query}`);
     }
   }
   assert.match(lineQuery().sql, /\$18::text IS NULL OR \(\$18::text = 'without'\) = \(l\.line_kind = 'BALANCE'\)/u);
-  assert.match(lineQuery().sql, /LIMIT \$19 OFFSET \$20/u);
+  assert.match(lineQuery().sql, /LIMIT \$23 OFFSET \$24/u);
   // The balance status was merged into AGUARDANDO PRODUÇÃO: the old status and unknown IP values are refused.
   for (const query of ["ip=sem", "ip=", "status=A%20DISTRIBUIR"]) {
     const invalid = await app.inject({ method: "GET", url: `/api/v1/purchase-order-lines?${query}` });
@@ -218,32 +236,139 @@ test("the E2E summary takes the group, purpose and necessity filters", async t =
   assert.equal(queries.some(query => query.sql.includes("filter_groups")), false);
 });
 
-test("the filter options list the values of every product line of the user's importers", async t => {
+test("each list only has the values left by the filters of the other fields", () => {
+  const all = e2eFilterOptions(optionRows, {});
+  // Sorted, numbers in numeric order, products by code. The lines of the open situation (delivered ones stay out of the other lists).
+  assert.deepEqual([all.groups, all.purposes, all.importers, all.purchaseOrders, all.ipNumbers],
+    [["Energy", "Water"], ["Despesa", "Revenda"], ["ELETRA MATRIZ", "FOR"], ["PO-9", "PO-10"], ["IP-1"]]);
+  assert.deepEqual(all.products, [{ code: "P-2", description: "Produto 2" }, { code: "P-10", description: null }]);
+  // The status list offers the delivered status whatever the situation, so it can be chosen.
+  assert.deepEqual(all.statuses, ["AGUARDANDO PRODUÇÃO", "AGUARDANDO CHEGADA", "ENTREGUE"]);
+  const everything = e2eFilterOptions(optionRows, { situation: "all" });
+  assert.deepEqual(everything.ipNumbers, ["IP-1", "IP-2"]);
+  // The own filter of a list does not narrow it, so the choice can be widened; the other lists follow it.
+  const forOnly = e2eFilterOptions(optionRows, { situation: "all", importers: ["for"] });
+  assert.deepEqual([forOnly.importers, forOnly.purchaseOrders, forOnly.ipNumbers, forOnly.groups, forOnly.statuses],
+    [["ELETRA MATRIZ", "FOR"], ["PO-10"], ["IP-2"], ["Energy"], ["AGUARDANDO PRODUÇÃO", "ENTREGUE"]]);
+  // Product, IP and PO follow each other.
+  const byProduct = e2eFilterOptions(optionRows, { situation: "all", productCodes: ["P-2"] });
+  assert.deepEqual([byProduct.purchaseOrders, byProduct.ipNumbers, byProduct.importers], [["PO-9"], ["IP-1"], ["ELETRA MATRIZ"]]);
+  assert.deepEqual(byProduct.products.map(product => product.code), ["P-2", "P-10"]);
+  const byIp = e2eFilterOptions(optionRows, { situation: "all", ipNumbers: ["IP-2"] });
+  assert.deepEqual([byIp.products, byIp.purchaseOrders], [[{ code: "P-10", description: null }], ["PO-10"]]);
+});
+
+test("the status, the situation and the IP distribution follow the lists", () => {
+  // A delivered status among the chosen ones asks for every situation, as the table does.
+  const delivered = e2eFilterOptions(optionRows, { status: ["ENTREGUE"] });
+  assert.deepEqual([delivered.importers, delivered.ipNumbers, delivered.statuses],
+    [["FOR"], ["IP-2"], ["AGUARDANDO PRODUÇÃO", "AGUARDANDO CHEGADA", "ENTREGUE"]]);
+  const arrival = e2eFilterOptions(optionRows, { status: ["AGUARDANDO CHEGADA"] });
+  assert.deepEqual([arrival.importers, arrival.ipNumbers], [["ELETRA MATRIZ"], ["IP-1"]]);
+  // Sem IP is the balance, Com IP the allocations.
+  const without = e2eFilterOptions(optionRows, { ip: "without" });
+  assert.deepEqual([without.importers, without.statuses, without.ipNumbers], [["ELETRA MATRIZ", "FOR"], ["AGUARDANDO PRODUÇÃO"], []]);
+  assert.deepEqual(e2eFilterOptions(optionRows, { ip: "with", situation: "all" }).statuses, ["AGUARDANDO CHEGADA", "ENTREGUE"]);
+});
+
+test("the necessity and ETA lists follow their own De/Até but not their own items, and the other lists follow both", () => {
+  const all = e2eFilterOptions(optionRows, { situation: "all" });
+  assert.deepEqual(days(all.necessityDates), ["2026-02-01:1", "2026-03-10:2", "2026-03-20:3", ":1"]);
+  // The ETA of the lines without IP is empty: they are the "(Vazio)" item.
+  assert.deepEqual(days(all.etaDates), ["2026-04-05:1", "2026-10-20:2", ":4"]);
+  const march = e2eFilterOptions(optionRows, { situation: "all", necessityDates: ["2026-03"] });
+  assert.deepEqual(days(march.necessityDates), days(all.necessityDates));
+  assert.deepEqual([march.importers, march.statuses], [["ELETRA MATRIZ", "FOR"], ["AGUARDANDO PRODUÇÃO", "AGUARDANDO CHEGADA"]]);
+  assert.deepEqual(days(march.etaDates), ["2026-10-20:2", ":3"]);
+  const period = e2eFilterOptions(optionRows, { situation: "all", etaFrom: "2026-05-01" });
+  // A line without ETA is never inside a De/Até.
+  assert.deepEqual(days(period.etaDates), ["2026-10-20:2"]);
+  assert.deepEqual([period.importers, period.necessityDates.map(option => option.value)], [["ELETRA MATRIZ"], ["2026-03-10"]]);
+  const blank = e2eFilterOptions(optionRows, { situation: "all", etaBlank: true });
+  assert.deepEqual([blank.statuses, blank.necessityDates.map(option => option.value)],
+    [["AGUARDANDO PRODUÇÃO"], ["2026-03-20", ""]]);
+  assert.deepEqual(e2eFilterOptions(optionRows, { necessityDates: [] }).importers, []);
+  assert.deepEqual(e2eFilterOptions(optionRows, { situation: "all", necessityDates: ["2026-02"], necessityBlank: true }).importers,
+    ["ELETRA MATRIZ", "FOR"]);
+});
+
+test("the options route reads the combinations of the scope once within the cache time", async t => {
   const { app, queries } = await linesApp(t);
-  const response = await app.inject({ method: "GET", url: "/api/v1/purchase-order-lines/filter-options" });
-  assert.equal(response.statusCode, 200, response.body);
-  assert.equal(response.headers["cache-control"], "no-store");
-  // Sorted, numbers in numeric order, products by code.
-  assert.deepEqual(response.json(), { groups: ["Energy", "Water"], purposes: ["Despesa", "Revenda"],
-    importers: ["ELETRA MATRIZ", "FOR"], purchaseOrders: ["PO-9", "PO-10"], ipNumbers: ["IP-1", "IP-2"],
-    products: [{ code: "P-2", description: "Produto 2" }, { code: "P-10", description: null }] });
-  const options = queries.find(query => query.sql.includes("filter_groups"));
-  assert.deepEqual(options.params, [["ELETRA MATRIZ"]]);
-  assert.match(options.sql, /po\.importer = ANY\(\$1::text\[\]\)/u);
-  assert.match(options.sql, /po\.lifecycle_status IN \('ACTIVE', 'CLOSED'\)/u);
-  assert.doesNotMatch(options.sql, /\$2/u);
+  const first = await app.inject({ method: "GET", url: "/api/v1/purchase-order-lines/filter-options" });
+  assert.equal(first.statusCode, 200, first.body);
+  assert.equal(first.headers["cache-control"], "no-store");
+  assert.deepEqual(first.json().importers, ["ELETRA MATRIZ", "FOR"]);
+  assert.deepEqual(first.json().necessityDates.at(-1), { value: "", rowCount: 1 });
+  const narrowed = (await app.inject({ method: "GET",
+    url: "/api/v1/purchase-order-lines/filter-options?situation=all&importers=FOR&etaDates=2026-04&productCodes=P-10" })).json();
+  assert.deepEqual([narrowed.statuses, narrowed.ipNumbers, narrowed.etaDates], [["ENTREGUE"], ["IP-2"],
+    // Its own items do not narrow the ETA list: the lines without ETA of the same importer and product stay.
+    [{ value: "2026-04-05", rowCount: 1 }, { value: "", rowCount: 3 }]]);
+  await app.inject({ method: "GET", url: "/api/v1/purchase-order-lines/filter-options?status=ENTREGUE&ip=with&group=Water" });
+  // One reading of the database for the three requests, with no form filter in the query, limited to the importers of the user.
+  const reads = queries.filter(query => query.sql.includes("option_row_count"));
+  assert.equal(reads.length, 1);
+  assert.deepEqual(reads[0].params, [["ELETRA MATRIZ"]]);
+  assert.match(reads[0].sql, /po\.importer = ANY\(\$1::text\[\]\)/u);
+  assert.match(reads[0].sql, /po\.lifecycle_status IN \('ACTIVE', 'CLOSED'\)/u);
+  assert.doesNotMatch(reads[0].sql, /\$2/u);
+});
+
+test("the options route refuses what is not a field of the form", async t => {
+  const { app, queries } = await linesApp(t);
+  // The chart selections and the text parts of the product lines screen do not narrow the lists.
+  for (const url of ["?stage=T1", "?deadline=late", "?page=2", "?status=OUTRO", "?etaFrom=01/02/2026", "?etaDates=2026-13",
+    "?necessityDates=2026-02-30", "?etaBlank=maybe", "?product=P", "?other=1"]) {
+    const response = await app.inject({ method: "GET", url: `/api/v1/purchase-order-lines/filter-options${url}` });
+    assert.equal(response.statusCode, 400, url);
+    assert.equal(response.json().code, "INVALID_QUERY");
+  }
+  assert.equal(queries.some(query => query.sql.includes("option_row_count")), false);
+});
+
+test("the options wait in the shared gate", async t => {
+  const gate = createWorkGate(1);
+  let release;
+  const blocker = gate.run(() => new Promise(resolve => { release = resolve; }));
+  const { app, queries } = await linesApp(t, defaultRows, defaultDocuments, { gate });
+  const pending = app.inject({ method: "GET", url: "/api/v1/purchase-order-lines/filter-options" });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(queries.some(query => query.sql.includes("option_row_count")), false);
+  release(); await blocker;
+  assert.equal((await pending).statusCode, 200);
+});
+
+test("the necessity and ETA items filter the table and the summary by prefix; the blank item adds the lines without date", async t => {
+  const { app, queries } = await linesApp(t);
+  const lineQuery = () => queries.filter(query => query.sql.includes("total_count")).at(-1);
+  const url = "/api/v1/purchase-order-lines?necessityDates=2026-03&necessityDates=2026-02-01&necessityBlank=true"
+    + "&etaDates=2026&etaBlank=false";
+  assert.equal((await app.inject({ method: "GET", url })).statusCode, 200);
+  const { sql, params } = lineQuery();
+  assert.match(sql, /unnest\(\$19::text\[\]\) AS prefix WHERE to_char\(item\.necessity_date, 'YYYY-MM-DD'\) LIKE prefix \|\| '%'/u);
+  assert.match(sql, /unnest\(\$21::text\[\]\) AS prefix WHERE to_char\(line_eta, 'YYYY-MM-DD'\) LIKE prefix \|\| '%'/u);
+  assert.deepEqual(params.slice(18, 22), [["2026-03", "2026-02-01"], true, ["2026"], false]);
+  // No item chosen is the filter with no date; only the blank item is the lines without date; absent is no filter.
+  await app.inject({ method: "GET", url: "/api/v1/purchase-order-lines/e2e-stages?necessityDates=&etaBlank=true" });
+  assert.deepEqual(lineQuery().params.slice(18, 22), [[], false, null, true]);
+  await app.inject({ method: "GET", url: "/api/v1/purchase-order-lines" });
+  assert.deepEqual(lineQuery().params.slice(18, 22), [null, false, null, false]);
+  // The export body carries the items as an array and the blank as a boolean.
+  const body = shipmentLineQuery.safeParse({ etaDates: ["2026-03"], etaBlank: true, necessityDates: [], necessityBlank: false });
+  assert.equal(body.success, true);
+  assert.deepEqual([body.data.etaDates, body.data.etaBlank, body.data.necessityDates, body.data.necessityBlank], [["2026-03"], true, [], false]);
+  for (const bad of ["etaDates=2026-13", "necessityDates=26", "etaBlank=maybe"]) {
+    assert.equal((await app.inject({ method: "GET", url: `/api/v1/purchase-order-lines?${bad}` })).statusCode, 400, bad);
+  }
 });
 
 test("the End to End summary filters built by the web pass the API query schema", async () => {
-  const { e2eSummaryQuery, emptyE2eStageFilter, emptyProductLineFilters, productLineQuery } =
+  const { e2eOptionsQuery, e2eSummaryQuery, emptyE2eStageFilter, emptyProductLineFilters, productLineQuery } =
     await import("../../web/lib/purchase-order-lines.ts");
-  const { formatRelativeSpec, resolveDateRange } = await import("../../web/lib/date-range.ts");
-  // "This month" from the period picker: the dates go to the API, the relative period stays on the screen.
-  const thisMonth = { unit: "month", from: 0, to: 0 };
-  const { from, to } = resolveDateRange({ kind: "relative", range: thisMonth, excludeOpen: false }, "2026-11-04");
   const filters = { ...emptyProductLineFilters, status: ["AGUARDANDO CHEGADA", "ENTREGUE"], group: [" Energy ", "Water"],
     purpose: ["Despesa"], importers: ["FOR"], purchaseOrders: ["PO-9", "PO-10"], ipNumbers: ["IP-1"], productCodes: ["P-2"],
-    ip: "without", necessityFrom: from, necessityTo: to, necessityPeriod: formatRelativeSpec(thisMonth, false) };
+    ip: "without", necessityFrom: "2026-11-01", necessityTo: "2026-11-30", necessityDates: ["2026-11-10"], necessityBlank: true,
+    etaDates: [], etaFrom: "2026-01-01" };
   const stage = { ...emptyE2eStageFilter, stage: "T4", demandType: "mts" };
   // The query string repeats a key for each value, as Fastify reads it: one value is a string, more an array.
   const asQuery = params => Object.fromEntries([...new Set(params.keys())].map(key =>
@@ -255,6 +380,14 @@ test("the End to End summary filters built by the web pass the API query schema"
     parsed.data.purchaseOrders, parsed.data.ipNumbers, parsed.data.productCodes, parsed.data.necessityFrom, parsed.data.necessityTo],
   [["AGUARDANDO CHEGADA", "ENTREGUE"], ["Energy", "Water"], ["Despesa"], ["FOR"], ["PO-9", "PO-10"], ["IP-1"], ["P-2"],
     "2026-11-01", "2026-11-30"]);
+  // The date trees: the items, the blank and the tree with no item (an empty value) arrive as the API reads them.
+  assert.deepEqual([parsed.data.necessityDates, parsed.data.necessityBlank, parsed.data.etaDates, parsed.data.etaBlank, parsed.data.etaFrom],
+    [["2026-11-10"], true, [], undefined, "2026-01-01"]);
+  // The options of the form take the fields of the form and nothing else.
+  const options = asQuery(e2eOptionsQuery(filters));
+  const parsedOptions = optionsSchema.safeParse(options);
+  assert.equal(parsedOptions.success, true, JSON.stringify(options));
+  assert.equal("stage" in options || "deadline" in options, false);
   assert.equal(parsed.data.ip, "without");
   const page = asQuery(productLineQuery(filters, 2, 50, stage));
   assert.equal(shipmentLineQuery.extend({ page: z.coerce.number(), pageSize: z.coerce.number() }).strict()
@@ -647,7 +780,8 @@ test("a queued End to End request whose client left is dropped instead of calcul
   const source = await readFile(new URL("../src/shipment-lines.ts", import.meta.url), "utf8");
   // The signal follows the response: it aborts only when the connection closes before the reply was sent.
   assert.match(source, /reply\.raw\.once\("close", \(\) => \{ if \(!reply\.raw\.writableFinished\) controller\.abort\(\); \}\);/u);
-  assert.equal((source.match(/gate\.run\(\(\) => query/gu) ?? []).length, 2);
-  assert.equal((source.match(/if \(error instanceof WorkCancelledError\) return cancelled\(request, reply\);/gu) ?? []).length, 2);
+  // The table, the summary and the options of the form.
+  assert.equal((source.match(/gate\.run\(\(\) => query/gu) ?? []).length, 3);
+  assert.equal((source.match(/if \(error instanceof WorkCancelledError\) return cancelled\(request, reply\);/gu) ?? []).length, 3);
   assert.match(source, /export const E2E_CALCULATION_CONCURRENCY = 2;/u);
 });

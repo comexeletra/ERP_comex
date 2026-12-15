@@ -2395,6 +2395,8 @@ export const ptBR = {
         label: "Filtros do resumo",
         currentStage: "Etapa atual",
         necessity: "Necessidade",
+        eta: "ETA",
+        optionsFailed: "Não foi possível carregar as opções dos filtros; as listas mostram só o que já está escolhido.",
         demandType: "MTS / Não MTS",
         mts: "MTS",
         notMts: "Não MTS",

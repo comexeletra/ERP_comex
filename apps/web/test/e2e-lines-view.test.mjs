@@ -183,21 +183,31 @@ test("the filter form lists the available values with search and has the summary
   assert.match(view, /const filters = effectiveFilters\(draft\);/u);
   assert.match(view, /productCodes: effectiveSelection\(filters\.productCodes, \(o\?\.products \?\? \[\]\)\.map\(product => product\.code\)\)/u);
   assert.match(view, /const filters = withE2eLists\(parseProductLineFilters\(query\)\);/u);
-  assert.match(view, /apiFetch\("\/api\/v1\/purchase-order-lines\/filter-options", \{ signal: controller\.signal \}\)/u);
+  // The lists follow the form being edited: one request for all of them after the editing pauses, the previous one aborted, the
+  // lists kept while the new ones load, and a notice when they cannot be loaded.
+  assert.match(view, /const optionsQuery = useDebouncedValue\(e2eOptionsQuery\(draft\)\.toString\(\), e2eFetchDelayMs\);/u);
+  assert.match(view, /apiFetch\(`\/api\/v1\/purchase-order-lines\/filter-options\?\$\{optionsQuery\}`, \{ signal: controller\.signal \}\)/u);
+  assert.match(view, /\.then\(data => \{ if \(!controller\.signal\.aborted\) \{ setFilterOptions\(data\); setOptionsFailed\(false\); \} \}\)/u);
+  assert.match(view, /\.catch\(\(\) => \{ if \(!controller\.signal\.aborted\) setOptionsFailed\(true\); \}\);/u);
+  assert.match(view, /\{optionsFailed && <p className="notice warning dashboard-filter-notice" role="status">\{f\.optionsFailed\}<\/p>\}/u);
+  // Only the statuses that still have a line, and the chosen ones so that they can be unticked.
+  assert.match(view, /filterOptions\.statuses\.includes\(status\) \|\| filters\.status\.includes\(status\)/u);
+  assert.match(view, /status: effectiveSelection\(filters\.status, statusChoices\(filters\)\) as ProductLineStatus\[\]/u);
   assert.match(view, /label: product\.description \? `\$\{product\.code\} · \$\{product\.description\}` : product\.code/u);
-  // Dropdowns of one value: IP distribution, current stage, MTS / not MTS and situation; ETA keeps two date fields.
+  // Dropdowns of one value: IP distribution, current stage, MTS / not MTS and situation; the dates are trees.
   assert.equal((form.match(/<select /gu) ?? []).length, 4);
   for (const label of ["p.ipFilter", "f.currentStage", "f.demandType", "p.situation"]) {
     assert.match(form, new RegExp(`\\{${label.replaceAll(".", "\\.")}\\}<select `, "u"), label);
   }
-  assert.equal((form.match(/type="date"/gu) ?? []).length, 2);
-  // The necessity is the period picker; its relative periods count from today in Brasília, also from a link.
-  assert.match(form, /<label>\{f\.necessity\}<DateRangeFilter ariaLabel=\{f\.necessity\} today=\{today\} value=\{necessityValue\(draft\)\}/u);
+  assert.equal((form.match(/type="date"/gu) ?? []).length, 0);
+  // The ETA and the necessity are date trees (De/Até, search and Year > Month > Day), with the dates the lines have.
+  assert.match(form, /<label>\{f\.eta\}<DateTreeFilter ariaLabel=\{f\.eta\} today=\{today\} value=\{etaValue\(draft\)\}\s+options=\{filterOptions\?\.etaDates\} onApply=\{applyEta\} \/><\/label>/u);
+  assert.match(form, /<label>\{f\.necessity\}<DateTreeFilter ariaLabel=\{f\.necessity\} today=\{today\} value=\{necessityValue\(draft\)\}\s+options=\{filterOptions\?\.necessityDates\} onApply=\{applyNecessity\} \/><\/label>/u);
   assert.match(view, /const today = e2eToday\(\);/u);
-  assert.match(view, /necessityFields\(necessityValue\(filters\), e2eToday\(\)\)/u);
+  // The trees have their own Apply, so their choice applies at once, keeping the other fields being edited.
   assert.match(view, /setDraft\(\{ \.\.\.draft, \.\.\.fields \}\); applyFilters\(\{ \.\.\.applied, \.\.\.fields \}\);/u);
-  // The relative period goes to the URL only; the API gets the dates.
-  assert.match(view, /if \(filters\.necessityPeriod\) url\.set\("necessityPeriod", filters\.necessityPeriod\);/u);
+  // The old period picker, its relative periods and the date inputs are gone.
+  assert.doesNotMatch(view, /DateRangeFilter|necessityPeriod|resolveDateRange|formatRelativeSpec|dateRangeValue|etaFrom: event/u);
   // The current stage and the demand type are the stage cards and the toolbar, so they apply at once.
   assert.match(form, /onChange=\{event => selectCurrentStage\(/u);
   assert.match(form, /onChange=\{event => changeDemandType\(/u);
@@ -206,7 +216,7 @@ test("the filter form lists the available values with search and has the summary
   assert.match(styles, /\.e2e-overview-filters \{/u);
   for (const messages of [ptBR, en, zhCN]) {
     const f = messages.e2eLines.overview.filters;
-    for (const key of ["label", "currentStage", "necessity", "demandType", "mts", "notMts", "group", "purpose"]) assert.ok(f[key], key);
+    for (const key of ["label", "currentStage", "necessity", "eta", "optionsFailed", "demandType", "mts", "notMts", "group", "purpose"]) assert.ok(f[key], key);
   }
 });
 
