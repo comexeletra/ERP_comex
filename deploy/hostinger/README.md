@@ -1,5 +1,36 @@
 # API ERP na VPS Hostinger
 
+## Pré Embarque: listas em cascata e filtro de data em árvore no HML (2026-12-15)
+
+Os commits `1661580` (API) e `7dc0cbe` (web) fazem as listas do Pré Embarque (Demanda, Solicitante, Grupo, Fornecedor, Finalidade,
+Importadora, Modal, Status e Prioridade, mais Direct e Distribuição em IP) mostrarem só o que existe nas linhas dos outros campos e dão
+à Necessidade os itens `necessityDates` (prefixos `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, até 200; `?necessityDates=` vazio = nada escolhido) e
+`necessityBlank` (linhas sem data). `filter-options` aceita os campos do formulário (não o aging nem os campos de texto) e responde as
+listas, `statuses`, `priorities` e `necessityDates` (a opção de valor vazio são as linhas sem data); a API lê as combinações distintas do
+escopo uma vez a cada 15 s (cache compartilhado, no máximo 4 escopos, fila `work-gate`) e corta as listas em memória. Resumo, tabela e
+exportação aceitam os mesmos itens, e o Resumo da planilha ganha "Necessidade (itens)". Só leituras; sem migration (ledger 82). A web
+nova exige a API nova (a anterior recusa `necessityDates` e não devolve `statuses`).
+
+Release `/opt/import-erp/apps/api/hml-release-345f773` (`git -c core.autocrlf=false archive 345f773:apps/api`, `api.tar` SHA-256
+`2ca6de6d…`, `deploy.tar` `472cc437…` com os três arquivos do worker e `rehearse-pre-shipment.mjs`, nenhuma fonte com CR), com o
+`node_modules` de `hml-release-2fe5350` (lockfile, `package.json` e migrations iguais).
+- **Testes no release:** `pre-shipment-dashboard` (20), `shared-cache` (7), `work-gate` (5), `export-jobs` (11), `web-route-contract` (2) e
+  `api-error-response` (2), sem falhas; os testes que leem a web ou o CSS dela rodam no repositório e são pulados no release.
+- **Volume no HML antes de implementar (só leitura):** 7.795 linhas e 479 combinações distintas dos campos (4 importadoras, 33 datas de
+  necessidade, 6 linhas sem data).
+- **Ensaio só leitura** (`rehearse-pre-shipment.mjs`, release anterior e novo contra o HML, 19 conferências): as listas novas estão contidas
+  nas do release anterior; as datas somam as 7.795 linhas e o total do resumo; os status da lista são os do resumo; com um modal escolhido,
+  cada importadora e cada status que a lista mantém deixa linhas na tabela e cada um que ela tirou não deixa nenhuma (3 mantidas, 1 tirada);
+  ano, mês, item vazio, ano + vazio e nenhum item batem com a contagem da lista e com o resumo; os itens próprios não estreitam a lista de
+  datas e o De/Até próprio estreita; item inválido, aging e campo de texto em `filter-options` recusados (400); 8 chamadas em rajada sem nova
+  consulta (32 ms); nada gravado. Primeira chamada 0,5 s, heap 27 MB.
+- **Ativação:** drop-in de 94 `z` `…-release-345f773.conf`; worker movido com `enable-homologation-export-worker.sh 345f773`. Drop-ins
+  anteriores em `/var/backups/import-erp/hml-pre-filters-345f773-predeploy`. Health 200, rota sem sessão 401, API e worker ativos, RSS 139 MB.
+  Script, ensaio e logs em `/root/claude-release-345f773`.
+- **Rollback somente do código:** remova o drop-in `345f773`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `2fe5350`); mova o worker com `enable-homologation-export-worker.sh 2fe5350`. A web do Preview precisa voltar junto.
+- **Dado do HML a conferir:** a primeira data de necessidade é `1922-05` (uma linha), provavelmente erro de digitação na PO.
+
 ## Pós Embarque: listas em cascata e filtro de data em árvore no HML (2026-12-15)
 
 Os commits `f03572e` (API) e `07f5208` (web) fazem as listas do Pós Embarque (Modal, Importadora, Status, Prioridade e Date) mostrarem
