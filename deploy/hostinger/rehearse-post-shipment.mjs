@@ -2,7 +2,8 @@
 // the routes of the new release run against erp_po_totvs_hml, every query inside BEGIN READ ONLY ... ROLLBACK, with the scopes
 // of every importer. It checks that the lists of `filter-options` follow the other filters and match the database, that the
 // date tree items (`dateItems`) filter the summary and the table as the dates of the IPs say, that the previous release's
-// importers and modes are unchanged, that a burst of calls reads the IPs once, and that nothing was written.
+// importers and modes are unchanged, that the IP is a list of the IPs left by the other fields (also in the clearance
+// estimates), that a burst of calls reads the IPs once, and that nothing was written.
 //
 //   MIGRATION_ENV=isolated /opt/node-v24/bin/node --env-file=/etc/import-erp/homologation-db.env \
 //     --max-old-space-size=256 rehearse-post-shipment.mjs <previous release dir> <new release dir> <output.json>
@@ -23,6 +24,7 @@ const { default: pg } = await import(pathToFileURL(releaseRequire.resolve("pg"))
 const { default: Fastify } = await import(pathToFileURL(releaseRequire.resolve("fastify")).href);
 const load = dir => import(pathToFileURL(join(dir, "dist", "post-shipment-dashboard.js")).href);
 const [previous, next] = await Promise.all([load(previousDir), load(nextDir)]);
+const clearance = await import(pathToFileURL(join(nextDir, "dist", "clearance-estimates.js")).href);
 
 const realPool = new pg.Pool({ connectionString: databaseUrl, max: 2, connectionTimeoutMillis: 5_000,
   application_name: "hml-post-shipment-rehearsal" });
@@ -61,6 +63,7 @@ try {
     apps.push(app);
     app.addHook("onRequest", async request => { request.authorizationContext = { importerScopes: scopes }; });
     await module.registerPostShipmentDashboardRoutes(app, pool);
+    if (module === next) await clearance.registerClearanceEstimateRoutes(app, pool);
     return app;
   };
   const [oldApp, app] = [await build(previous), await build(next)];
@@ -82,8 +85,8 @@ try {
   };
 
   const base = "/api/v1/reports/post-shipment";
-  const dbIps = (await readOnly(`SELECT trim(importer) AS importer, upper(coalesce(transport_mode, '')) AS mode
-    FROM imports.import_process WHERE record_status <> 'DELETED'`)).rows;
+  const dbIps = (await readOnly(`SELECT trim(importer) AS importer, upper(coalesce(transport_mode, '')) AS mode,
+    trim(ip_number) AS ip FROM imports.import_process WHERE record_status <> 'DELETED'`)).rows;
   const distinct = rows => sortText(new Set(rows.filter(Boolean)));
   const allOptions = await ok(app, `${base}/filter-options`);
   const oldOptions = await ok(oldApp, `${base}/filter-options`);
@@ -108,6 +111,18 @@ try {
   const importer = encodeURIComponent(allOptions.body.importers[0]);
   const monthDates = await ok(app, `${base}/filter-options?dateItems=${month}&importers=${importer}`);
   const importerDates = await ok(app, `${base}/filter-options?importers=${importer}`);
+  // The IP list: the IPs of the importer chosen, the IPs chosen (exact, ignoring case) in the table and the summary, and its own
+  // choice does not narrow its own list.
+  const ipImporter = await ok(app, `${base}/filter-options?importers=${importer}`);
+  const [ipA, ipB] = [allOptions.body.ipNumbers[0], allOptions.body.ipNumbers.at(-1)];
+  const ipQuery = `ipNumber=${encodeURIComponent(ipA)}&ipNumber=${encodeURIComponent(ipB.toLowerCase())}`;
+  const ipLines = await ok(app, `${base}/lines?pageSize=1&${ipQuery}`);
+  const ipSummary = await ok(app, `${base}/summary?${ipQuery}`);
+  const ipOptions = await ok(app, `${base}/filter-options?${ipQuery}`);
+  const ipsChosen = dbIps.filter(ip => ip.ip === ipA || ip.ip === ipB).length;
+  const estimates = await ok(app, "/api/v1/reports/post-shipment/clearance-estimates");
+  const estimateIp = estimates.body.options.ipNumbers[0];
+  const estimateByIp = await ok(app, `/api/v1/reports/post-shipment/clearance-estimates?ipNumber=${encodeURIComponent(estimateIp ?? "")}`);
   const invalidItem = await call(app, `${base}/lines?dateItems=2026-13`);
   const invalidOptions = await call(app, `${base}/filter-options?channel=green`);
 
@@ -134,6 +149,15 @@ try {
     summaryTakesItems: yearSummary.body.totalIps === inYear,
     // The own items do not narrow the date list: choosing a month keeps every day of the importer, as the importer alone has them.
     ownItemsDoNotNarrowDates: same(monthDates.body.dates, importerDates.body.dates),
+    ipNumbersMatchDatabase: allOptions.body.ipNumbers.length > 0 && same(allOptions.body.ipNumbers, distinct(dbIps.map(ip => ip.ip)).sort(
+      (a, b) => a.localeCompare(b, "pt-BR", { numeric: true }))),
+    importerNarrowsIps: same(ipImporter.body.ipNumbers, distinct(dbIps.filter(ip => ip.importer === allOptions.body.importers[0])
+      .map(ip => ip.ip))),
+    ipChoiceKeepsTableAndSummary: ipLines.body.totalCount === ipsChosen && ipSummary.body.totalIps === ipsChosen && ipsChosen > 0,
+    ownIpDoesNotNarrowItsList: same(ipOptions.body.ipNumbers, allOptions.body.ipNumbers),
+    clearanceIpsAreInTheDatabase: estimates.body.options.ipNumbers.length > 0
+      && estimates.body.options.ipNumbers.every(ip => dbIps.some(row => row.ip === ip)),
+    clearanceIpChoiceFilters: estimateByIp.body.lines.length > 0 && estimateByIp.body.lines.every(line => line.ipNumber.trim() === estimateIp),
     invalidItemRefused: invalidItem.status === 400,
     chartFieldsRefusedInOptions: invalidOptions.status === 400,
     burstReadsOnce: burst.every(response => response.status === 200) && burstQueries === 0,
@@ -141,7 +165,7 @@ try {
   };
   const result = {
     scopes: scopes.length, checks, before, after, queries: stats.queries, ips: dbIps.length,
-    options: { firstMs: allOptions.ms, modes: allOptions.body.modes, importers: allOptions.body.importers.length,
+    options: { firstMs: allOptions.ms, ipNumbers: allOptions.body.ipNumbers.length, ipsChosen, modes: allOptions.body.modes, importers: allOptions.body.importers.length,
       statuses: allOptions.body.statuses, priorities: allOptions.body.priorities, days: days.length },
     mode, year, month, inYear, inMonth, burst: { calls: burst.length, ms: burstMs, queries: burstQueries },
     heapMb: Math.round(process.memoryUsage().heapUsed / 1048576),
