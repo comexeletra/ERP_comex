@@ -1,5 +1,26 @@
 # API ERP na VPS Hostinger
 
+## Pós Embarque: o IP como lista pesquisável no HML (2026-12-16)
+
+O commit `487d095` (API e web, pedido do usuário depois de ver a tela do release `4d37bfd`) troca o campo de texto do IP do Pós Embarque e o
+da seção "Estimativas de desembaraço" por listas pesquisáveis de valores exatos, como no Pré Embarque. `filter-options` do Pós devolve
+`ipNumbers` (os IPs que os outros campos deixam; a própria escolha não estreita a lista), e as estimativas devolvem `options.ipNumbers`.
+`ipNumber` do resumo, da tabela, da exportação e das estimativas passa a ser lista (a API anterior o lia como "contém" e recusa a chave
+repetida). Só leituras; sem migration (ledger 82). A web nova exige a API nova.
+
+Release `/opt/import-erp/apps/api/hml-release-487d095` (`git -c core.autocrlf=false archive 487d095:apps/api`, `api.tar` SHA-256 `e8c75d77…`,
+`deploy.tar` `373fc8fc…` do commit `ba05894`, nenhuma fonte com CR), com o `node_modules` de `hml-release-4d37bfd`.
+- **Testes no release:** `post-shipment-dashboard` (23), `clearance-estimates` (12), `shared-cache` (7), `work-gate` (5), `export-jobs` (11),
+  `web-route-contract` (2) e `api-error-response` (2), sem falhas.
+- **Ensaio só leitura** (`rehearse-post-shipment.mjs`, release anterior e novo contra o HML, 20 conferências): as do release anterior e as
+  novas do IP (256 IPs no HML): lista igual aos IPs do banco, uma importadora deixa só os IPs dela, dois IPs escolhidos dão o mesmo número na
+  tabela e no resumo, a escolha não estreita a própria lista, e as estimativas oferecem só IPs do banco e filtram pelo escolhido. Rajada de
+  8 chamadas sem nova consulta; heap 30 MB; nada gravado.
+- **Ativação:** drop-in de 97 `z` `…-release-487d095.conf`; worker movido com `enable-homologation-export-worker.sh 487d095`. Drop-ins
+  anteriores em `/var/backups/import-erp/hml-post-ip-list-487d095-predeploy`. Health 200, rota sem sessão 401, API e worker ativos, RSS 141 MB.
+- **Rollback somente do código:** remova o drop-in `487d095`, execute `systemctl daemon-reload` e reinicie `import-erp-hml-api` (volta ao
+  `4d37bfd`); mova o worker com `enable-homologation-export-worker.sh 4d37bfd`. A web do Preview precisa voltar junto.
+
 ## End to End: listas em cascata, Necessidade e ETA em árvore no HML (2026-12-15)
 
 O commit `4d37bfd` (API e web) faz as listas do End to End (PO, Importadora, Produto, IP, Status, Grupo e Finalidade) mostrarem só o que as
