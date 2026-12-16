@@ -133,7 +133,7 @@ export const textList = (max: number) => valueList(z.string().trim().max(max));
 export const postShipmentQuery = z.object({
   status: valueList(z.enum(POST_SHIPMENT_STATUSES)), channel: valueList(z.enum(POST_SHIPMENT_CHANNELS)),
   priority: valueList(z.enum(POST_SHIPMENT_PRIORITIES)), clearance: valueList(z.enum(POST_SHIPMENT_CLEARANCE_TYPES)),
-  importers: textList(120), modes: textList(40), ipNumber: optionalText(80),
+  importers: textList(120), modes: textList(40), ipNumber: textList(80),
   dateFrom: z.iso.date().optional(), dateTo: z.iso.date().optional(),
   // Year, month or day prefixes ticked in the date tree, added to De/Até; present and empty keeps no IP.
   dateItems: dateItemsParam,
@@ -257,7 +257,7 @@ async function queryIps(pool: Pool, scopes: readonly string[], filters: PostShip
   };
   anyOf("p.importer", filters.importers);
   anyOf("p.transport_mode", filters.modes);
-  if (filters.ipNumber) where.push(`strpos(lower(p.ip_number), lower(${param(filters.ipNumber)})) > 0`);
+  anyOf("p.ip_number", filters.ipNumber);
   const result = await pool.query<PostShipmentIpRow>(`WITH post_shipment_ip AS (
     SELECT p.id, p.ip_number, p.importer, p.priority, p.incoterm, p.transport_mode, p.etd::text AS etd,
       p.eta_confirmed::text AS eta_confirmed, p.ete_confirmed::text AS ete_confirmed, p.arrival_date::text AS arrival_date,
@@ -290,7 +290,7 @@ export async function queryPostShipmentLines(pool: Pool, scopes: readonly string
 const sorted = (values: Iterable<string>) =>
   [...values].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
 
-/** The fields of the form that follow each other: the lists, the IP search and the date. Chart selections do not. */
+/** The fields of the form that follow each other: the lists (the IP among them) and the date. Chart selections do not. */
 export const postShipmentOptionsQuery = postShipmentQuery.pick({ status: true, priority: true, importers: true, modes: true,
   ipNumber: true, dateFrom: true, dateTo: true, dateItems: true }).strict();
 export type PostShipmentOptionFilters = z.infer<typeof postShipmentOptionsQuery>;
@@ -305,13 +305,13 @@ const lower = (value: string | null | undefined) => (value ?? "").trim().toLower
 export function postShipmentFilterOptions(ips: readonly PostShipmentIp[], filters: PostShipmentOptionFilters) {
   const importers = new Set((filters.importers ?? []).map(lower));
   const modes = new Set((filters.modes ?? []).map(lower));
-  const needle = lower(filters.ipNumber);
-  const keep = (ip: PostShipmentIp, skip: "importers" | "modes" | "status" | "priority" | "dateItems") =>
+  const ipNumbers = new Set((filters.ipNumber ?? []).map(lower));
+  const keep = (ip: PostShipmentIp, skip: "importers" | "modes" | "ipNumber" | "status" | "priority" | "dateItems") =>
     (skip === "importers" || !importers.size || importers.has(lower(ip.importer)))
     && (skip === "modes" || !modes.size || modes.has(lower(ip.mode)))
     && (skip === "status" || !filters.status?.length || filters.status.includes(ip.status))
     && (skip === "priority" || !filters.priority?.length || filters.priority.includes(ip.priorityKey))
-    && (!needle || lower(ip.ipNumber).includes(needle))
+    && (skip === "ipNumber" || !ipNumbers.size || ipNumbers.has(lower(ip.ipNumber)))
     && inPeriod(ip, skip === "dateItems" ? { dateFrom: filters.dateFrom, dateTo: filters.dateTo } : filters);
   const values = (skip: Parameters<typeof keep>[1], valueOf: (ip: PostShipmentIp) => string | null) => {
     const found = new Set<string>();
@@ -325,6 +325,7 @@ export function postShipmentFilterOptions(ips: readonly PostShipmentIp[], filter
   return {
     importers: sorted(values("importers", ip => ip.importer?.trim() ?? null)),
     modes: sorted(values("modes", ip => ip.mode?.toUpperCase() ?? null)),
+    ipNumbers: [...values("ipNumber", ip => ip.ipNumber.trim() || null)].sort((a, b) => ipCollator.compare(a, b)),
     statuses: POST_SHIPMENT_STATUSES.filter(status => statuses.has(status)),
     priorities: POST_SHIPMENT_PRIORITIES.filter(priority => priorities.has(priority)),
     dates: [...days].sort(([left], [right]) => left.localeCompare(right)).map(([value, rowCount]) => ({ value, rowCount })),
@@ -404,7 +405,7 @@ export async function registerPostShipmentDashboardRoutes(app: FastifyInstance, 
       let ips;
       try {
         ips = await readIps.get(JSON.stringify([today, [...new Set(scopes)].sort()]),
-          signal => gate.run(() => queryIps(pool, scopes, { ipNumber: undefined }, today), signal), clientGone(reply));
+          signal => gate.run(() => queryIps(pool, scopes, {}, today), signal), clientGone(reply));
       } catch (error) {
         if (error instanceof WorkCancelledError) return cancelled(request, reply);
         throw error;

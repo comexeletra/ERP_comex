@@ -102,7 +102,8 @@ test("the table follows the filters, in the order of the reference date (empty l
   assert.deepEqual(pick({ suppliers: [" hexing "] }), ["A"]);
   assert.deepEqual(pick({ importers: ["ELETRA CURITIBA"] }), ["A"]);
   assert.deepEqual(pick({ status: ["ENTREGUE"] }), ["D"]);
-  assert.deepEqual(pick({ ipNumber: "d" }), ["D"]);
+  assert.deepEqual(pick({ ipNumber: ["d"] }), ["D"]);
+  assert.deepEqual(pick({ ipNumber: ["A", " e "] }), ["E", "A"]);
   assert.equal(selectClearanceEstimates([], {}, today).totalBrl, "0");
 });
 
@@ -113,7 +114,7 @@ test("the options list the analysts, importers and suppliers of the IPs of the s
   // The options do not depend on the filters, and IPs out of the section do not add options.
   const { options } = selectClearanceEstimates(lines, { analysts: ["Nathália"] }, today);
   assert.deepEqual(options, { analysts: ["JOÃO", "Nathália"], importers: ["ELETRA CURITIBA", "ELETRA MATRIZ"],
-    suppliers: ["HEXING", "NINGBO ZLINK"] });
+    suppliers: ["HEXING", "NINGBO ZLINK"], ipNumbers: lines.slice(0, 2).map(item => item.ipNumber) });
 });
 
 async function clearanceApp(t) {
@@ -220,7 +221,7 @@ test("M079 removes the empty clearance fields of M078, and the IP form no longer
 
 test("the filters built by the web pass the API query schema, and the web lists match the API", async () => {
   const web = await import("../../web/lib/clearance-estimates.ts");
-  const filters = { ...web.emptyClearanceFilters, ipNumber: " 024 ", analysts: ["João", "Nathália"], importers: ["FOR"],
+  const filters = { ...web.emptyClearanceFilters, ipNumber: [" 024A/2026 ", "Z-025/2026"], analysts: ["João", "Nathália"], importers: ["FOR"],
     status: ["ENTREGUE"], suppliers: ["HEXING"], registered: ["no"], period: "nextWeek" };
   const params = web.clearanceEstimatesQueryParams(filters);
   const asQuery = Object.fromEntries([...new Set(params.keys())].map(key =>
@@ -228,7 +229,7 @@ test("the filters built by the web pass the API query schema, and the web lists 
   const parsed = clearanceEstimatesQuery.strict().safeParse(asQuery);
   assert.equal(parsed.success, true, JSON.stringify(asQuery));
   assert.deepEqual([parsed.data.ipNumber, parsed.data.analysts, parsed.data.registered, parsed.data.period],
-    ["024", ["João", "Nathália"], ["no"], "nextWeek"]);
+    [["024A/2026", "Z-025/2026"], ["João", "Nathália"], ["no"], "nextWeek"]);
   assert.equal(web.clearanceEstimatesQueryParams(web.emptyClearanceFilters).toString(), "");
   assert.deepEqual([...web.clearancePeriods], [...CLEARANCE_PERIODS]);
   assert.deepEqual([...web.clearanceRegistered], [...CLEARANCE_REGISTERED]);

@@ -224,7 +224,7 @@ test("post-shipment exports store the dashboard filters, chart selections and co
   const post = payload => app.inject({ method: "POST", url: "/api/v1/exports/post-shipment", payload });
   const stored = () => JSON.parse(queries.filter(query => query.sql.includes("INSERT INTO jobs.export_job")).at(-1).params[4]);
   const queued = await post({ status: ["ENTREGUE"], channel: ["green"], priority: ["priority"], clearance: ["onWater"],
-    modes: ["SEA"], ipNumber: "015", dateFrom: "2026-01-01", dateTo: "2026-01-31", context: "post-shipment",
+    modes: ["SEA"], ipNumber: ["015B/2026", "061E/2025"], dateFrom: "2026-01-01", dateTo: "2026-01-31", context: "post-shipment",
     columns: [{ key: "ltDoc", header: "LT Doc" }, { key: "slaTxt", header: "SLA TXT" }] });
   assert.equal(queued.statusCode, 202, queued.body);
   const insert = queries.filter(query => query.sql.includes("INSERT INTO jobs.export_job")).at(-1);
@@ -234,7 +234,7 @@ test("post-shipment exports store the dashboard filters, chart selections and co
   assert.deepEqual(columns.map(column => column.key), ["ltDoc", "slaTxt"]);
   // The worker parses the stored filters again with the dashboard schema.
   assert.deepEqual(postShipmentQuery.strict().parse(filters), { status: ["ENTREGUE"], channel: ["green"],
-    priority: ["priority"], clearance: ["onWater"], modes: ["SEA"], ipNumber: "015", dateFrom: "2026-01-01",
+    priority: ["priority"], clearance: ["onWater"], modes: ["SEA"], ipNumber: ["015B/2026", "061E/2025"], dateFrom: "2026-01-01",
     dateTo: "2026-01-31" });
   for (const payload of [
     { channel: ["blue"] }, { aging: ["days120Plus"] },
@@ -316,7 +316,7 @@ test("the post-shipment export body built by the web is accepted by the route", 
   const { columnsBody, choosableColumns } = await import("../../web/lib/export-columns.ts");
   const { ptBR } = await import("../../web/lib/i18n/pt-BR.ts");
   const filters = { ...emptyPostShipmentFilters, status: ["DESEMBARAÇO"], channel: ["none"], priority: ["normal"],
-    clearance: ["onWater"], importers: ["FOR"], modes: ["AIR"], ipNumber: "Nh", dateFrom: "2026-01-01", dateTo: "2026-03-31",
+    clearance: ["onWater"], importers: ["FOR"], modes: ["AIR"], ipNumber: ["Nh"], dateFrom: "2026-01-01", dateTo: "2026-03-31",
     datePeriod: "quarter:0:0" };
   const allKeys = choosableColumns("post-shipment", {}).map(column => column.key);
   const response = await app.inject({ method: "POST", url: "/api/v1/exports/post-shipment",

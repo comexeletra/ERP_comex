@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
 import { shipmentDates, todayInBrasilia } from "./followup-calculations.js";
-import { optionalText, POST_SHIPMENT_STATUSES, textList, valueList, type PostShipmentStatus } from "./post-shipment-dashboard.js";
+import { POST_SHIPMENT_STATUSES, textList, valueList, type PostShipmentStatus } from "./post-shipment-dashboard.js";
 import { decimalQuantity, scaledQuantity, shipmentStatusSql } from "./shipment-lines.js";
 
 /**
@@ -86,7 +86,7 @@ export function clearanceEstimateLine(row: ClearanceEstimateRow): ClearanceEstim
 }
 
 export const clearanceEstimatesQuery = z.object({
-  ipNumber: optionalText(80), analysts: textList(160), importers: textList(120), suppliers: textList(200),
+  ipNumber: textList(80), analysts: textList(160), importers: textList(120), suppliers: textList(200),
   status: valueList(z.enum(POST_SHIPMENT_STATUSES)), registered: valueList(z.enum(CLEARANCE_REGISTERED)),
   period: z.enum(CLEARANCE_PERIODS).optional(),
 });
@@ -103,12 +103,11 @@ const among = (values: readonly string[] | undefined, ...found: (string | null)[
 export function selectClearanceEstimates(lines: readonly ClearanceEstimateLine[], filters: Partial<ClearanceEstimateFilters>,
   today: string) {
   const nextWeek = nextWeekRange(today);
-  const ipNumber = key(filters.ipNumber ?? null);
   const universe = lines.filter(line => line.referenceDate !== null || line.valueBrl !== null);
   const selected = universe.filter(line => among(filters.analysts, ...line.analysts) && among(filters.importers, line.importer)
     && among(filters.suppliers, line.supplier) && (!filters.status?.length || filters.status.includes(line.status))
     && (!filters.registered?.length || filters.registered.includes(line.registered ? "yes" : "no"))
-    && (!ipNumber || key(line.ipNumber).includes(ipNumber))
+    && among(filters.ipNumber, line.ipNumber)
     && (filters.period !== "nextWeek" || (line.referenceDate !== null
       && line.referenceDate >= nextWeek.from && line.referenceDate <= nextWeek.to)))
     .sort((a, b) => (a.referenceDate ?? "9999-12-31").localeCompare(b.referenceDate ?? "9999-12-31")
@@ -118,7 +117,8 @@ export function selectClearanceEstimates(lines: readonly ClearanceEstimateLine[]
   return {
     lines: selected, totalBrl: decimalQuantity(total), nextWeek,
     options: { analysts: distinct(universe.flatMap(line => line.analysts)), importers: distinct(universe.map(line => line.importer)),
-      suppliers: distinct(universe.map(line => line.supplier)) },
+      suppliers: distinct(universe.map(line => line.supplier)),
+      ipNumbers: [...new Set(universe.map(line => line.ipNumber.trim()).filter(Boolean))].sort((a, b) => collator.compare(a, b)) },
   };
 }
 

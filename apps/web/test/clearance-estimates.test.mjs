@@ -12,9 +12,9 @@ const [section, dashboard, styles] = await Promise.all([read("components/Clearan
 
 test("the query sends only the chosen filters; all periods and empty lists are the defaults", () => {
   assert.equal(clearanceEstimatesQueryParams(emptyClearanceFilters).toString(), "");
-  const params = clearanceEstimatesQueryParams({ ...emptyClearanceFilters, ipNumber: " 024 ", analysts: ["João", " "],
+  const params = clearanceEstimatesQueryParams({ ...emptyClearanceFilters, ipNumber: ["024A/2026", "Z-025/2026", " "], analysts: ["João", " "],
     suppliers: ["HEXING"], registered: ["no"], period: "nextWeek" });
-  assert.deepEqual([...params.entries()], [["ipNumber", "024"], ["analysts", "João"], ["suppliers", "HEXING"],
+  assert.deepEqual([...params.entries()], [["ipNumber", "024A/2026"], ["ipNumber", "Z-025/2026"], ["analysts", "João"], ["suppliers", "HEXING"],
     ["registered", "no"], ["period", "nextWeek"]]);
 });
 
@@ -68,4 +68,10 @@ test("the section has its own style rules", () => {
     ".clearance-key {", ".clearance-money {", ".clearance-total > th, .clearance-total > td {"]) {
     assert.ok(styles.includes(rule), rule);
   }
+});
+
+test("the IP of the section is a searchable list of the IPs of the section", () => {
+  assert.match(section, /list\("ipNumber", t\.ipNumber\)/u);
+  assert.doesNotMatch(section, /<input value=\{draft\.ipNumber\}/u);
+  assert.equal(section.includes("t.searchPlaceholder"), false);
 });

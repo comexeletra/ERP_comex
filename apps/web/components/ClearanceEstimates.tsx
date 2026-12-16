@@ -20,7 +20,7 @@ import { useDebouncedValue } from "./useDebouncedValue";
 const fetchDelayMs = 250;
 const textOptions = (values: string[] | undefined): SearchableOption[] => (values ?? []).map(value => ({ value, label: value }));
 type Loaded = { query: string; data?: ClearanceEstimatesData; error?: string };
-type ListKey = "analysts" | "importers" | "suppliers";
+type ListKey = "ipNumber" | "analysts" | "importers" | "suppliers";
 
 /**
  * The BI "Import Clearance Estimations" section of the post-shipment dashboard, from the post-shipment data of the IPs:
@@ -61,7 +61,8 @@ export default function ClearanceEstimates() {
       registered: effectiveSelection(filters.registered, clearanceRegistered) as ClearanceRegistered[],
       analysts: effectiveSelection(filters.analysts, options?.analysts ?? []),
       importers: effectiveSelection(filters.importers, options?.importers ?? []),
-      suppliers: effectiveSelection(filters.suppliers, options?.suppliers ?? []) };
+      suppliers: effectiveSelection(filters.suppliers, options?.suppliers ?? []),
+      ipNumber: effectiveSelection(filters.ipNumber, options?.ipNumbers ?? []) };
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -78,7 +79,7 @@ export default function ClearanceEstimates() {
 
   const all = t.allOption;
   const list = (key: ListKey, label: string) =>
-    <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]} options={textOptions(options?.[key])}
+    <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]} options={textOptions(key === "ipNumber" ? options?.ipNumbers : options?.[key])}
       onChange={next => setDraft({ ...draft, [key]: next })} /></label>;
   const statusOptions: SearchableOption[] = clearanceStatuses.map(status => ({ value: status, label: statusLabel(m, status) }));
   const registeredOptions: SearchableOption[] = clearanceRegistered.map(value => ({ value, label: t.registeredOptions[value] }));
@@ -87,8 +88,7 @@ export default function ClearanceEstimates() {
   return <section className="card pre-dashboard-table" aria-label={t.title}>
     <h2 className="clearance-title">{t.title}</h2>
     <form className="portfolio-filter product-lines-filter e2e-overview-filters" aria-label={t.filtersLabel} onSubmit={submit}>
-      <label>{t.ipNumber}<input value={draft.ipNumber} placeholder={t.searchPlaceholder} maxLength={80}
-        onChange={event => setDraft({ ...draft, ipNumber: event.target.value })} /></label>
+      {list("ipNumber", t.ipNumber)}
       {list("analysts", t.analyst)}
       {list("importers", t.importer)}
       <label>{t.status}<MultiSelectFilter ariaLabel={t.status} allLabel={all} values={draft.status} options={statusOptions}

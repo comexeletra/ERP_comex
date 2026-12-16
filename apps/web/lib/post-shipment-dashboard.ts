@@ -43,14 +43,14 @@ export type PostShipmentClearanceType = typeof postShipmentClearanceTypes[number
  */
 export type PostShipmentFilters = {
   status: PostShipmentStatus[]; channel: PostShipmentChannel[]; priority: PostShipmentPriority[];
-  clearance: PostShipmentClearanceType[]; importers: string[]; modes: string[]; ipNumber: string;
+  clearance: PostShipmentClearanceType[]; importers: string[]; modes: string[]; ipNumber: string[];
   dateFrom: string; dateTo: string; dateItems: string[] | null;
 };
 
 export const emptyPostShipmentFilters: PostShipmentFilters = { status: [], channel: [], priority: [], clearance: [],
-  importers: [], modes: [], ipNumber: "", dateFrom: "", dateTo: "", dateItems: null };
+  importers: [], modes: [], ipNumber: [], dateFrom: "", dateTo: "", dateItems: null };
 
-const listKeys = ["importers", "modes"] as const;
+const listKeys = ["importers", "modes", "ipNumber"] as const;
 const isoDate = /^\d{4}-\d{2}-\d{2}$/u;
 const cleanList = (values: readonly string[]) => [...new Set(values.map(value => value.trim()).filter(Boolean))];
 /** A year, a month or a real day of the date tree, as the API reads it. */
@@ -67,7 +67,6 @@ export function parsePostShipmentFilters(params: URLSearchParams): PostShipmentF
     status: inOrder(postShipmentStatuses, params.getAll("status")), channel: inOrder(postShipmentChannels, params.getAll("channel")),
     priority: inOrder(postShipmentPriorities, params.getAll("priority")),
     clearance: inOrder(postShipmentClearanceTypes, params.getAll("clearance")),
-    ipNumber: (params.get("ipNumber") ?? "").slice(0, 80),
     dateFrom: date("dateFrom"), dateTo: date("dateTo"),
     // `?dateItems=` is the filter with no item chosen; a link of an older version with `datePeriod` opens without it.
     dateItems: params.has("dateItems") ? cleanList(params.getAll("dateItems")).filter(isDatePrefix).slice(0, 200) : null };
@@ -86,7 +85,6 @@ export function postShipmentFilterBody(filters: PostShipmentFilters): Record<str
     ["clearance", inOrder(postShipmentClearanceTypes, filters.clearance)],
     ...listKeys.map(key => [key, cleanList(filters[key])] as [string, string[]])];
   for (const [key, values] of lists) if (values.length) body[key] = values;
-  if (filters.ipNumber.trim()) body.ipNumber = filters.ipNumber.trim();
   if (filters.dateFrom) body.dateFrom = filters.dateFrom;
   if (filters.dateTo) body.dateTo = filters.dateTo;
   if (filters.dateItems) body.dateItems = cleanList(filters.dateItems);
@@ -224,5 +222,5 @@ export type PostShipmentLinesPage = { page: number; pageSize: number; totalCount
  * The options of the form: the lists and the dates that exist in the IPs the other fields leave. The statuses and priorities
  * are the categories of the charts that still have an IP.
  */
-export type PostShipmentFilterOptions = { modes: string[]; importers: string[]; statuses: PostShipmentStatus[];
+export type PostShipmentFilterOptions = { modes: string[]; importers: string[]; ipNumbers: string[]; statuses: PostShipmentStatus[];
   priorities: PostShipmentPriority[]; dates: DateOption[] };

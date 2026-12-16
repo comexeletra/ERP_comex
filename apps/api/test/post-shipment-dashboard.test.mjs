@@ -232,12 +232,12 @@ async function dashboardApp(t, { gate, rows: given } = {}) {
 test("the summary route reads the IPs of the user's importers with the filters, and keeps deleted IPs out", async t => {
   const { app, queries } = await dashboardApp(t);
   const response = await app.inject("/api/v1/reports/post-shipment/summary?status=ENTREGUE&channel=green&priority=normal"
-    + "&clearance=onWater&importers=FOR&modes=SEA&modes=AIR&ipNumber=015&dateFrom=2026-01-01&dateTo=2026-12-31");
+    + "&clearance=onWater&importers=FOR&modes=SEA&modes=AIR&ipNumber=015B/2026&ipNumber=061E/2025&dateFrom=2026-01-01&dateTo=2026-12-31");
   assert.equal(response.statusCode, 200, response.body);
   assert.equal(response.headers["cache-control"], "no-store");
   const { sql, params } = queries.find(query => query.sql.includes("post_shipment_ip"));
   assert.deepEqual(params[0], ["ELETRA MATRIZ"]);
-  for (const value of [["FOR"], ["SEA", "AIR"], "015"]) {
+  for (const value of [["FOR"], ["SEA", "AIR"], ["015B/2026", "061E/2025"]]) {
     assert.ok(params.some(param => JSON.stringify(param) === JSON.stringify(value)), JSON.stringify(value));
   }
   // The selections and the date are applied by the summary (cross-filter), not by the query.
@@ -327,7 +327,22 @@ test("each list only has the values left by the filters of the other fields", ()
   const matriz = postShipmentFilterOptions(ips, { importers: ["ELETRA MATRIZ"], status: ["ENTREGUE"] });
   // Each list ignores its own filter: the importers follow the status, the modes both, the statuses follow the importer.
   assert.deepEqual([matriz.importers, matriz.modes, matriz.statuses], [["ELETRA MATRIZ", "FOR"], ["AIR"], ["ENTREGUE"]]);
-  assert.deepEqual(postShipmentFilterOptions(ips, { ipNumber: "b" }).importers, ["ELETRA MATRIZ"]);
+  // The IP is a list too: it keeps the IPs chosen (ignoring case) and the other lists follow it.
+  assert.deepEqual(postShipmentFilterOptions(ips, { ipNumber: ["b"] }).importers, ["ELETRA MATRIZ"]);
+});
+
+test("the IP list has the IPs left by the other fields, and its own choice does not narrow it", () => {
+  const ips = optionIps();
+  assert.deepEqual(postShipmentFilterOptions(ips, {}).ipNumbers, ["A", "B", "C", "D"]);
+  assert.deepEqual(postShipmentFilterOptions(ips, { importers: ["FOR"] }).ipNumbers, ["A", "C", "D"]);
+  assert.deepEqual(postShipmentFilterOptions(ips, { modes: ["air"], status: ["ENTREGUE"] }).ipNumbers, ["B"]);
+  // An IP already chosen stays offered, so it can be unticked or widened; the other lists follow the choice.
+  const chosen = postShipmentFilterOptions(ips, { ipNumber: ["A"], importers: ["FOR"] });
+  assert.deepEqual(chosen.ipNumbers, ["A", "C", "D"]);
+  assert.deepEqual([chosen.modes, chosen.statuses], [["AIR", "SEA"].filter(mode => mode === "SEA"), ["ENTREGUE"]]);
+  // The date tree and De/Até narrow the IPs: no item chosen keeps none.
+  assert.deepEqual(postShipmentFilterOptions(ips, { dateItems: ["2026-01"] }).ipNumbers, ["A"]);
+  assert.deepEqual(postShipmentFilterOptions(ips, { dateItems: [] }).ipNumbers, []);
 });
 
 test("the date list follows its own De/Até but not its own items, and the other lists follow both", () => {
@@ -412,7 +427,7 @@ test("the filters built by the web pass the API query schema", async () => {
   const { emptyPostShipmentFilters, postShipmentLinesQuery, postShipmentSummaryQuery } =
     await import("../../web/lib/post-shipment-dashboard.ts");
   const filters = { ...emptyPostShipmentFilters, status: ["DESEMBARAÇO", "ENTREGUE"], channel: ["green", "none"],
-    priority: ["priority"], clearance: ["onWater"], importers: ["FOR"], modes: ["SEA", "AIR"], ipNumber: " 015B ",
+    priority: ["priority"], clearance: ["onWater"], importers: ["FOR"], modes: ["SEA", "AIR"], ipNumber: [" 015B/2026 ", "061E/2025"],
     dateFrom: "2026-01-01", dateTo: "2026-01-31", dateItems: ["2026-01", "2026-02-10"] };
   const asQuery = params => Object.fromEntries([...new Set(params.keys())].map(key =>
     [key, params.getAll(key).length > 1 ? params.getAll(key) : params.get(key)]));
@@ -420,7 +435,7 @@ test("the filters built by the web pass the API query schema", async () => {
   const parsed = postShipmentQuery.strict().safeParse(summary);
   assert.equal(parsed.success, true, JSON.stringify(summary));
   assert.deepEqual([parsed.data.status, parsed.data.channel, parsed.data.priority, parsed.data.ipNumber, parsed.data.dateTo],
-    [["DESEMBARAÇO", "ENTREGUE"], ["green", "none"], ["priority"], "015B", "2026-01-31"]);
+    [["DESEMBARAÇO", "ENTREGUE"], ["green", "none"], ["priority"], ["015B/2026", "061E/2025"], "2026-01-31"]);
   assert.deepEqual(parsed.data.dateItems, ["2026-01", "2026-02-10"]);
   const page = asQuery(postShipmentLinesQuery(filters, 3, 50));
   assert.equal(postShipmentQuery.extend({ page: z.coerce.number(), pageSize: z.coerce.number() }).strict()

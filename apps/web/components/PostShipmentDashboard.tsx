@@ -160,7 +160,8 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
     return { ...filters, status: effectiveSelection(filters.status, statusChoices) as PostShipmentStatus[],
       priority: effectiveSelection(filters.priority, priorityChoices) as PostShipmentPriority[],
       importers: effectiveSelection(filters.importers, options?.importers ?? []),
-      modes: effectiveSelection(filters.modes, options?.modes ?? []) };
+      modes: effectiveSelection(filters.modes, options?.modes ?? []),
+      ipNumber: effectiveSelection(filters.ipNumber, options?.ipNumbers ?? []) };
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -193,7 +194,7 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
     : postShipmentPriorities;
   const statusOptions: SearchableOption[] = statusChoices.map(status => ({ value: status, label: statusLabel(m, status) }));
   const priorityOptions: SearchableOption[] = priorityChoices.map(priority => ({ value: priority, label: p.priorities[priority] }));
-  const list = (key: "importers" | "modes", label: string, values: string[] | undefined) =>
+  const list = (key: "importers" | "modes" | "ipNumber", label: string, values: string[] | undefined) =>
     <label>{label}<MultiSelectFilter ariaLabel={label} allLabel={all} values={draft[key]} options={textOptions(values)}
       onChange={next => setDraft({ ...draft, [key]: next })} /></label>;
   const totalPages = lines?.data ? Math.ceil(lines.data.totalCount / pageSize) : 0;
@@ -202,8 +203,7 @@ export default function PostShipmentDashboard({ initialQuery }: { initialQuery: 
     <E2eCollapsible title={p.filtersLabel} storageKey="erp-comex-post-dashboard-filters-collapsed" icon="filter"
       activeCount={postShipmentFilterCount({ ...applied, channel: [], clearance: [] })}>
       <form className="portfolio-filter product-lines-filter e2e-overview-filters" aria-label={p.filtersLabel} onSubmit={submit}>
-        <label>{p.ipNumber}<input value={draft.ipNumber} placeholder={p.searchPlaceholder} maxLength={80}
-          onChange={event => setDraft({ ...draft, ipNumber: event.target.value })} /></label>
+        {list("ipNumber", p.ipNumber, options?.ipNumbers)}
         {list("modes", p.mode, options?.modes)}
         {list("importers", p.importer, options?.importers)}
         <label>{p.status}<MultiSelectFilter ariaLabel={p.status} allLabel={all} values={draft.status} options={statusOptions}

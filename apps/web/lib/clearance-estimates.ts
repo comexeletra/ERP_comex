@@ -17,11 +17,11 @@ export type ClearanceRegistered = typeof clearanceRegistered[number];
 
 /** Lists hold any of the values chosen (none is "Todos"). */
 export type ClearanceFilters = {
-  ipNumber: string; analysts: string[]; importers: string[]; status: ClearanceStatus[]; suppliers: string[];
+  ipNumber: string[]; analysts: string[]; importers: string[]; status: ClearanceStatus[]; suppliers: string[];
   registered: ClearanceRegistered[]; period: ClearancePeriod;
 };
 
-export const emptyClearanceFilters: ClearanceFilters = { ipNumber: "", analysts: [], importers: [], status: [],
+export const emptyClearanceFilters: ClearanceFilters = { ipNumber: [], analysts: [], importers: [], status: [],
   suppliers: [], registered: [], period: "all" };
 
 /** Where the reference date came from: the DUIMP of a registered IP, or the ETA at the port before it. */
@@ -37,14 +37,13 @@ export type ClearanceEstimateLine = {
 
 export type ClearanceEstimates = {
   lines: ClearanceEstimateLine[]; totalBrl: string; nextWeek: { from: string; to: string };
-  options: { analysts: string[]; importers: string[]; suppliers: string[] };
+  options: { analysts: string[]; importers: string[]; suppliers: string[]; ipNumbers: string[] };
 };
 
 /** Query of the route; "all" and empty lists are the defaults and are not sent. */
 export function clearanceEstimatesQueryParams(filters: ClearanceFilters): URLSearchParams {
   const params = new URLSearchParams();
-  if (filters.ipNumber.trim()) params.set("ipNumber", filters.ipNumber.trim());
-  for (const key of ["analysts", "importers", "status", "suppliers", "registered"] as const) {
+  for (const key of ["ipNumber", "analysts", "importers", "status", "suppliers", "registered"] as const) {
     for (const value of filters[key]) if (value.trim()) params.append(key, value);
   }
   if (filters.period !== "all") params.set("period", filters.period);
