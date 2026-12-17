@@ -11,6 +11,7 @@ Deixar o banco de homologação (`erp_po_totvs_hml`) sem dados operacionais, par
 3. Manter o backup restaurado num banco separado, só leitura, para consulta do estado anterior.
 4. Um script de "foto" que, depois de cada etapa, grave contagens e registros-chave num relatório datado, para comparar antes e depois, etapa por etapa.
 5. Um roteiro de teste T0–T5: tela, quem faz, o que preencher e o que conferir em cada etapa.
+6. O roteiro cobre também **todo o ciclo de vida da PO** (pedido do usuário, 2026-12-17): ACTIVE → encerrar (CLOSED) → reabrir; ACTIVE → cancelar (CANCELLED) → reativar; ACTIVE → excluir da carteira (DELETED) → restaurar; com os bloqueios (cancelar e excluir exigem 0 alocações ativas, `PO_HAS_ACTIVE_ALLOCATIONS`; encerrada não aceita alteração; reativar e restaurar exigem `purchase-orders.lifecycle.manage`, Master e Administrador), a remoção de item, a reimportação pela planilha TOTVS e o ciclo do IP (encerrar, reabrir, excluir, restaurar). Cada transição pede motivo e deixa auditoria.
 
 ## Restrições
 
