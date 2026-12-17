@@ -2613,6 +2613,8 @@ export const en: Messages = {
       requesterTitle: "Requester in the file → registered requester",
       requesterPlaceholder: "Choose the requester",
       supplierPlaceholder: "Choose the supplier",
+      chooseFile: "Choose file",
+      noFileChosen: "No file chosen",
       applyAll: "Supplier for all SCs",
       applyAllButton: "Apply to SCs without a supplier",
       status: { new: "Ready to import", exists: "Already registered", needsRequester: "Choose the requester", needsSupplier: "Choose the supplier", created: "Created", failed: (message: string) => `Error: ${message}` },

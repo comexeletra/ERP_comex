@@ -5,6 +5,7 @@ import { apiFetch, readApiJson } from "../lib/api";
 import { automaticAuditReason } from "../lib/audit";
 import { matchRequester, parseProtheusScXlsx, purchaseRequestCreateBody, scImportStatus, ProtheusScRequest, ScImportStatus } from "../lib/protheus-sc-xlsx";
 import { CatalogChoice, loadCatalogChoices, OperationalOption } from "./OperationalOptionSelect";
+import FilePickerField from "./FilePickerField";
 import { getMessages, useI18n } from "./I18nProvider";
 import { SearchableSelect } from "./SearchableSelect";
 
@@ -29,7 +30,8 @@ export default function PurchaseRequestImport({ importers, options, onImported }
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "warning" } | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
   const registeredRequesters = useMemo(
     () => options.filter(option => option.entity === "requester").map(option => option.value), [options]);
 
@@ -58,7 +60,8 @@ export default function PurchaseRequestImport({ importers, options, onImported }
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    setReading(true); setError(""); setNotice(""); setOutcomes({}); setRequests([]);
+    setFileName(file.name);
+    setReading(true); setError(""); setNotice(null); setOutcomes({}); setRequests([]);
     try {
       const parsed = await parseProtheusScXlsx(file, getMessages());
       const registered = options.filter(option => option.entity === "requester").map(option => option.value);
@@ -85,7 +88,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
 
   async function submit() {
     if (!importer || ready.length === 0) return;
-    setBusy(true); setError(""); setNotice("");
+    setBusy(true); setError(""); setNotice(null);
     let created = 0; let failed = 0;
     const next: Record<string, Outcome> = { ...outcomes };
     for (const request of ready) {
@@ -103,60 +106,65 @@ export default function PurchaseRequestImport({ importers, options, onImported }
         next[request.scNumber] = { state: "failed", message: cause instanceof Error ? cause.message : "" }; failed += 1;
       }
     }
-    setOutcomes(next); setNotice(t.done(created, failed)); setBusy(false);
+    setOutcomes(next); setNotice({ text: t.done(created, failed), tone: failed > 0 ? "warning" : "success" }); setBusy(false);
     if (created > 0) onImported();
   }
 
   return <section className="card">
     <h2>{t.title}</h2>
-    <p>{t.help}</p>
-    <div className="operational-fields">
-      <label>{t.importer}<SearchableSelect ariaLabel={t.importer} value={importer} onChange={setImporter}
-        options={importers.map(code => ({ value: code, label: code }))} /></label>
-      <label>{t.file}<input type="file" accept=".xlsx" disabled={!importer || reading || busy} onChange={event => void chooseFile(event)} /></label>
-    </div>
-    {reading && <p role="status">{t.reading}</p>}
-    {error && <p className="notice error" role="alert">{error}</p>}
-    {notice && <p className="notice" role="status">{notice}</p>}
-    {requests.length > 0 && <>
-      <h3>{t.previewTitle(requests.length)}</h3>
-      <div className="operational-fields">
-        {Object.keys(requesterByFile).length > 0 && <fieldset>
-          <legend>{t.requesterTitle}</legend>
-          {Object.keys(requesterByFile).map(name => <label key={name}>{name}
-            <SearchableSelect ariaLabel={name} value={requesterByFile[name]} placeholder={t.requesterPlaceholder}
-              onChange={value => setRequesterByFile(current => ({ ...current, [name]: value }))} options={requesterOptions} />
-          </label>)}
-        </fieldset>}
-        <label>{t.applyAll}<SearchableSelect ariaLabel={t.applyAll} value={bulkSupplier} placeholder={t.supplierPlaceholder}
-          onChange={setBulkSupplier} options={supplierOptions} /></label>
-        <div className="button-row">
-          <button className="button secondary" type="button" disabled={!bulkSupplier || busy} onClick={applyBulkSupplier}>{t.applyAllButton}</button>
+    <div className="stack-form sc-import">
+      <p className="muted">{t.help}</p>
+      <div className="operational-fields sc-import-fields">
+        <label>{t.importer}<SearchableSelect ariaLabel={t.importer} value={importer} onChange={setImporter}
+          options={importers.map(code => ({ value: code, label: code }))} /></label>
+        <FilePickerField label={t.file} fileName={fileName} chooseLabel={t.chooseFile} emptyLabel={t.noFileChosen} accept=".xlsx"
+          disabled={!importer || reading || busy} onSelect={event => void chooseFile(event)} />
+      </div>
+      {reading && <p role="status">{t.reading}</p>}
+      {error && <p className="notice error" role="alert">{error}</p>}
+      {notice && <p className={`notice ${notice.tone}`} role="status">{notice.text}</p>}
+      {requests.length > 0 && <div className="sc-import-preview">
+        <h3>{t.previewTitle(requests.length)}</h3>
+        {Object.keys(requesterByFile).length > 0 && <div className="sc-import-group">
+          <h4>{t.requesterTitle}</h4>
+          <div className="operational-fields sc-import-fields">
+            {Object.keys(requesterByFile).map(name => <label key={name}>{name}
+              <SearchableSelect ariaLabel={name} value={requesterByFile[name]} placeholder={t.requesterPlaceholder}
+                onChange={value => setRequesterByFile(current => ({ ...current, [name]: value }))} options={requesterOptions} />
+            </label>)}
+          </div>
+        </div>}
+        <div className="operational-fields sc-import-fields">
+          <label>{t.applyAll}<SearchableSelect ariaLabel={t.applyAll} value={bulkSupplier} placeholder={t.supplierPlaceholder}
+            onChange={setBulkSupplier} options={supplierOptions} /></label>
+          <div className="button-row">
+            <button className="button secondary" type="button" disabled={!bulkSupplier || busy} onClick={applyBulkSupplier}>{t.applyAllButton}</button>
+          </div>
         </div>
-      </div>
-      <div className="table-scroll"><table><thead><tr>
-        <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
-        <th>{t.columns.items}</th><th>{t.columns.supplier}</th><th>{t.columns.status}</th>
-      </tr></thead><tbody>{requests.map(request => {
-        const outcome = outcomes[request.scNumber];
-        const status = statusOf(request);
-        const label = outcome?.state === "created" ? t.status.created
-          : outcome?.state === "failed" ? t.status.failed(outcome.message)
-          : status === "new" ? t.status.new : status === "exists" ? t.status.exists
-          : status === "needs-requester" ? t.status.needsRequester : t.status.needsSupplier;
-        return <tr key={request.scNumber}>
-          <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.requester || "—"}</td>
-          <td>{request.poNumbers.join(", ") || "—"}</td><td>{request.itemCount}</td>
-          <td>{status === "exists" ? "—" : <SearchableSelect ariaLabel={`${t.columns.supplier} ${request.scNumber}`}
-            value={supplierBySc[request.scNumber] ?? ""} placeholder={t.supplierPlaceholder} options={supplierOptions}
-            onChange={value => setSupplierBySc(current => ({ ...current, [request.scNumber]: value }))} />}</td>
-          <td><span className={`badge ${outcome?.state === "created" ? "badge-success" : outcome?.state === "failed" ? "badge-danger" : statusBadge[status]}`}>{label}</span></td>
-        </tr>;
-      })}</tbody></table></div>
-      <div className="button-row">
-        <button className="button" type="button" disabled={busy || ready.length === 0} onClick={() => void submit()}>
-          {busy ? t.submitting : ready.length === 0 ? t.nothing : t.submit(ready.length)}</button>
-      </div>
-    </>}
+        <div className="table-scroll"><table className="sc-import-table"><thead><tr>
+          <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
+          <th>{t.columns.items}</th><th>{t.columns.supplier}</th><th>{t.columns.status}</th>
+        </tr></thead><tbody>{requests.map(request => {
+          const outcome = outcomes[request.scNumber];
+          const status = statusOf(request);
+          const label = outcome?.state === "created" ? t.status.created
+            : outcome?.state === "failed" ? t.status.failed(outcome.message)
+            : status === "new" ? t.status.new : status === "exists" ? t.status.exists
+            : status === "needs-requester" ? t.status.needsRequester : t.status.needsSupplier;
+          return <tr key={request.scNumber}>
+            <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.requester || "—"}</td>
+            <td>{request.poNumbers.join(", ") || "—"}</td><td>{request.itemCount}</td>
+            <td>{status === "exists" ? "—" : <SearchableSelect ariaLabel={`${t.columns.supplier} ${request.scNumber}`}
+              value={supplierBySc[request.scNumber] ?? ""} placeholder={t.supplierPlaceholder} options={supplierOptions}
+              onChange={value => setSupplierBySc(current => ({ ...current, [request.scNumber]: value }))} />}</td>
+            <td><span className={`badge ${outcome?.state === "created" ? "badge-success" : outcome?.state === "failed" ? "badge-danger" : statusBadge[status]}`}>{label}</span></td>
+          </tr>;
+        })}</tbody></table></div>
+        <div className="button-row">
+          <button className="button" type="button" disabled={busy || ready.length === 0} onClick={() => void submit()}>
+            {busy ? t.submitting : ready.length === 0 ? t.nothing : t.submit(ready.length)}</button>
+        </div>
+      </div>}
+    </div>
   </section>;
 }

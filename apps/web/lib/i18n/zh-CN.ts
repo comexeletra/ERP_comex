@@ -2613,6 +2613,8 @@ export const zhCN: Messages = {
       requesterTitle: "文件中的申请人 → 已登记的申请人",
       requesterPlaceholder: "选择申请人",
       supplierPlaceholder: "选择供应商",
+      chooseFile: "选择文件",
+      noFileChosen: "未选择文件",
       applyAll: "所有采购申请的供应商",
       applyAllButton: "应用到未选供应商的采购申请",
       status: { new: "可导入", exists: "已登记", needsRequester: "请选择申请人", needsSupplier: "请选择供应商", created: "已创建", failed: (message: string) => `错误：${message}` },

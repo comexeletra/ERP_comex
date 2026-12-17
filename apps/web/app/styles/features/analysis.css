@@ -92,6 +92,15 @@
 /* PCM */
 .sc-list-filter { display: grid; font-weight: 700; gap: 8px; margin: 0 0 16px; max-width: 320px; }
 .sc-list-filter select { min-height: 42px; width: 100%; }
+/* Import of SCs from the Protheus listing (2026-12-17): same form rhythm as the SC form above it */
+.sc-import > p { margin: 0; }
+.operational-fields.sc-import-fields { align-items: end; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.sc-import-preview { border-top: 1px solid var(--color-border); display: grid; gap: 16px; padding-top: 18px; }
+.sc-import-preview > h3, .sc-import-group > h4 { margin: 0; }
+.sc-import-group { display: grid; gap: 10px; }
+.sc-import-group > h4 { color: var(--color-text-secondary); font-size: var(--fs-md); }
+.sc-import-table th, .sc-import-table .badge { white-space: nowrap; }
+.sc-import-table td:nth-child(6) { min-width: 260px; }
 
 /* Post-shipment process */
 .process { border-top: 1px solid var(--color-divider); padding: 18px 0; }

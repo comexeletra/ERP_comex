@@ -2616,6 +2616,8 @@ export const ptBR = {
       requesterTitle: "Solicitante do arquivo → solicitante cadastrado",
       requesterPlaceholder: "Escolha o solicitante",
       supplierPlaceholder: "Escolha o fornecedor",
+      chooseFile: "Escolher arquivo",
+      noFileChosen: "Nenhum arquivo selecionado",
       applyAll: "Fornecedor para todas as SCs",
       applyAllButton: "Aplicar às SCs sem fornecedor",
       status: { new: "Pronta para importar", exists: "Já cadastrada", needsRequester: "Escolha o solicitante", needsSupplier: "Escolha o fornecedor", created: "Criada", failed: (message: string) => `Erro: ${message}` },
