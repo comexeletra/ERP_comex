@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fluxo – ciclo da PO e do IP</title>
+<link rel="stylesheet" href="assets/flow.css">
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.FLOW = {
+  "logo": "assets/logo_oficial.webp",
+  "titulo": [
+    "Ciclo da PO e do IP na plataforma",
+    "Da MRP à entrega, com o controle de saldo"
+  ],
+  "revisao": "REV_00",
+  "kpis": [
+    {
+      "v": "30",
+      "r": "passos"
+    },
+    {
+      "v": "4",
+      "r": "decisões"
+    },
+    {
+      "v": "4",
+      "r": "áreas internas"
+    },
+    {
+      "v": "2",
+      "r": "sistemas"
+    },
+    {
+      "v": "65 a 125 dias",
+      "r": "prazo total, T1 a T5"
+    }
+  ],
+  "rotuloMapa": "Mapa das etapas",
+  "rotuloFluxo": "Fluxo",
+  "rotuloConclusao": "Conclusão",
+  "etapas": [
+    {
+      "id": "e1",
+      "nome": "Etapa 1 · MRP e SC",
+      "subtitulo": "T1 · da MRP concluída à SC aprovada registrada",
+      "cor": "azul",
+      "prazo": "8 dias"
+    },
+    {
+      "id": "e2",
+      "nome": "Etapa 2 · Emissão da PO",
+      "subtitulo": "T2 · cadastro da PO, datas e conferência com o Protheus",
+      "cor": "verde",
+      "prazo": "7 dias"
+    },
+    {
+      "id": "e3",
+      "nome": "Etapa 3 · Distribuição e embarque",
+      "subtitulo": "T3 · repete a cada embarque da PO",
+      "cor": "ambar",
+      "selos": [
+        "Não MTS 45 dias",
+        "MTS 30 dias"
+      ]
+    },
+    {
+      "id": "e4",
+      "nome": "Etapa 4 · Transporte",
+      "subtitulo": "T4 · da saída do porto à chegada",
+      "cor": "transito",
+      "selos": [
+        "Marítimo 55 dias",
+        "Aéreo 10 dias"
+      ]
+    },
+    {
+      "id": "e5",
+      "nome": "Etapa 5 · Desembaraço e entrega",
+      "subtitulo": "T5 · da chegada à entrega na empresa",
+      "cor": "ambar",
+      "prazo": "10 dias"
+    },
+    {
+      "id": "e6",
+      "nome": "Etapa 6 · Saldo e ciclo de vida",
+      "subtitulo": "Fechamento da PO e ações de exceção",
+      "cor": "cinza",
+      "prazo": "Prazo a definir"
+    },
+    {
+      "id": "e7",
+      "nome": "Pagamentos",
+      "subtitulo": "Em paralelo às etapas 3 a 5 · só o que a plataforma registra",
+      "cor": "paralelo",
+      "prazo": "Em paralelo"
+    }
+  ],
+  "nos": [
+    {
+      "id": "I",
+      "etapa": "e1",
+      "col": 1,
+      "linha": 1,
+      "tipo": "inicio",
+      "titulo": "MRP concluída"
+    },
+    {
+      "id": "1",
+      "etapa": "e1",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Registrar a SC",
+      "de": [
+        "PCM",
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Importar a listagem do Protheus (mata110.xlsx) ou cadastrar. SC já cadastrada é pulada.",
+      "sistema": [
+        "Plataforma",
+        "Protheus"
+      ]
+    },
+    {
+      "id": "2",
+      "etapa": "e1",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Informar a aprovação da SC e o plano comercial",
+      "de": [
+        "PCM",
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Data de aprovação da SC e data de recebimento do plano comercial; a aprovação fecha o T1.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "3",
+      "etapa": "e2",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Cadastrar a PO pela planilha do Protheus",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Listagem do Browse. A plataforma valida produto, unidade, NCM e centro de custo, liga a SC e traz o fornecedor dela.",
+      "sistema": [
+        "Plataforma",
+        "Protheus"
+      ]
+    },
+    {
+      "id": "4",
+      "etapa": "e2",
+      "col": 4,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Informar tipo de demanda e analista",
+      "de": [
+        "Comex"
+      ],
+      "desc": "MTS ou Não MTS; define o prazo da produção (T3).",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "5",
+      "etapa": "e2",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Informar a conclusão da MRP",
+      "de": [
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Data de conclusão da MRP no item da PO.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "6",
+      "etapa": "e2",
+      "col": 3,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Informar a aprovação e o envio da PO",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Data de aprovação e data de envio da PO; o envio fecha o T2.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "D1",
+      "etapa": "e2",
+      "col": 2,
+      "linha": 2,
+      "tipo": "decisao",
+      "titulo": "PO difere do Protheus?",
+      "responsavel": "Comex"
+    },
+    {
+      "id": "7",
+      "etapa": "e2",
+      "col": 1,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Atualizar a PO pela planilha TOTVS",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Conferir as diferenças antes de aplicar: só descrição, quantidade, preço e moeda mudam.",
+      "sistema": [
+        "Plataforma",
+        "Protheus"
+      ]
+    },
+    {
+      "id": "8",
+      "etapa": "e3",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Criar o IP pela invoice",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Enviar a invoice (abas INV e PKL) e escolher a importadora. O IP fica AGUARDANDO EMBARQUE.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "9",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Conferir a invoice",
+      "automatico": true,
+      "desc": "Totais, PKL, unidades, fornecedor × Exporter, preço (só CNY) e volumes.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "D2",
+      "etapa": "e3",
+      "col": 4,
+      "linha": 1,
+      "tipo": "decisao",
+      "titulo": "Cada linha acha a PO, o código e o saldo?",
+      "responsavel": "Plataforma"
+    },
+    {
+      "id": "10",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Tratar o ponto pendente",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Código ausente: corrigir a PO ou a invoice, ou destinar 0. Célula PO ilegível: dividir pelo saldo. PO em outra importadora: trocar a importadora.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "11",
+      "etapa": "e3",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Decidir a quantidade de cada linha",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Igual à invoice, menor, 0 ou maior até o saldo da PO. Diferente da invoice pede confirmação e motivo.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "12",
+      "etapa": "e3",
+      "col": 4,
+      "linha": 3,
+      "tipo": "passo",
+      "titulo": "Decidir os pontos de auditoria",
+      "de": [
+        "Comex"
+      ],
+      "desc": "NCM e descrição pela DATABASE; fabricante, endereço e país pela lista; preço; INV × PKL; fornecedor.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "13",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 3,
+      "tipo": "passo",
+      "titulo": "Baixar a invoice auditada",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Aba AUDITORIA; obrigatório antes de confirmar. Decisão nova exige baixar de novo.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "14",
+      "etapa": "e3",
+      "col": 2,
+      "linha": 3,
+      "tipo": "passo",
+      "titulo": "Confirmar a distribuição",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Grava o IP e as alocações, baixa o saldo da PO e registra a auditoria.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "15",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 4,
+      "tipo": "passo",
+      "titulo": "Preencher os dados do IP",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Modal, incoterm, portos, agente de carga, despachante, contêiner, SI, ETD, BL e saída do porto. IP já embarcado: alteração com motivo.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "D3",
+      "etapa": "e3",
+      "col": 2,
+      "linha": 4,
+      "tipo": "decisao",
+      "titulo": "Há outro embarque do saldo da PO?",
+      "responsavel": "Analista de Pré Embarque"
+    },
+    {
+      "id": "16",
+      "etapa": "e4",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Informar a ETA confirmada e a chegada efetiva",
+      "de": [
+        "Comex"
+      ],
+      "desc": "A chegada efetiva (Arrival) fecha o T4.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "17",
+      "etapa": "e4",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Calcular o status do IP pelas datas",
+      "automatico": true,
+      "desc": "Entrega, BL e chegada, nesta ordem; nunca pela invoice.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "18",
+      "etapa": "e5",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Registrar a DUIMP e o canal aduaneiro",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "Número e data de registro da DUIMP; canal aduaneiro.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "19",
+      "etapa": "e5",
+      "col": 4,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Registrar o desembaraço e a solicitação da NF",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "Data do desembaraço e data da solicitação da NF.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "20",
+      "etapa": "e5",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Registrar a entrega efetiva",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "O IP vira ENTREGUE e fecha o T5.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "D4",
+      "etapa": "e6",
+      "col": 4,
+      "linha": 1,
+      "tipo": "decisao",
+      "titulo": "PO sem saldo e com todos os IPs ENTREGUES?",
+      "responsavel": "Analista de Pré Embarque"
+    },
+    {
+      "id": "21",
+      "etapa": "e6",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Encerrar a PO",
+      "de": [
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Manual, com motivo e auditoria. A PO encerrada bloqueia edição e novas alocações.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "F",
+      "etapa": "e6",
+      "col": 1,
+      "linha": 1,
+      "tipo": "fim",
+      "titulo": "PO entregue e encerrada"
+    },
+    {
+      "id": "F2",
+      "etapa": "e6",
+      "col": 4,
+      "linha": 2,
+      "tipo": "fim",
+      "titulo": "PO segue em aberto"
+    },
+    {
+      "id": "22",
+      "etapa": "e6",
+      "col": 1,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Reabrir a PO",
+      "de": [
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Devolve a PO encerrada a ativa: edição e novas alocações voltam.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "23",
+      "etapa": "e6",
+      "col": 2,
+      "linha": 3,
+      "tipo": "doc",
+      "titulo": "Cancelar ou excluir a PO",
+      "de": [
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Só sem alocações ativas (PO_HAS_ACTIVE_ALLOCATIONS). Pede motivo e grava auditoria.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "24",
+      "etapa": "e6",
+      "col": 3,
+      "linha": 3,
+      "tipo": "doc",
+      "titulo": "Reativar ou restaurar a PO",
+      "de": [
+        "Analista de Pré Embarque"
+      ],
+      "desc": "Reativa a PO cancelada ou restaura a excluída, com motivo e auditoria.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "25",
+      "etapa": "e6",
+      "col": 4,
+      "linha": 3,
+      "tipo": "doc",
+      "titulo": "Cancelar, excluir ou reativar o IP",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Excluir exige IP sem distribuições, documentos e POs vinculadas (IP_HAS_DEPENDENCIES).",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "26",
+      "etapa": "e7",
+      "col": 1,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Informar o prazo de pagamento da invoice",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Digitado na auditoria da invoice, junto da distribuição (etapa 3).",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "27",
+      "etapa": "e7",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Registrar o frete do IP",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "Moeda e valor do frete internacional.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "28",
+      "etapa": "e7",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Informar a estimativa de impostos do desembaraço",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "Em reais, antes do registro da DUIMP.",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "29",
+      "etapa": "e7",
+      "col": 4,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Registrar os impostos pagos",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "Valor pago no desembaraço, em reais (etapa 5).",
+      "sistema": [
+        "Plataforma"
+      ]
+    },
+    {
+      "id": "30",
+      "etapa": "e7",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Registrar multa, armazenagem e demurrage",
+      "de": [
+        "Analista do Pós-embarque"
+      ],
+      "desc": "Em reais, quando houver.",
+      "sistema": [
+        "Plataforma"
+      ]
+    }
+  ],
+  "ligacoes": [
+    {
+      "de": "I",
+      "para": "1"
+    },
+    {
+      "de": "1",
+      "para": "2"
+    },
+    {
+      "de": "2",
+      "para": "3"
+    },
+    {
+      "de": "3",
+      "para": "4"
+    },
+    {
+      "de": "4",
+      "para": "5"
+    },
+    {
+      "de": "5",
+      "para": "6"
+    },
+    {
+      "de": "6",
+      "para": "D1"
+    },
+    {
+      "de": "D1",
+      "para": "7",
+      "tipo": "sim",
+      "rotulo": "Sim"
+    },
+    {
+      "de": "D1",
+      "para": "8",
+      "tipo": "nao",
+      "rotulo": "Não"
+    },
+    {
+      "de": "7",
+      "para": "8"
+    },
+    {
+      "de": "8",
+      "para": "9"
+    },
+    {
+      "de": "9",
+      "para": "D2"
+    },
+    {
+      "de": "D2",
+      "para": "10",
+      "tipo": "nao",
+      "rotulo": "Não"
+    },
+    {
+      "de": "10",
+      "para": "9",
+      "tracejada": true,
+      "rotulo": "Reconferir"
+    },
+    {
+      "de": "D2",
+      "para": "11",
+      "tipo": "sim",
+      "rotulo": "Sim"
+    },
+    {
+      "de": "11",
+      "para": "12"
+    },
+    {
+      "de": "12",
+      "para": "13"
+    },
+    {
+      "de": "13",
+      "para": "14"
+    },
+    {
+      "de": "14",
+      "para": "15"
+    },
+    {
+      "de": "15",
+      "para": "D3"
+    },
+    {
+      "de": "D3",
+      "para": "8",
+      "tipo": "sim",
+      "rotulo": "Sim",
+      "saida": "l",
+      "entrada": "l"
+    },
+    {
+      "de": "D3",
+      "para": "16",
+      "tipo": "nao",
+      "rotulo": "Não"
+    },
+    {
+      "de": "16",
+      "para": "17"
+    },
+    {
+      "de": "17",
+      "para": "18"
+    },
+    {
+      "de": "18",
+      "para": "19"
+    },
+    {
+      "de": "19",
+      "para": "20"
+    },
+    {
+      "de": "20",
+      "para": "D4"
+    },
+    {
+      "de": "D4",
+      "para": "21",
+      "tipo": "sim",
+      "rotulo": "Sim"
+    },
+    {
+      "de": "D4",
+      "para": "F2",
+      "tipo": "nao",
+      "rotulo": "Não"
+    },
+    {
+      "de": "21",
+      "para": "F"
+    },
+    {
+      "de": "F",
+      "para": "22",
+      "tracejada": true,
+      "rotulo": "Reabrir"
+    },
+    {
+      "de": "26",
+      "para": "27"
+    },
+    {
+      "de": "27",
+      "para": "28"
+    },
+    {
+      "de": "28",
+      "para": "29"
+    },
+    {
+      "de": "29",
+      "para": "30"
+    }
+  ],
+  "tabelas": [
+    {
+      "titulo": "Quem faz o quê",
+      "colunas": [
+        "Área",
+        "Tipo",
+        "Passos"
+      ],
+      "linhas": [
+        [
+          "Analista de Pré Embarque",
+          "Interna",
+          "1, 2, 5, D3, D4, 21, 22, 23, 24"
+        ],
+        [
+          "PCM",
+          "Interna",
+          "1, 2"
+        ],
+        [
+          "Comex",
+          "Interna",
+          "3, 4, 6, D1, 7, 8, 10, 11, 12, 13, 14, 15, 16, 25, 26"
+        ],
+        [
+          "Analista do Pós-embarque",
+          "Interna",
+          "18, 19, 20, 27, 28, 29, 30"
+        ],
+        [
+          "Plataforma (passos automáticos)",
+          "Sistema",
+          "9, D2, 17"
+        ]
+      ]
+    },
+    {
+      "titulo": "Sistemas e canais",
+      "colunas": [
+        "Meio",
+        "Tipo",
+        "Passos"
+      ],
+      "linhas": [
+        [
+          "Plataforma",
+          "Sistema",
+          "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30"
+        ],
+        [
+          "Protheus (origem das planilhas)",
+          "Sistema",
+          "1, 3, 7"
+        ]
+      ]
+    },
+    {
+      "titulo": "Dias por etapa e total",
+      "nota": "Cenário padrão do End to End, contado da MRP concluída. A etapa 6 e os pagamentos não têm prazo no modelo.",
+      "colunas": [
+        "Etapa",
+        "Dias",
+        "Variação"
+      ],
+      "linhas": [
+        [
+          "1 · MRP e SC (T1)",
+          "8",
+          ""
+        ],
+        [
+          "2 · Emissão da PO (T2)",
+          "7",
+          ""
+        ],
+        [
+          "3 · Distribuição e embarque (T3)",
+          "30 ou 45",
+          "MTS 30; Não MTS 45"
+        ],
+        [
+          "4 · Transporte (T4)",
+          "55 ou 10",
+          "Marítimo 55; aéreo 10"
+        ],
+        [
+          "5 · Desembaraço e entrega (T5)",
+          "10",
+          ""
+        ],
+        [
+          "Total",
+          "65 a 125",
+          "MTS aéreo 65; MTS marítimo 110; Não MTS marítimo 125"
+        ]
+      ]
+    },
+    {
+      "titulo": "Regras de saldo",
+      "colunas": [
+        "Regra",
+        "Como a plataforma trata"
+      ],
+      "linhas": [
+        [
+          "Saldo do item",
+          "Quantidade pedida menos as alocações ativas. O saldo sem IP aparece como AGUARDANDO PRODUÇÃO."
+        ],
+        [
+          "PO dividida",
+          "Uma PO pode ter vários IPs (embarques parciais) e um IP pode atender várias POs."
+        ],
+        [
+          "Destino da linha da invoice",
+          "A PO citada na linha e o mesmo código de produto; nunca o saldo de outra PO."
+        ],
+        [
+          "Quantidade destinada",
+          "Pode diferir da invoice (menor, 0 ou maior até o saldo) só com confirmação e motivo por linha."
+        ],
+        [
+          "A PO manda",
+          "A invoice é conferida contra a PO e nunca altera o item dela; correção de PO vem do Protheus."
+        ],
+        [
+          "Confirmar a distribuição",
+          "Só habilita depois de baixar a invoice auditada das decisões atuais; a API confere de novo."
+        ],
+        [
+          "PO entregue",
+          "Sem saldo sem IP e com todos os IPs ENTREGUES; só então a PO é encerrada, manualmente."
+        ]
+      ]
+    }
+  ],
+  "atencao": [
+    "A SC reprovada não é registrada na plataforma: ela só entra depois de aprovada.",
+    "A PO é a referência: a invoice é conferida contra ela e nunca altera o item da PO.",
+    "A quantidade destinada nunca passa do saldo da PO; diferença em relação à invoice pede confirmação e motivo por linha.",
+    "O status do IP vem das datas (entrega, BL e chegada), nunca da invoice.",
+    "O saldo que não será embarcado fica em aberto na PO (aguardando produção); não há passo de baixa.",
+    "O encerramento da PO é manual, com motivo e auditoria. Cancelar ou excluir a PO exige não ter alocações ativas."
+  ],
+  "confirmar": [
+    "Em qual tela o Analista de Pré Embarque informa a conclusão da MRP (campo do item da PO).",
+    "Quem encerra a PO na prática e se há rotina de revisão.",
+    "Pagamento ao fornecedor, aprovações financeiras e remessa: quem, quando e em qual sistema (a plataforma não os registra).",
+    "Prazo de pagamento da invoice: condições e quem o confere.",
+    "Quando o Analista do Pós-embarque digita multa, armazenagem e demurrage (a base de despesas ainda não existe).",
+    "Quem informa o frete e a estimativa de impostos (assumido: Analista do Pós-embarque)."
+  ],
+  "fonte": "Fonte: telas e rotas da plataforma (Pré embarque, Pós embarque, Auditoria de invoice, Solicitações de Compra), modelo do End to End e docs/PLANO_INVOICE_DISTRIBUICAO_POS.md."
+};
+</script>
+<script src="assets/flow.pt-BR.js"></script>
+</body>
+</html>
