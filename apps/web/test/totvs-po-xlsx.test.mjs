@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { makeTotvsPoFile, totvsPoHeaders } from "./fixtures/totvs-po-fixture.mjs";
-import { parseTotvsPoXlsx } from "../lib/totvs-po-xlsx.ts";
+import { makeTotvsPoBrowseFile, makeTotvsPoFile, totvsPoBrowseHeaders, totvsPoHeaders } from "./fixtures/totvs-po-fixture.mjs";
+import { parseTotvsPoXlsx, totvsImporterResolved } from "../lib/totvs-po-xlsx.ts";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
 
 const parsePo = file => parseTotvsPoXlsx(file, ptBR);
@@ -51,4 +51,43 @@ test("marks derived prices that differ from a line total by more than one cent",
     { item: "0001", quantity: 3_000_000, total: 0.015 },
   ] }));
   assert.equal(result.rows[0].totalWithinTolerance, false);
+});
+
+test("reads the Protheus Browse export: title row, no CNPJ, Unidade, Vlr.Total, Centro Custo and Desc Fornec", async () => {
+  const result = await parsePo(await makeTotvsPoBrowseFile());
+  assert.deepEqual(result.header, {
+    number: "022822", importerCnpj: "", supplierCode: "EX000219",
+    supplierName: "NANJING HEXING GRID TECHNOLOGIES CO., LTD", scNumber: "014213",
+  });
+  assert.deepEqual(result.rows.map(row => [row.externalLineReference, row.productCode, row.orderedQuantity, row.unit,
+    row.unitPrice, row.spreadsheetLineTotal, row.costCenter, row.totalWithinTolerance]), [
+    ["0001", "5134001820", "177", "UN", "117.17", "20739.09", "1202027", true],
+    ["0002", "5901017704", "250", "UN", "243.7", "60925", "1202027", true],
+  ]);
+  assert.equal(result.spreadsheetTotal, "81664.09");
+});
+
+test("the Browse export without Centro Custo is refused and names the column; two POs are refused", async () => {
+  await assert.rejects(parsePo(await makeTotvsPoBrowseFile({
+    columnHeaders: totvsPoBrowseHeaders.filter(header => header !== "Centro Custo") })), /Centro Custo/);
+  await assert.rejects(parsePo(await makeTotvsPoBrowseFile({ rows: [
+    { poNumber: "022822" }, { item: "0002", poNumber: "022823" },
+  ] })), /mais de um valor/i);
+});
+
+test("the Browse export row with an empty cost center is refused", async () => {
+  await assert.rejects(parsePo(await makeTotvsPoBrowseFile({ rows: [{ item: "0001", costCenter: "" }] })), /CC.*vazio/i);
+});
+
+test("the standard layout still requires the CNPJ column", async () => {
+  await assert.rejects(parsePo(await makeTotvsPoFile({
+    columnHeaders: totvsPoHeaders.filter(header => header !== "CNPJ/CPF") })), /CNPJ/);
+});
+
+test("without a CNPJ in the sheet the importer chosen on screen is enough; with one only a match counts", () => {
+  assert.equal(totvsImporterResolved("", [], "ELETRA MATRIZ"), true);
+  assert.equal(totvsImporterResolved("", [], ""), false);
+  assert.equal(totvsImporterResolved("12115480000115", ["ELETRA MATRIZ"], "ELETRA MATRIZ"), true);
+  assert.equal(totvsImporterResolved("12115480000115", ["ELETRA MATRIZ"], "OUTRA"), false);
+  assert.equal(totvsImporterResolved("12115480000115", [], "ELETRA MATRIZ"), false);
 });

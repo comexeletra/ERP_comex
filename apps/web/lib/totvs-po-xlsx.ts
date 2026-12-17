@@ -36,11 +36,40 @@ const decimalScale = 100_000_000n;
 const lineTolerance = 1_000_000n;
 const rowHeaders = ["item", "produto", "descricao", "um", "quantidade", "valor total"] as const;
 const requiredHeaders = [...rowHeaders, "cc", "pc ae", "cnpj cpf", "codigo", "razao social", "nro sc"] as const;
-const headerLabels: Record<(typeof requiredHeaders)[number], string> = {
-  item: "Item", produto: "Produto", descricao: "Descrição", um: "UM", quantidade: "Quantidade",
-  "valor total": "Valor Total", cc: "CC", "pc ae": "PC / AE", "cnpj cpf": "CNPJ/CPF",
-  codigo: "Codigo", "razao social": "Razao Social", "nro sc": "Nro.SC",
+type HeaderKey = (typeof requiredHeaders)[number];
+
+/**
+ * The two TOTVS exports the screen reads. Both are read through the same keys; `headers` is the normalized header
+ * of each key in that layout (null: the layout does not have it). The Browse export ("Listagem do Browse", a title
+ * row above the headers) has no importer CNPJ: the person chooses the importer on screen.
+ */
+type Layout = { headers: Record<HeaderKey, string | null>; labels: Record<HeaderKey, string> };
+const standardLayout: Layout = {
+  headers: { item: "item", produto: "produto", descricao: "descricao", um: "um", quantidade: "quantidade",
+    "valor total": "valor total", cc: "cc", "pc ae": "pc ae", "cnpj cpf": "cnpj cpf", codigo: "codigo",
+    "razao social": "razao social", "nro sc": "nro sc" },
+  labels: { item: "Item", produto: "Produto", descricao: "Descrição", um: "UM", quantidade: "Quantidade",
+    "valor total": "Valor Total", cc: "CC", "pc ae": "PC / AE", "cnpj cpf": "CNPJ/CPF",
+    codigo: "Codigo", "razao social": "Razao Social", "nro sc": "Nro.SC" },
 };
+const browseLayout: Layout = {
+  headers: { item: "item", produto: "produto", descricao: "descricao", um: "unidade", quantidade: "quantidade",
+    "valor total": "vlr total", cc: "centro custo", "pc ae": "numero", "cnpj cpf": null, codigo: "fornecedor",
+    "razao social": "desc fornec", "nro sc": "numero da sc" },
+  labels: { item: "Item", produto: "Produto", descricao: "Descricao", um: "Unidade", quantidade: "Quantidade",
+    "valor total": "Vlr.Total", cc: "Centro Custo", "pc ae": "Numero", "cnpj cpf": "CNPJ/CPF",
+    codigo: "Fornecedor", "razao social": "Desc Fornec", "nro sc": "Numero da SC" },
+};
+const layouts: readonly Layout[] = [standardLayout, browseLayout];
+
+/**
+ * Whether the importer of the screen is the one of the sheet: with a CNPJ in the sheet only an importer that matches
+ * it counts; without one (Browse export) the importer the person chose is enough.
+ */
+export function totvsImporterResolved(importerCnpj: string, matches: readonly string[], importer: string): boolean {
+  if (!importer) return false;
+  return importerCnpj ? matches.includes(importer) : true;
+}
 
 function normalizeHeader(value: string): string {
   return value.normalize("NFD").replace(/[\u0300-\u036f]/gu, "")
@@ -133,7 +162,7 @@ function deriveUnitPrice(total: bigint, quantity: bigint): bigint {
   return quotient + (remainder * 2n >= quantity ? 1n : 0n);
 }
 
-function findHeaderColumns(worksheet: Worksheet): { rowNumber: number; columns: Map<string, number> } | null {
+function findHeaderColumns(worksheet: Worksheet, layout: Layout): { rowNumber: number; columns: Map<string, number> } | null {
   const maxHeaderRow = Math.min(worksheet.rowCount, 25);
   for (let rowNumber = 1; rowNumber <= maxHeaderRow; rowNumber += 1) {
     const columns = new Map<string, number>();
@@ -141,13 +170,13 @@ function findHeaderColumns(worksheet: Worksheet): { rowNumber: number; columns: 
       const header = normalizeHeader(textCell(cell));
       if (header && !columns.has(header)) columns.set(header, columnNumber);
     });
-    if (rowHeaders.every(header => columns.has(header))) return { rowNumber, columns };
+    if (rowHeaders.every(header => columns.has(layout.headers[header]!))) return { rowNumber, columns };
   }
   return null;
 }
 
-function rowIsBlank(worksheet: Worksheet, rowNumber: number, columns: Map<string, number>): boolean {
-  return rowHeaders.every(header => !textCell(worksheet.getRow(rowNumber).getCell(columns.get(header)!)));
+function rowIsBlank(worksheet: Worksheet, rowNumber: number, columns: Map<string, number>, layout: Layout): boolean {
+  return rowHeaders.every(header => !textCell(worksheet.getRow(rowNumber).getCell(columns.get(layout.headers[header]!)!)));
 }
 
 function singleHeaderValue(worksheet: Worksheet, rows: readonly number[], column: number,
@@ -189,39 +218,41 @@ export async function parseTotvsPoXlsx(file: File, m: Messages): Promise<TotvsPo
     throw new Error(t.unreadable);
   }
 
-  const candidates = workbook.worksheets.map(worksheet => ({ worksheet, header: findHeaderColumns(worksheet) }))
-    .filter(candidate => candidate.header !== null);
-  const found = candidates.find(candidate => requiredHeaders.every(header => candidate.header!.columns.has(header)))
-    ?? candidates[0];
+  const candidates = workbook.worksheets.flatMap(worksheet => layouts.map(layout => ({ worksheet, layout,
+    header: findHeaderColumns(worksheet, layout) }))).filter(candidate => candidate.header !== null);
+  const requiredOf = (layout: Layout) => requiredHeaders.filter(name => layout.headers[name] !== null);
+  const found = candidates.find(candidate => requiredOf(candidate.layout)
+    .every(name => candidate.header!.columns.has(candidate.layout.headers[name]!))) ?? candidates[0];
   if (!found?.header) {
     throw new Error(t.itemColumnsMissing);
   }
 
-  const { worksheet, header } = found;
-  const missing = requiredHeaders.filter(name => !header.columns.has(name));
+  const { worksheet, header, layout } = found;
+  const missing = requiredOf(layout).filter(name => !header.columns.has(layout.headers[name]!));
   if (missing.length) {
-    const names = missing.map(name => headerLabels[name]).join(", ");
+    const names = missing.map(name => layout.labels[name]).join(", ");
     throw new Error(t.layoutIncomplete(names));
   }
 
   const dataRows: number[] = [];
   for (let rowNumber = header.rowNumber + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
-    if (!rowIsBlank(worksheet, rowNumber, header.columns)) dataRows.push(rowNumber);
+    if (!rowIsBlank(worksheet, rowNumber, header.columns, layout)) dataRows.push(rowNumber);
   }
   if (dataRows.length > maxProductRows) {
     throw new Error(t.tooManyRows(maxProductRows));
   }
   if (!dataRows.length) throw new Error(t.noProducts);
 
-  const column = (name: (typeof requiredHeaders)[number]) => header.columns.get(name)!;
+  const column = (name: HeaderKey) => header.columns.get(layout.headers[name]!)!;
+  const hasCnpj = layout.headers["cnpj cpf"] !== null;
   const headerValues = {
     number: singleHeaderValue(worksheet, dataRows, column("pc ae"), "PC / AE", m),
-    importerCnpj: normalizeCnpj(singleHeaderValue(worksheet, dataRows, column("cnpj cpf"), "CNPJ/CPF", m)),
+    importerCnpj: hasCnpj ? normalizeCnpj(singleHeaderValue(worksheet, dataRows, column("cnpj cpf"), "CNPJ/CPF", m)) : "",
     supplierCode: singleHeaderValue(worksheet, dataRows, column("codigo"), "Codigo", m),
     supplierName: singleHeaderValue(worksheet, dataRows, column("razao social"), "Razao Social", m),
     scNumber: singleHeaderValue(worksheet, dataRows, column("nro sc"), "Nro.SC", m, false),
   };
-  if (!/^\d{14}$/u.test(headerValues.importerCnpj)) {
+  if (hasCnpj && !/^\d{14}$/u.test(headerValues.importerCnpj)) {
     throw new Error(t.cnpjDigits);
   }
 

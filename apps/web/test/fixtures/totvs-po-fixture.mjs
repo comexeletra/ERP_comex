@@ -40,3 +40,45 @@ export async function makeTotvsPoFile({ rows = defaultRows, columnHeaders = head
 }
 
 export { headers as totvsPoHeaders };
+
+// The "Listagem do Browse" export of the Protheus: a merged title in row 1, the headers in row 2 and no importer CNPJ.
+const browseHeaders = ["Filial", "Numero", "Data Emissao", "Fornecedor", "Tipo", "Item", "Produto", "Descricao", "Unidade",
+  "Segunda UM", "Quantidade", "Prc Unitario", "Vlr.Total", "Centro Custo", "Atividade", "Projeto", "Dt. Entrega",
+  "Observacoes", "Numero da SC", "Qtd.Entregue", "Desc Fornec", "Incoterm"];
+
+const browseRows = [
+  { item: "0001", productCode: "5134001820", quantity: 177, total: 20739.09 },
+  { item: "0002", productCode: "5901017704", quantity: 250, total: 60925 },
+];
+
+export async function makeTotvsPoBrowseFile({ rows = browseRows, columnHeaders = browseHeaders } = {}) {
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet("Listagem do Browse");
+  worksheet.addRow(["Listagem do Browse"]);
+  worksheet.mergeCells(1, 1, 1, columnHeaders.length);
+  worksheet.addRow(columnHeaders);
+  for (const entry of rows) {
+    const values = {
+      Filial: "010101-ELETRA ENERGY SOLUTIONS - MATRIZ",
+      Numero: entry.poNumber ?? "022822",
+      "Data Emissao": new Date(Date.UTC(2026, 1, 10)),
+      Fornecedor: entry.supplierCode ?? "EX000219",
+      Tipo: 1,
+      Item: entry.item ?? "0001",
+      Produto: entry.productCode ?? "SYNTHETIC-001",
+      Descricao: entry.description ?? "Produto de teste sintético",
+      Unidade: entry.unit ?? "UN",
+      Quantidade: entry.quantity ?? 1,
+      "Prc Unitario": entry.unitPrice ?? 0,
+      "Vlr.Total": entry.total ?? 0,
+      "Centro Custo": entry.costCenter ?? "1202027",
+      "Dt. Entrega": new Date(Date.UTC(2026, 3, 25)),
+      "Numero da SC": entry.scNumber ?? "014213",
+      "Desc Fornec": entry.supplierName ?? "NANJING HEXING GRID TECHNOLOGIES CO., LTD",
+    };
+    worksheet.addRow(columnHeaders.map(header => values[header] ?? null));
+  }
+  return new File([Buffer.from(await workbook.xlsx.writeBuffer())], "PO-browse-synthetic.xlsx");
+}
+
+export { browseHeaders as totvsPoBrowseHeaders };

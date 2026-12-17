@@ -18,7 +18,7 @@ import {
 } from "./OperationalOptionSelect";
 import PurchaseOrderCalculatedFields from "./PurchaseOrderCalculatedFields";
 import { loadPurchaseRequests, purchaseRequestOperationalFields, PurchaseRequestChoice, PurchaseRequestSelect } from "./PurchaseRequestSelect";
-import { parseTotvsPoXlsx, TotvsPoProductRow } from "../lib/totvs-po-xlsx";
+import { parseTotvsPoXlsx, totvsImporterResolved as totvsImporterResolvedBySheet, TotvsPoProductRow } from "../lib/totvs-po-xlsx";
 import { formatNumber } from "../lib/format-number";
 import { estimatedProductTotal, productPriceReferenceForCurrency } from "../lib/product-price-reference";
 import { formatUsDate } from "../lib/date-format";
@@ -373,7 +373,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   const totvsSupplierOption = suppliers.find(item => normalizeLookup(item.code) === normalizeLookup(totvsHeader?.supplierCode));
   const totvsSupplierNameDiverges = Boolean(totvsHeader && totvsSupplierOption
     && normalizeLookup(totvsSupplierOption.name) !== normalizeLookup(totvsHeader.supplierName));
-  const totvsImporterResolved = Boolean(importer && totvsImporterMatches.includes(importer));
+  const totvsImporterResolved = totvsImporterResolvedBySheet(totvsHeader?.importerCnpj ?? "", totvsImporterMatches, importer);
   const totvsMissingProducts = !catalogLoading ? totvsRows.filter(row => !products.some(product =>
     normalizeLookup(product.code) === normalizeLookup(row.productCode) && product.status === "ACTIVE")) : [];
   const unitValues = new Set(options.filter(option => option.entity === "unit_of_measure").map(option => normalizeLookup(option.value)));
@@ -923,6 +923,11 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
               value={importer} onChange={value => {
               setPoPreflight(null); setConfirmDuplicateNumber(false); setDuplicateNumberJustification("");
               setImporter(value); selectPurchaseRequest("");
+              if (totvsHeader && !totvsHeader.importerCnpj) {
+                const classification = classifyTotvsPurchaseRequest({ importer: value, scNumber: totvsHeader.scNumber,
+                  supplierCode: totvsHeader.supplierCode, purchaseRequests });
+                if (classification.kind === "match") selectPurchaseRequest(classification.request.id);
+              }
             }} options={(totvsHeader && totvsImporterMatches.length > 1 ? totvsImporterMatches : importers)
               .map(value => ({ value, label: t.importerOption(importerNames[value] ?? value, importerCnpjs[value] ?? "") }))} />
               {purchaseRequestId ? <small className="po-field-hint">{t.importerFromSc}</small> : null}</label>
@@ -964,7 +969,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
               <div className="notice" role="status">
                 <p>{t.validProducts(totvsFileName, totvsRows.length)}</p>
                 <p>{t.sheetSummary(totvsHeader?.number || "—", totvsHeader?.importerCnpj || "—", importer || t.selectMatch)}</p>
-                {totvsImporterMatches.length === 0 && <p role="alert">{t.cnpjNoImporter}</p>}
+                {totvsImporterMatches.length === 0 && <p role="alert">{totvsHeader?.importerCnpj ? t.cnpjNoImporter : t.cnpjAbsent}</p>}
                 {totvsImporterMatches.length > 1 && <p role="alert">{t.cnpjMultipleAbove}</p>}
                 {totvsHeader && <p>{t.sheetSupplier(totvsHeader.supplierCode, totvsHeader.supplierName)}
                   {totvsSupplierOption ? t.catalogSupplier(totvsSupplierOption.name) : importer ? t.supplierNotInCatalog : ""}</p>}
