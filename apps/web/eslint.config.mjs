@@ -10,5 +10,6 @@ export default defineConfig([
     // visible while allowing the lint gate to catch new blocking violations.
     rules: { "react-hooks/set-state-in-effect": "warn" },
   },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  // public/fluxos/assets holds the static engine of the flowchart skill, served as is and not part of the app.
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "public/fluxos/**"]),
 ]);

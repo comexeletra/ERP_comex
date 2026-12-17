@@ -1745,7 +1745,7 @@ export const ptBR = {
     title: "Fluxograma do ciclo da PO e do IP",
     lead: "Da MRP à entrega: o que é registrado na plataforma em cada etapa, com o controle de saldo da PO e das invoices.",
     download: "Baixar PDF",
-    frameTitle: "Fluxograma do ciclo da PO e do IP",
+    frameLabel: "Fluxograma do ciclo da PO e do IP",
   },
   legacyQueue: {
     forbidden: "Seu acesso não permite consultar esta fila.",

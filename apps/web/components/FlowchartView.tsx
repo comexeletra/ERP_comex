@@ -13,6 +13,6 @@ export default function FlowchartView() {
     <PageHeader title={t.title} actions={<a className="button secondary" href={files.pdf} download>{t.download}</a>}>
       <p>{t.lead}</p>
     </PageHeader>
-    <iframe className="flowchart-frame" src={files.html} title={t.frameTitle} />
+    <iframe className="flowchart-frame" src={files.html} aria-label={t.frameLabel} />
   </main>;
 }

@@ -1742,7 +1742,7 @@ export const zhCN: Messages = {
     title: "PO 与 IP 生命周期流程图",
     lead: "从 MRP 到交付：每个阶段在平台中登记的内容，以及 PO 和发票的余量控制。",
     download: "下载 PDF",
-    frameTitle: "PO 与 IP 生命周期流程图",
+    frameLabel: "PO 与 IP 生命周期流程图",
   },
   legacyQueue: {
     forbidden: "您的权限不允许查看此队列。",

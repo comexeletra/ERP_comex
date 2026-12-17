@@ -1742,7 +1742,7 @@ export const en: Messages = {
     title: "PO and IP lifecycle flowchart",
     lead: "From the MRP to the delivery: what is recorded on the platform at each stage, with the balance control of the PO and the invoices.",
     download: "Download PDF",
-    frameTitle: "PO and IP lifecycle flowchart",
+    frameLabel: "PO and IP lifecycle flowchart",
   },
   legacyQueue: {
     forbidden: "Your access does not allow viewing this queue.",

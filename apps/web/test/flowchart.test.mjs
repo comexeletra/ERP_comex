@@ -158,7 +158,7 @@ test("/fluxos shows the flow of the active language in a frame, with the PDF of 
     "app/layout.tsx", "app/styles/features/flowchart.css"].map(source));
   assert.match(page, /<FlowchartView \/>/u);
   assert.match(view, /flowchartFiles\(locale\)/u);
-  assert.match(view, /<iframe className="flowchart-frame" src=\{files\.html\} title=\{t\.frameTitle\} \/>/u);
+  assert.match(view, /<iframe className="flowchart-frame" src=\{files\.html\} aria-label=\{t\.frameLabel\} \/>/u);
   assert.match(view, /<a className="button secondary" href=\{files\.pdf\} download>\{t\.download\}<\/a>/u);
   assert.match(layout, /import "\.\/styles\/features\/flowchart\.css";/u);
   assert.match(styles, /\.flowchart-frame \{/u);
