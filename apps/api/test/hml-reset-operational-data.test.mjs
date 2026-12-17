@@ -14,10 +14,18 @@ test("the reset opens inside a transaction guarded by the HML database name", ()
   assert.ok(sql.indexOf("current_database()") < sql.indexOf("DELETE FROM"));
 });
 
-test("it deletes exactly the tables, in the order, that the Follow Up reload wipes", () => {
-  const expected = deletes(loader);
-  assert.equal(expected.length, 14);
+test("it deletes exactly the tables, in the order, that the Follow Up reload wipes for POs, IPs and SCs", () => {
+  const wipeBlock = loader.slice(loader.indexOf('WIPE_SIMULATION = """'), loader.indexOf('REPLACE_PREVIOUS_LOAD = """'));
+  const expected = deletes(wipeBlock);
+  assert.equal(expected.length, 11);
   assert.deepEqual(deletes(renderResetSql({ commit: false })), expected);
+});
+
+test("the quality pendencies, reviews and the source rows they point to are kept (user decision, 2026-12-17)", () => {
+  const sql = renderResetSql({ commit: true });
+  for (const table of ["migration.data_issue", "migration.quality_review", "migration.quality_rule_waiver", "migration.source_row"]) {
+    assert.ok(!sql.includes(`DELETE FROM ${table}`), table);
+  }
 });
 
 test("triggers are off only while deleting and back to origin before the end", () => {
@@ -26,12 +34,6 @@ test("triggers are off only while deleting and back to origin before the end", (
   const origin = sql.indexOf("session_replication_role = origin");
   assert.ok(replica > -1 && origin > replica);
   assert.ok(replica < sql.indexOf("DELETE FROM") && sql.lastIndexOf("DELETE FROM") < origin);
-});
-
-test("source rows are only deleted after the alias guard", () => {
-  const sql = renderResetSql({ commit: false });
-  assert.match(sql, /catalog\.entry_alias WHERE source_row_id IS NOT NULL/);
-  assert.ok(sql.indexOf("catalog.entry_alias") < sql.indexOf("DELETE FROM migration.source_row"));
 });
 
 test("it fails if a PO, IP or SC is left after the deletes", () => {

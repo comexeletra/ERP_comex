@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // Writes the SQL that empties the operational data of the HML database (SCs, POs, items, IPs,
-// allocations, documents, costs and the source rows of the previous load) and keeps the catalog,
-// users, reference loads and the batch history. It does not connect to the database: run the file
+// allocations, documents and costs) and keeps the catalog, users, reference loads, the batch history,
+// the source rows of the load and the quality pendencies, reviews and waivers (user decision,
+// 2026-12-17: the quality work is not redone). It does not connect to the database: run the file
 // with psql on the VPS. Without --commit the transaction ends in ROLLBACK (rehearsal).
 //
 //   node reset-hml-operational-data.mjs [--commit]      # writes reset-hml-operational-data.sql
 //
-// The deletes are the ones of `import-follow-up-workbook.py --wipe-simulation --replace-previous-load`
-// (test/hml-reset-operational-data.test.mjs compares both lists).
+// The deletes are the ones of `import-follow-up-workbook.py --wipe-simulation`, without the
+// `--replace-previous-load` part (test/hml-reset-operational-data.test.mjs compares the lists).
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,8 +29,6 @@ const OPERATIONAL_TABLES = [
   "procurement.purchase_request",
 ];
 
-const SOURCE_ROW_TABLES = ["migration.quality_review", "migration.data_issue", "migration.source_row"];
-
 const remove = tables => tables.map(table => `DELETE FROM ${table};`).join("\n");
 
 export function renderResetSql({ commit }) {
@@ -44,13 +43,6 @@ BEGIN
 END $guard$;
 SET LOCAL session_replication_role = replica;
 ${remove(OPERATIONAL_TABLES)}
-DO $aliases$
-BEGIN
-  IF EXISTS (SELECT 1 FROM catalog.entry_alias WHERE source_row_id IS NOT NULL) THEN
-    RAISE EXCEPTION 'catalog.entry_alias points to source rows of a previous load';
-  END IF;
-END $aliases$;
-${remove(SOURCE_ROW_TABLES)}
 SET LOCAL session_replication_role = origin;
 DO $empty$
 BEGIN

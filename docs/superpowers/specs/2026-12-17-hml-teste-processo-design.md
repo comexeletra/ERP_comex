@@ -7,7 +7,7 @@ Deixar o banco de homologação (`erp_po_totvs_hml`) sem dados operacionais, par
 ## Requisitos
 
 1. Backup completo do HML, com conferência por restauração (padrão de `deploy/hostinger/backup-erp-db.sh`, apontado para o HML). É o plano de volta.
-2. Apagar só os dados operacionais, na mesma lista que `import-follow-up-workbook.py --wipe-simulation --replace-previous-load` já apaga (SCs, POs, itens, IPs, alocações, documentos, custos, observações de linha e preço, linhas de origem, pendências e revisões), mais T0 e estimativas de desembaraço. Mantém cadastros (produtos, fornecedores, NCM, alíquotas, ICMS), usuários, papéis e cargas de referência.
+2. Apagar só os dados operacionais, na mesma lista que `import-follow-up-workbook.py --wipe-simulation` já apaga (SCs, POs, itens, IPs, alocações, documentos, custos, observações de linha e preço), o que leva junto T0 e estimativas de desembaraço. Mantém cadastros (produtos, fornecedores, NCM, alíquotas, ICMS), usuários, papéis, cargas de referência e, por decisão do usuário (2026-12-17, para não refazer a qualidade), as linhas de origem da carga (`migration.source_row`), as pendências de qualidade (`migration.data_issue`, 44 abertas, nenhuma revisada), as revisões (`quality_review`) e as isenções (`quality_rule_waiver`). Sem a parte `--replace-previous-load`.
 3. Manter o backup restaurado num banco separado, só leitura, para consulta do estado anterior.
 4. Um script de "foto" que, depois de cada etapa, grave contagens e registros-chave num relatório datado, para comparar antes e depois, etapa por etapa.
 5. Um roteiro de teste T0–T5: tela, quem faz, o que preencher e o que conferir em cada etapa.

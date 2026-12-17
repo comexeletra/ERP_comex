@@ -66,11 +66,10 @@
 
 - [ ] **Step 1: Write the failing tests:**
   - o SQL abre com `\set ON_ERROR_STOP on`, `BEGIN;` e um `DO` que levanta exceção se `current_database() <> 'erp_po_totvs_hml'`;
-  - a sequência de `DELETE FROM` é idêntica (mesmas 11 + 3 tabelas, mesma ordem) à do carregador: o teste lê o `.py` e extrai as linhas `DELETE FROM`; divergência falha;
+  - a sequência de `DELETE FROM` é idêntica (as mesmas 11 tabelas, na mesma ordem) à do bloco `WIPE_SIMULATION` do carregador (o teste lê o `.py`); `migration.source_row`, `data_issue`, `quality_review` e `quality_rule_waiver` nunca são apagadas (decisão do usuário, 2026-12-17: não refazer a qualidade);
   - `session_replication_role = replica` é ligado e volta a `origin` antes do fim;
   - termina em `ROLLBACK;` sem `commit` e em `COMMIT;` com `commit: true`;
   - nunca contém a string `erp_po_totvs_test`;
-  - o `DO` de `catalog.entry_alias.source_row_id` do carregador está presente (não apagar linhas de origem referenciadas);
   - após os `DELETE`, um `DO` confere 0 linhas em `procurement.purchase_order`, `imports.import_process`, `procurement.purchase_request` e levanta exceção se sobrar.
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement** `renderResetSql`. Cadastros, usuários, cargas de referência e `migration.import_batch` não são tocados. `jobs.export_job`, auditoria e outbox ficam (histórico); decidir na Tarefa 4, com a foto, se exportações antigas atrapalham e, só então, acrescentar ao spec.
