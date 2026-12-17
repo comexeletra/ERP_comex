@@ -47,6 +47,7 @@ export const zhCN: Messages = {
     groups: { operation: "运营", management: "管理", support: "支持" },
     items: {
       onboarding: "入门指南",
+      flowchart: "流程图",
       preShipment: "装运前 · PO",
       productPortfolio: "按产品查看订单",
       postShipment: "装运后 · IP",
@@ -1736,6 +1737,12 @@ export const zhCN: Messages = {
     activate: "启用",
     resetAria: (name: string) => `重置 ${name} 的密码`,
     reset: "重置密码",
+  },
+  flowchart: {
+    title: "PO 与 IP 生命周期流程图",
+    lead: "从 MRP 到交付：每个阶段在平台中登记的内容，以及 PO 和发票的余量控制。",
+    download: "下载 PDF",
+    frameTitle: "PO 与 IP 生命周期流程图",
   },
   legacyQueue: {
     forbidden: "您的权限不允许查看此队列。",

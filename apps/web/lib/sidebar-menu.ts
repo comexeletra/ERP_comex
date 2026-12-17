@@ -1,7 +1,7 @@
 import type { Messages } from "./i18n/pt-BR";
 
 export type SidebarIconName = "guide" | "orders" | "ship" | "reports" | "portfolio" | "followUp" | "catalog"
-  | "sc" | "noIp" | "noPo" | "quality" | "audit" | "sourceAudit" | "users" | "events";
+  | "sc" | "noIp" | "noPo" | "quality" | "audit" | "sourceAudit" | "users" | "events" | "flow";
 
 export type SidebarItem = {
   label: keyof Messages["sidebar"]["items"]; href: string; icon: SidebarIconName; match?: string[]; exclude?: string[]; exact?: boolean;
@@ -23,6 +23,7 @@ export const homeHref = "/reports/pre";
 const startItems: SidebarItem[] = [
   { label: "indicators", href: "/reports/pre", icon: "reports", match: ["/reports"] },
   { label: "onboarding", href: "/onboarding", icon: "guide" },
+  { label: "flowchart", href: "/fluxos", icon: "flow" },
 ];
 
 // Same order as the work: portfolio of POs, product lines, IPs, Follow Up, invoice. End to End is a tab of Indicadores.

@@ -10,6 +10,7 @@ import "./styles/features/follow-up.css";
 import "./styles/features/analysis.css";
 import "./styles/features/e2e.css";
 import "./styles/features/onboarding.css";
+import "./styles/features/flowchart.css";
 import AuthGate from "../components/AuthGate";
 import I18nProvider from "../components/I18nProvider";
 import TableDragScroll from "../components/TableDragScroll";

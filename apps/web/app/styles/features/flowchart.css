@@ -1,0 +1,5 @@
+/* Flowchart page (/fluxos): the page of the flow is a standalone document with its own white background and identity. */
+.flowchart-frame {
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  display: block; height: 78vh; min-height: 480px; width: 100%;
+}

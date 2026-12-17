@@ -47,6 +47,7 @@ export const en: Messages = {
     groups: { operation: "Operations", management: "Management", support: "Support" },
     items: {
       onboarding: "Getting started",
+      flowchart: "Flowchart",
       preShipment: "Pre-shipment · POs",
       productPortfolio: "Portfolio by product",
       postShipment: "Post-shipment · IPs",
@@ -1736,6 +1737,12 @@ export const en: Messages = {
     activate: "Activate",
     resetAria: (name: string) => `Reset password of ${name}`,
     reset: "Reset password",
+  },
+  flowchart: {
+    title: "PO and IP lifecycle flowchart",
+    lead: "From the MRP to the delivery: what is recorded on the platform at each stage, with the balance control of the PO and the invoices.",
+    download: "Download PDF",
+    frameTitle: "PO and IP lifecycle flowchart",
   },
   legacyQueue: {
     forbidden: "Your access does not allow viewing this queue.",

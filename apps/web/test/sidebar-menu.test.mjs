@@ -22,7 +22,7 @@ test("the platform opens on Indicadores, and the brand and the login lead there"
 
 test("the menu starts with Indicadores and the guide, then the operation in process order, Cadastros and Apoio", () => {
   assert.deepEqual(keys(visibleSidebarGroups(regular)), [
-    ["start", ["indicators", "onboarding"]],
+    ["start", ["indicators", "onboarding", "flowchart"]],
     ["operation", ["preShipment", "productPortfolio", "postShipment", "followUp", "invoiceAudit"]],
     ["management", ["catalog"]],
     ["support", ["dataQuality", "sourceAudit", "linesWithoutIp", "linesWithoutPo"]],
@@ -31,7 +31,7 @@ test("the menu starts with Indicadores and the guide, then the operation in proc
 
 test("Indicadores opens the report pages, and the guide stays one click from the top", () => {
   const [start] = visibleSidebarGroups(regular);
-  assert.deepEqual(start.items.map(item => [item.label, item.href]), [["indicators", "/reports/pre"], ["onboarding", "/onboarding"]]);
+  assert.deepEqual(start.items.map(item => [item.label, item.href]), [["indicators", "/reports/pre"], ["onboarding", "/onboarding"], ["flowchart", "/fluxos"]]);
   assert.deepEqual(start.items[0].match, ["/reports"]);
 });
 
