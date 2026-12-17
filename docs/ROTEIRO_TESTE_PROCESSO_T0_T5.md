@@ -56,6 +56,7 @@ Dados do IP: modal SEA, FOB, porto NGB → PEC, forwarder SAVINO DEL BENE, despa
 - **Quem:** PCM.
 - **Preencher:** SC 014213, solicitante PCM - RUDINIK, "Data de aprovação da SC" 2026-02-05.
 - **Conferir:** a aprovação fecha o T1; a SC aparece ligada à PO depois do T2 e passa o fornecedor (HEXING) para a PO.
+- Observação: a listagem de SC do Protheus (`mata110.xlsx`) mostra necessidade 2026-04-25, enquanto o histórico dos itens da PO tem 2026-05-01. Anote qual valor a tela mostra no T0; a leitura dessa listagem de SC pela plataforma não existe (fica como outra tarefa).
 - **Foto:** `hml-test-snapshot.mjs take t1`
 - Esperado × obtido: ______
 
@@ -63,7 +64,7 @@ Dados do IP: modal SEA, FOB, porto NGB → PEC, forwarder SAVINO DEL BENE, despa
 
 - **Tela:** Carteira de POs → "Cadastrar PO" (`/purchase-orders/new`).
 - **Quem:** Comex.
-- **Preencher:** PO 022822 ligada à SC 014213, tipo de demanda **Não MTS**, analista GABRIELA, as duas linhas do gabarito, "Data de aprovação da PO" 2026-02-12 e "Data de envio da PO" 2026-02-10.
+- **Preencher:** suba a planilha da PO (`022822 esse.xlsx`, export "Listagem do Browse" do Protheus; o upload mostra "(Listagem Browser)" na ajuda). Ela não traz CNPJ: escolha a importadora na tela; a SC 014213, achada para essa importadora, é ligada na hora (se ainda não existir, a tela oferece criá-la). O arquivo já traz as duas linhas, o fornecedor EX000219 e o centro de custo 1202027. Depois informe o tipo de demanda **Não MTS**, o analista GABRIELA, "Data de aprovação da PO" 2026-02-12 e "Data de envio da PO" 2026-02-10.
 - **Conferir:** a PO aparece ativa na carteira com 2 itens e saldo 177 e 250; o fornecedor vem da SC; o T2 fecha com a data de envio.
 - **Foto:** `hml-test-snapshot.mjs take t2`
 - Esperado × obtido: ______
