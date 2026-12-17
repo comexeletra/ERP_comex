@@ -16,6 +16,7 @@ Uma seção da plataforma (`/fluxos`) que explica, em um único fluxograma no pa
 8. O pagamento entra como faixa paralela, só com o que a plataforma registra hoje. O que ela não registra vai para "A confirmar".
 9. Saldo da PO que não será embarcado fica em aberto (decisão de 2026-12-17); não há passo de baixa do saldo.
 10. Multa, armazenagem e demurrage são digitados no IP pelo Analista do Pós-embarque.
+11. O início do fluxo (conclusão do MRP) é do Analista de Pré Embarque.
 
 ## Regras de saldo que o fluxo precisa mostrar
 
@@ -34,7 +35,7 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
 
 1. **Rota `/fluxos`** com `PageHeader` (sem link "voltar"), item no menu lateral junto de "Primeiros passos", visível a todos os papéis. A página mostra o iframe da versão do idioma ativo e um botão para baixar o PDF do mesmo idioma. Textos da página (título, descrição, botão, nome no menu, título do iframe) nos três dicionários.
 2. **Conteúdo do fluxo.** Início: "MRP concluído" (T1 do modelo, "MRP e SC"). A numeração final sai da skill, em sequência, sem número nas decisões. A lista abaixo é o conteúdo mínimo; cada passo é conferido na tela ou na rota antes de entrar no desenho.
-   - **1 · MRP e SC (T1, azul):** PCM registra a SC na plataforma (importar a listagem do Protheus `mata110.xlsx`, ou cadastrar; SC já existente é pulada) e informa a data de aprovação da SC e o recebimento do plano comercial; a conclusão do MRP fica na data do item da PO.
+   - **1 · MRP e SC (T1, azul):** PCM registra a SC na plataforma (importar a listagem do Protheus `mata110.xlsx`, ou cadastrar; SC já existente é pulada) e informa a data de aprovação da SC e o recebimento do plano comercial; o início do fluxo é do Analista de Pré Embarque, que informa a conclusão do MRP na data do item da PO.
    - **2 · Emissão da PO (T2, verde):** Comex cadastra a PO pela planilha "Listagem do Browse" do Protheus (a plataforma valida produto, unidade, NCM e centro de custo, liga a SC e traz o fornecedor dela); informa tipo de demanda (MTS ou Não MTS), analista, data de aprovação e data de envio da PO (fecha o T2). Decisão "PO difere do Protheus?": Sim, atualizar pela planilha TOTVS depois de "Conferir diferenças" (só descrição, quantidade, preço e moeda).
    - **3 · Distribuição e embarque (T3, âmbar), repetida a cada embarque da PO:**
      1. Comex cria o IP pela invoice (arquivo INV e PKL) e escolhe a importadora; o IP é marcado como AGUARDANDO EMBARQUE.
@@ -51,7 +52,7 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
    - **6 · Saldo e ciclo de vida (cinza):** decisão "A PO ainda tem saldo sem IP?". Sim: voltar à faixa 3 para o próximo embarque; o saldo que não será embarcado fica em aberto na PO (AGUARDANDO PRODUÇÃO), sem passo próprio de baixa. Não: decisão "todos os IPs da PO estão ENTREGUES?"; Sim: encerrar a PO (manual, com motivo). A PO encerrada bloqueia edição e novas alocações e pode ser reaberta. Cancelar ou excluir a PO exige não ter alocações ativas (`PO_HAS_ACTIVE_ALLOCATIONS`); reativar e restaurar são só de Master e Administrador. IP: cancelar, reativar, excluir e restaurar, com a recusa `IP_HAS_DEPENDENCIES`. Toda transição pede motivo e grava auditoria.
    - **Faixa paralela · Pagamentos:** prazo de pagamento da invoice (digitado pela analista na auditoria, T3); frete do IP (moeda e valor); estimativa de impostos do desembaraço (antes do registro da DUIMP); impostos pagos (R$) no T5; multa, armazenagem e demurrage (R$) quando houver, digitados no IP pelo Analista do Pós-embarque. Pagamento ao fornecedor, aprovações e remessa não são registrados na plataforma: entram em "A confirmar".
 3. **Prazos** só os do modelo do End to End (`lib/e2e-flow.ts`, cenário padrão), contados do MRP: T1 8 dias; T2 7; T3 30 (MTS) ou 45 (Não MTS); T4 55 (marítimo) ou 10 (aéreo); T5 10. O T0 (120 dias antes da necessidade) não entra porque o fluxo começa no MRP. O total é soma dos prazos, conferida por script, com as variações MTS/Não MTS e marítimo/aéreo. Passo sem prazo no modelo é "Prazo a definir".
-4. **Áreas e papéis, sem nomes de pessoas:** PCM, Comex, Compras, Analista do Pós-embarque, Master e Administrador, e o próprio sistema (passos automáticos). Sistemas: Plataforma e Protheus (como origem das planilhas). HQ e Transportadora aparecem só como responsáveis do prazo da faixa, não como passos. Canais não documentados não são inventados.
+4. **Áreas e papéis, sem nomes de pessoas:** Analista de Pré Embarque, PCM, Comex, Compras, Analista do Pós-embarque, Master e Administrador, e o próprio sistema (passos automáticos). Sistemas: Plataforma e Protheus (como origem das planilhas). HQ e Transportadora aparecem só como responsáveis do prazo da faixa, não como passos. Canais não documentados não são inventados.
 5. **Conclusão da skill:** indicadores do topo, tabelas (quem faz o quê, sistemas e canais, dias por etapa e total, e uma tabela "regras de saldo"), pontos de atenção e "A confirmar". Os números batem com o fluxo.
 6. **Três idiomas e três PDFs** com os mesmos passos, decisões e ligações; o PDF só é gerado depois que o usuário disser que o fluxo está fechado.
 
@@ -82,7 +83,7 @@ Indicadores, End to End como gráfico, Follow Up, cadastros e NCM; o T0 (plano c
 
 ## A confirmar (entram no fluxo como pendências)
 
-- Onde e por quem a conclusão do MRP é informada na plataforma hoje (campo do item da PO) e se há tela própria.
+- Em qual tela o Analista de Pré Embarque informa a conclusão do MRP (campo do item da PO) e se a SC também passa por ele ou fica só com o PCM.
 - Quem encerra a PO na prática (papel) e se há rotina de revisão.
 - Pagamento ao fornecedor, aprovações financeiras e remessa: quem, quando, em qual sistema.
 - Prazo de pagamento da invoice: condições e quem o confere.
