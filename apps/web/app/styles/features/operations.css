@@ -39,7 +39,7 @@
 .po-entry-section h2, .po-entry-section h3, .po-entry-item h4, .po-entry-item h5 { margin: 0; }
 .po-entry-item { background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-md); display: grid; gap: 14px; max-width: 100%; min-width: 0; padding: 16px; }
 .po-entry-item h4 { color: var(--color-text-muted); font-size: var(--fs-md); }
-.po-entry-item:not([open]) { gap: 0; }
+details.po-entry-item:not([open]) { gap: 0; }
 .po-entry-heading { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
 .po-entry-heading .muted { margin: 4px 0 0; }
 .po-entry-heading .button { min-height: 38px; }
