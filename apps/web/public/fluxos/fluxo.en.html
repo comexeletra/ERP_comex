@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flow – PO and IP lifecycle</title>
+<link rel="stylesheet" href="assets/flow.css">
+</head>
+<body>
+<div id="app"></div>
+<script>
+window.FLOW = {
+  "logo": "assets/logo_oficial.webp",
+  "titulo": [
+    "PO and IP lifecycle on the platform",
+    "From the MRP to the delivery, with balance control"
+  ],
+  "revisao": "REV_00",
+  "kpis": [
+    {
+      "v": "30",
+      "r": "steps"
+    },
+    {
+      "v": "4",
+      "r": "decisions"
+    },
+    {
+      "v": "4",
+      "r": "internal areas"
+    },
+    {
+      "v": "2",
+      "r": "systems"
+    },
+    {
+      "v": "65 to 125 days",
+      "r": "total deadline, T1 to T5"
+    }
+  ],
+  "rotuloMapa": "Stage map",
+  "rotuloFluxo": "Flow",
+  "rotuloConclusao": "Conclusion",
+  "etapas": [
+    {
+      "id": "e1",
+      "nome": "Stage 1 · MRP and SC",
+      "subtitulo": "T1 · from the completed MRP to the approved SC registered",
+      "cor": "azul",
+      "prazo": "8 days"
+    },
+    {
+      "id": "e2",
+      "nome": "Stage 2 · PO issuance",
+      "subtitulo": "T2 · PO registration, dates and check against Protheus",
+      "cor": "verde",
+      "prazo": "7 days"
+    },
+    {
+      "id": "e3",
+      "nome": "Stage 3 · Distribution and shipment",
+      "subtitulo": "T3 · repeats for each shipment of the PO",
+      "cor": "ambar",
+      "selos": [
+        "Non-MTS 45 days",
+        "MTS 30 days"
+      ]
+    },
+    {
+      "id": "e4",
+      "nome": "Stage 4 · Transport",
+      "subtitulo": "T4 · from port departure to arrival",
+      "cor": "transito",
+      "selos": [
+        "Sea 55 days",
+        "Air 10 days"
+      ]
+    },
+    {
+      "id": "e5",
+      "nome": "Stage 5 · Customs clearance and delivery",
+      "subtitulo": "T5 · from arrival to delivery at the company",
+      "cor": "ambar",
+      "prazo": "10 days"
+    },
+    {
+      "id": "e6",
+      "nome": "Stage 6 · Balance and lifecycle",
+      "subtitulo": "PO closing and exception actions",
+      "cor": "cinza",
+      "prazo": "To be defined"
+    },
+    {
+      "id": "e7",
+      "nome": "Payments",
+      "subtitulo": "In parallel to stages 3 to 5 · only what the platform records",
+      "cor": "paralelo",
+      "prazo": "In parallel"
+    }
+  ],
+  "nos": [
+    {
+      "id": "I",
+      "etapa": "e1",
+      "col": 1,
+      "linha": 1,
+      "tipo": "inicio",
+      "titulo": "MRP completed"
+    },
+    {
+      "id": "1",
+      "etapa": "e1",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Register the SC",
+      "de": [
+        "PCM",
+        "Pre-shipment analyst"
+      ],
+      "desc": "Import the Protheus listing (mata110.xlsx) or register manually. An SC already registered is skipped.",
+      "sistema": [
+        "Platform",
+        "Protheus"
+      ]
+    },
+    {
+      "id": "2",
+      "etapa": "e1",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Enter the SC approval and the commercial plan",
+      "de": [
+        "PCM",
+        "Pre-shipment analyst"
+      ],
+      "desc": "SC approval date and commercial plan receipt date; the approval closes T1.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "3",
+      "etapa": "e2",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Register the PO from the Protheus spreadsheet",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Browse listing. The platform validates product, unit, NCM and cost center, links the SC and brings its supplier.",
+      "sistema": [
+        "Platform",
+        "Protheus"
+      ]
+    },
+    {
+      "id": "4",
+      "etapa": "e2",
+      "col": 4,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Enter the demand type and analyst",
+      "de": [
+        "Comex"
+      ],
+      "desc": "MTS or non-MTS; sets the production deadline (T3).",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "5",
+      "etapa": "e2",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Enter the MRP completion",
+      "de": [
+        "Pre-shipment analyst"
+      ],
+      "desc": "MRP completion date on the PO item.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "6",
+      "etapa": "e2",
+      "col": 3,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Enter the PO approval and sending",
+      "de": [
+        "Comex"
+      ],
+      "desc": "PO approval date and sending date; sending closes T2.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "D1",
+      "etapa": "e2",
+      "col": 2,
+      "linha": 2,
+      "tipo": "decisao",
+      "titulo": "PO differs from Protheus?",
+      "responsavel": "Comex"
+    },
+    {
+      "id": "7",
+      "etapa": "e2",
+      "col": 1,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Update the PO from the TOTVS spreadsheet",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Check the differences before applying: only description, quantity, price and currency change.",
+      "sistema": [
+        "Platform",
+        "Protheus"
+      ]
+    },
+    {
+      "id": "8",
+      "etapa": "e3",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Create the IP from the invoice",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Upload the invoice (INV and PKL sheets) and choose the importer. The IP is AGUARDANDO EMBARQUE (awaiting shipment).",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "9",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Check the invoice",
+      "automatico": true,
+      "desc": "Totals, PKL, units, supplier × Exporter, price (CNY only) and volumes.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "D2",
+      "etapa": "e3",
+      "col": 4,
+      "linha": 1,
+      "tipo": "decisao",
+      "titulo": "Does each line find the PO, the code and the balance?",
+      "responsavel": "Platform"
+    },
+    {
+      "id": "10",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Handle the pending point",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Missing code: fix the PO or the invoice, or assign 0. Unreadable PO cell: split by the balance. PO in another importer: change the importer.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "11",
+      "etapa": "e3",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Decide the quantity of each line",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Same as the invoice, lower, 0 or higher up to the PO balance. A difference from the invoice requires confirmation and a reason.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "12",
+      "etapa": "e3",
+      "col": 4,
+      "linha": 3,
+      "tipo": "passo",
+      "titulo": "Decide the audit points",
+      "de": [
+        "Comex"
+      ],
+      "desc": "NCM and description from the DATABASE; manufacturer, address and country from the list; price; INV × PKL; supplier.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "13",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 3,
+      "tipo": "passo",
+      "titulo": "Download the audited invoice",
+      "de": [
+        "Comex"
+      ],
+      "desc": "AUDITORIA sheet; required before confirming. A new decision requires downloading again.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "14",
+      "etapa": "e3",
+      "col": 2,
+      "linha": 3,
+      "tipo": "passo",
+      "titulo": "Confirm the distribution",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Saves the IP and the allocations, reduces the PO balance and records the audit.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "15",
+      "etapa": "e3",
+      "col": 3,
+      "linha": 4,
+      "tipo": "passo",
+      "titulo": "Fill in the IP data",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Mode, incoterm, ports, freight forwarder, customs broker, container, SI, ETD, BL and port departure. IP already shipped: change with a reason.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "D3",
+      "etapa": "e3",
+      "col": 2,
+      "linha": 4,
+      "tipo": "decisao",
+      "titulo": "Is there another shipment of the PO balance?",
+      "responsavel": "Pre-shipment analyst"
+    },
+    {
+      "id": "16",
+      "etapa": "e4",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Enter the confirmed ETA and the actual arrival",
+      "de": [
+        "Comex"
+      ],
+      "desc": "The actual arrival (Arrival) closes T4.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "17",
+      "etapa": "e4",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Calculate the IP status from the dates",
+      "automatico": true,
+      "desc": "Delivery, BL and arrival, in this order; never from the invoice.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "18",
+      "etapa": "e5",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Record the DUIMP and the customs channel",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "DUIMP number and registration date; customs channel.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "19",
+      "etapa": "e5",
+      "col": 4,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Record the customs clearance and the NF request",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "Customs clearance date and NF request date.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "20",
+      "etapa": "e5",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Record the actual delivery",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "The IP becomes ENTREGUE (delivered) and closes T5.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "D4",
+      "etapa": "e6",
+      "col": 4,
+      "linha": 1,
+      "tipo": "decisao",
+      "titulo": "PO without balance and with all IPs ENTREGUES?",
+      "responsavel": "Pre-shipment analyst"
+    },
+    {
+      "id": "21",
+      "etapa": "e6",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Close the PO",
+      "de": [
+        "Pre-shipment analyst"
+      ],
+      "desc": "Manual, with a reason and audit. A closed PO blocks editing and new allocations.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "F",
+      "etapa": "e6",
+      "col": 1,
+      "linha": 1,
+      "tipo": "fim",
+      "titulo": "PO delivered and closed"
+    },
+    {
+      "id": "F2",
+      "etapa": "e6",
+      "col": 4,
+      "linha": 2,
+      "tipo": "fim",
+      "titulo": "PO stays open"
+    },
+    {
+      "id": "22",
+      "etapa": "e6",
+      "col": 1,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Reopen the PO",
+      "de": [
+        "Pre-shipment analyst"
+      ],
+      "desc": "Returns the closed PO to active: editing and new allocations are back.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "23",
+      "etapa": "e6",
+      "col": 2,
+      "linha": 3,
+      "tipo": "doc",
+      "titulo": "Cancel or delete the PO",
+      "de": [
+        "Pre-shipment analyst"
+      ],
+      "desc": "Only without active allocations (PO_HAS_ACTIVE_ALLOCATIONS). Requires a reason and records the audit.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "24",
+      "etapa": "e6",
+      "col": 3,
+      "linha": 3,
+      "tipo": "doc",
+      "titulo": "Reactivate or restore the PO",
+      "de": [
+        "Pre-shipment analyst"
+      ],
+      "desc": "Reactivates the cancelled PO or restores the deleted one, with a reason and audit.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "25",
+      "etapa": "e6",
+      "col": 4,
+      "linha": 3,
+      "tipo": "doc",
+      "titulo": "Cancel, delete or reactivate the IP",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Deleting requires an IP without distributions, documents or linked POs (IP_HAS_DEPENDENCIES).",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "26",
+      "etapa": "e7",
+      "col": 1,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Enter the payment term of the invoice",
+      "de": [
+        "Comex"
+      ],
+      "desc": "Typed in the invoice audit, together with the distribution (stage 3).",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "27",
+      "etapa": "e7",
+      "col": 2,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Record the freight of the IP",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "Currency and amount of the international freight.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "28",
+      "etapa": "e7",
+      "col": 3,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Enter the estimated clearance taxes",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "In reais, before the DUIMP registration.",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "29",
+      "etapa": "e7",
+      "col": 4,
+      "linha": 1,
+      "tipo": "passo",
+      "titulo": "Record the taxes paid",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "Amount paid at customs clearance, in reais (stage 5).",
+      "sistema": [
+        "Platform"
+      ]
+    },
+    {
+      "id": "30",
+      "etapa": "e7",
+      "col": 4,
+      "linha": 2,
+      "tipo": "passo",
+      "titulo": "Record fine, storage and demurrage",
+      "de": [
+        "Post-shipment analyst"
+      ],
+      "desc": "In reais, when there is any.",
+      "sistema": [
+        "Platform"
+      ]
+    }
+  ],
+  "ligacoes": [
+    {
+      "de": "I",
+      "para": "1"
+    },
+    {
+      "de": "1",
+      "para": "2"
+    },
+    {
+      "de": "2",
+      "para": "3"
+    },
+    {
+      "de": "3",
+      "para": "4"
+    },
+    {
+      "de": "4",
+      "para": "5"
+    },
+    {
+      "de": "5",
+      "para": "6"
+    },
+    {
+      "de": "6",
+      "para": "D1"
+    },
+    {
+      "de": "D1",
+      "para": "7",
+      "tipo": "sim",
+      "rotulo": "Yes"
+    },
+    {
+      "de": "D1",
+      "para": "8",
+      "tipo": "nao",
+      "rotulo": "No"
+    },
+    {
+      "de": "7",
+      "para": "8"
+    },
+    {
+      "de": "8",
+      "para": "9"
+    },
+    {
+      "de": "9",
+      "para": "D2"
+    },
+    {
+      "de": "D2",
+      "para": "10",
+      "tipo": "nao",
+      "rotulo": "No"
+    },
+    {
+      "de": "10",
+      "para": "9",
+      "tracejada": true,
+      "rotulo": "Recheck"
+    },
+    {
+      "de": "D2",
+      "para": "11",
+      "tipo": "sim",
+      "rotulo": "Yes"
+    },
+    {
+      "de": "11",
+      "para": "12"
+    },
+    {
+      "de": "12",
+      "para": "13"
+    },
+    {
+      "de": "13",
+      "para": "14"
+    },
+    {
+      "de": "14",
+      "para": "15"
+    },
+    {
+      "de": "15",
+      "para": "D3"
+    },
+    {
+      "de": "D3",
+      "para": "8",
+      "tipo": "sim",
+      "rotulo": "Yes",
+      "saida": "l",
+      "entrada": "l"
+    },
+    {
+      "de": "D3",
+      "para": "16",
+      "tipo": "nao",
+      "rotulo": "No"
+    },
+    {
+      "de": "16",
+      "para": "17"
+    },
+    {
+      "de": "17",
+      "para": "18"
+    },
+    {
+      "de": "18",
+      "para": "19"
+    },
+    {
+      "de": "19",
+      "para": "20"
+    },
+    {
+      "de": "20",
+      "para": "D4"
+    },
+    {
+      "de": "D4",
+      "para": "21",
+      "tipo": "sim",
+      "rotulo": "Yes"
+    },
+    {
+      "de": "D4",
+      "para": "F2",
+      "tipo": "nao",
+      "rotulo": "No"
+    },
+    {
+      "de": "21",
+      "para": "F"
+    },
+    {
+      "de": "F",
+      "para": "22",
+      "tracejada": true,
+      "rotulo": "Reopen"
+    },
+    {
+      "de": "26",
+      "para": "27"
+    },
+    {
+      "de": "27",
+      "para": "28"
+    },
+    {
+      "de": "28",
+      "para": "29"
+    },
+    {
+      "de": "29",
+      "para": "30"
+    }
+  ],
+  "tabelas": [
+    {
+      "titulo": "Who does what",
+      "colunas": [
+        "Area",
+        "Type",
+        "Steps"
+      ],
+      "linhas": [
+        [
+          "Pre-shipment analyst",
+          "Internal",
+          "1, 2, 5, D3, D4, 21, 22, 23, 24"
+        ],
+        [
+          "PCM",
+          "Internal",
+          "1, 2"
+        ],
+        [
+          "Comex",
+          "Internal",
+          "3, 4, 6, D1, 7, 8, 10, 11, 12, 13, 14, 15, 16, 25, 26"
+        ],
+        [
+          "Post-shipment analyst",
+          "Internal",
+          "18, 19, 20, 27, 28, 29, 30"
+        ],
+        [
+          "Platform (automatic steps)",
+          "System",
+          "9, D2, 17"
+        ]
+      ]
+    },
+    {
+      "titulo": "Systems and channels",
+      "colunas": [
+        "Medium",
+        "Type",
+        "Steps"
+      ],
+      "linhas": [
+        [
+          "Platform",
+          "System",
+          "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30"
+        ],
+        [
+          "Protheus (source of the spreadsheets)",
+          "System",
+          "1, 3, 7"
+        ]
+      ]
+    },
+    {
+      "titulo": "Days per stage and total",
+      "nota": "Default End to End scenario, counted from the completed MRP. Stage 6 and the payments have no deadline in the model.",
+      "colunas": [
+        "Stage",
+        "Days",
+        "Variation"
+      ],
+      "linhas": [
+        [
+          "1 · MRP and SC (T1)",
+          "8",
+          ""
+        ],
+        [
+          "2 · PO issuance (T2)",
+          "7",
+          ""
+        ],
+        [
+          "3 · Distribution and shipment (T3)",
+          "30 or 45",
+          "MTS 30; non-MTS 45"
+        ],
+        [
+          "4 · Transport (T4)",
+          "55 or 10",
+          "Sea 55; air 10"
+        ],
+        [
+          "5 · Customs clearance and delivery (T5)",
+          "10",
+          ""
+        ],
+        [
+          "Total",
+          "65 to 125",
+          "MTS air 65; MTS sea 110; non-MTS sea 125"
+        ]
+      ]
+    },
+    {
+      "titulo": "Balance rules",
+      "colunas": [
+        "Rule",
+        "How the platform handles it"
+      ],
+      "linhas": [
+        [
+          "Item balance",
+          "Ordered quantity minus the active allocations. The balance without an IP appears as AGUARDANDO PRODUÇÃO (awaiting production)."
+        ],
+        [
+          "Split PO",
+          "A PO can have several IPs (partial shipments) and an IP can serve several POs."
+        ],
+        [
+          "Destination of the invoice line",
+          "The PO cited on the line and the same product code; never the balance of another PO."
+        ],
+        [
+          "Assigned quantity",
+          "It can differ from the invoice (lower, 0 or higher up to the balance) only with confirmation and a reason per line."
+        ],
+        [
+          "The PO rules",
+          "The invoice is checked against the PO and never changes its item; PO corrections come from Protheus."
+        ],
+        [
+          "Confirm the distribution",
+          "Only enabled after downloading the audited invoice of the current decisions; the API checks again."
+        ],
+        [
+          "PO delivered",
+          "No balance without an IP and with all IPs ENTREGUES; only then is the PO closed, manually."
+        ]
+      ]
+    }
+  ],
+  "atencao": [
+    "A rejected SC is not registered on the platform: it only enters after it is approved.",
+    "The PO is the reference: the invoice is checked against it and never changes the PO item.",
+    "The assigned quantity never exceeds the PO balance; a difference from the invoice requires confirmation and a reason per line.",
+    "The IP status comes from the dates (delivery, BL and arrival), never from the invoice.",
+    "A balance that will not be shipped stays open on the PO (awaiting production); there is no write-off step.",
+    "Closing the PO is manual, with a reason and audit. Cancelling or deleting the PO requires no active allocations."
+  ],
+  "confirmar": [
+    "On which screen the pre-shipment analyst enters the MRP completion (PO item field).",
+    "Who closes the PO in practice and whether there is a review routine.",
+    "Supplier payment, financial approvals and remittance: who, when and in which system (the platform does not record them).",
+    "Invoice payment term: conditions and who checks it.",
+    "When the post-shipment analyst types fine, storage and demurrage (the expense base does not exist yet).",
+    "Who enters the freight and the estimated taxes (assumed: post-shipment analyst)."
+  ],
+  "fonte": "Source: platform screens and routes (Pre-shipment, Post-shipment, Invoice audit, Purchase requests), End to End model and docs/PLANO_INVOICE_DISTRIBUICAO_POS.md."
+};
+</script>
+<script src="assets/flow.en.js"></script>
+</body>
+</html>
