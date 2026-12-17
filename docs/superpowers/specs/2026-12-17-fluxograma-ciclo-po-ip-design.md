@@ -17,6 +17,7 @@ Uma seção da plataforma (`/fluxos`) que explica, em um único fluxograma no pa
 9. Saldo da PO que não será embarcado fica em aberto (decisão de 2026-12-17); não há passo de baixa do saldo.
 10. Multa, armazenagem e demurrage são digitados no IP pelo Analista do Pós-embarque.
 11. O início do fluxo (conclusão do MRP) é do Analista de Pré Embarque.
+12. O registro da SC pode ser feito pelo PCM e pelo Analista de Pré Embarque, pelos meios que existem hoje (importação do `mata110.xlsx` e cadastro na tela de SC). O fluxo não muda permissões.
 
 ## Regras de saldo que o fluxo precisa mostrar
 
@@ -35,7 +36,7 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
 
 1. **Rota `/fluxos`** com `PageHeader` (sem link "voltar"), item no menu lateral junto de "Primeiros passos", visível a todos os papéis. A página mostra o iframe da versão do idioma ativo e um botão para baixar o PDF do mesmo idioma. Textos da página (título, descrição, botão, nome no menu, título do iframe) nos três dicionários.
 2. **Conteúdo do fluxo.** Início: "MRP concluído" (T1 do modelo, "MRP e SC"). A numeração final sai da skill, em sequência, sem número nas decisões. A lista abaixo é o conteúdo mínimo; cada passo é conferido na tela ou na rota antes de entrar no desenho.
-   - **1 · MRP e SC (T1, azul):** PCM registra a SC na plataforma (importar a listagem do Protheus `mata110.xlsx`, ou cadastrar; SC já existente é pulada) e informa a data de aprovação da SC e o recebimento do plano comercial; o início do fluxo é do Analista de Pré Embarque, que informa a conclusão do MRP na data do item da PO.
+   - **1 · MRP e SC (T1, azul):** o PCM ou o Analista de Pré Embarque registra a SC na plataforma pelos meios atuais (importar a listagem do Protheus `mata110.xlsx`, ou cadastrar; SC já existente é pulada) e informa a data de aprovação da SC e o recebimento do plano comercial; o Analista de Pré Embarque informa a conclusão do MRP na data do item da PO.
    - **2 · Emissão da PO (T2, verde):** Comex cadastra a PO pela planilha "Listagem do Browse" do Protheus (a plataforma valida produto, unidade, NCM e centro de custo, liga a SC e traz o fornecedor dela); informa tipo de demanda (MTS ou Não MTS), analista, data de aprovação e data de envio da PO (fecha o T2). Decisão "PO difere do Protheus?": Sim, atualizar pela planilha TOTVS depois de "Conferir diferenças" (só descrição, quantidade, preço e moeda).
    - **3 · Distribuição e embarque (T3, âmbar), repetida a cada embarque da PO:**
      1. Comex cria o IP pela invoice (arquivo INV e PKL) e escolhe a importadora; o IP é marcado como AGUARDANDO EMBARQUE.
@@ -61,7 +62,7 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
 - Usar os arquivos da skill sem editar `flow.css` nem `flow.js` para este fluxo; só o objeto `window.FLOW` e a legenda traduzida na cópia (regra da skill). Logo só `logo_oficial.webp`.
 - Nada depende de passar o mouse; nada se sobrepõe; `render.py check` sem problemas.
 - A página `/fluxos` segue as regras do projeto: `PageHeader`, tokens `var(--…)` em `app/styles/features/`, sem `title` nativo, textos nos três dicionários, `m` de `useI18n()`. Toda classe do JSX tem regra e toda regra tem uso.
-- Não mudar API, banco nem migrations. Não mexer nas variáveis da Vercel.
+- Não mudar API, banco, migrations nem permissões de acesso. Não mexer nas variáveis da Vercel.
 - Os arquivos de `public/fluxos/` são dado versionado; as fontes (`.woff2`) e a licença OFL da Nunito acompanham.
 - Cada passo descreve algo que a plataforma faz hoje; confira na tela ou na rota antes de incluir, nunca por suposição. Quando o código e a documentação divergirem, vale o código.
 
@@ -83,7 +84,8 @@ Indicadores, End to End como gráfico, Follow Up, cadastros e NCM; o T0 (plano c
 
 ## A confirmar (entram no fluxo como pendências)
 
-- Em qual tela o Analista de Pré Embarque informa a conclusão do MRP (campo do item da PO) e se a SC também passa por ele ou fica só com o PCM.
+- Papel do Analista de Pré Embarque no sistema: hoje só Master, Administrador e PCM têm `purchase-requests.write`; o papel Importação só lê SC. Se o Analista de Pré Embarque é o papel Importação, ele não consegue registrar SC sem uma mudança de permissão, que é tarefa à parte (autorização) e precisa da sua aprovação.
+- Em qual tela o Analista de Pré Embarque informa a conclusão do MRP (campo do item da PO).
 - Quem encerra a PO na prática (papel) e se há rotina de revisão.
 - Pagamento ao fornecedor, aprovações financeiras e remessa: quem, quando, em qual sistema.
 - Prazo de pagamento da invoice: condições e quem o confere.
