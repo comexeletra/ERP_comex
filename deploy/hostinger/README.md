@@ -1,5 +1,15 @@
 # API ERP na VPS Hostinger
 
+## HML sem dados operacionais para o teste do processo T0–T5 (2026-12-17)
+
+Pedido do usuário: HML sem dados, com uma forma de ver o que for testado e de comparar, para testar o processo e o ciclo de vida da PO à mão com a PO 022822 (dois IPs). Desenho em `docs/superpowers/specs/2026-12-17-hml-teste-processo-design.md`, plano ao lado e roteiro em `docs/ROTEIRO_TESTE_PROCESSO_T0_T5.md`. API, web, produção e `main` não mudaram (release ativo `hml-release-487d095`); só scripts novos de `deploy/hostinger`.
+
+- **Backup antes:** `/var/backups/import-erp/erp_po_totvs_hml_pre_process_test_20261217T183941Z.dump` (476.232.185 bytes, SHA-256 `7c59008b…aa2839`, 82 migrations conferidas por restauração temporária; `backup-hml-db.sh`). Rollback do banco: restaurar esse arquivo.
+- **Banco de consulta:** `erp_po_totvs_hml_antes_teste`, restaurado do backup, somente leitura (`default_transaction_read_only = on`, `CONNECT` revogado de PUBLIC; `restore-hml-reference.sh`). Contagens iguais às do HML na hora: 82 migrations, 420 POs, 256 IPs, 405 SCs. Nunca é sobrescrito; remover só a pedido.
+- **Limpeza** (`reset-hml-operational-data.mjs --commit`, ensaiada duas vezes com ROLLBACK, com trava que aborta se o HML mudou desde o backup): 465 documentos, 6.864 alocações, 560 vínculos PO–IP, 350 custos, 8.109 + 8.109 observações de preço e de descrição, 8.233 itens e 8.233 observações de linha, 420 POs, 256 IPs e 405 SCs. A segunda rodada apagou 0 em tudo. Cadastros, usuários, NCM, alíquotas, cargas de referência, `migration.import_batch`, as 8.512 linhas de origem, as 44 pendências de qualidade, as revisões e as isenções ficaram (decisão do usuário: não refazer a qualidade). A foto antes × depois (`hml-test-snapshot.mjs`) mudou só as 11 tabelas acima.
+- **Depois:** `/health/live` 200 e rota sem sessão 401 na API HML. Fotos `antes`, `ensaio`, `ensaio2`, `pre-limpeza` e `depois-limpeza` em `/root/claude-hml-reset-20261217`.
+- **Como comparar durante o teste:** uma foto por etapa (`hml-test-snapshot.mjs take <etapa>`) e `diff` entre duas; o estado anterior está no banco de consulta. Passo a passo no roteiro.
+
 ## Pós Embarque: o IP como lista pesquisável no HML (2026-12-16)
 
 O commit `487d095` (API e web, pedido do usuário depois de ver a tela do release `4d37bfd`) troca o campo de texto do IP do Pós Embarque e o
