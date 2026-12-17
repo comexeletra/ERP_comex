@@ -1,0 +1,116 @@
+@font-face{font-family:'Nunito';font-weight:400;font-style:normal;font-display:block;src:url('fonts/nunito-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Nunito';font-weight:600;font-style:normal;font-display:block;src:url('fonts/nunito-latin-600-normal.woff2') format('woff2')}
+@font-face{font-family:'Nunito';font-weight:700;font-style:normal;font-display:block;src:url('fonts/nunito-latin-700-normal.woff2') format('woff2')}
+@font-face{font-family:'Nunito';font-weight:800;font-style:normal;font-display:block;src:url('fonts/nunito-latin-800-normal.woff2') format('woff2')}
+/* Padrão visual Eletra para fluxogramas de processo.
+   Fonte única de cores/formas: ver references/identidade-visual.md */
+:root{
+  --azul-escuro:#019FD0; --azul-medio:#01BBE6; --azul-claro:#49CCF4;
+  --verde:#9EC716; --verde-claro:#B4DA47;
+  --seta:#4A4A4A; --texto:#26323A; --texto-suave:#5B6B75;
+  --petroleo:#0E4A5A; --petroleo2:#0A5C78;
+  --ambar-bg:#FFF1DC; --ambar-borda:#D9963F; --ambar-texto:#7A4300;
+  --largura:1236px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff}
+body{font-family:'Nunito','Quicksand','Noto Sans CJK SC',system-ui,sans-serif;color:var(--texto);font-size:13px;line-height:1.35}
+#page{width:var(--largura);margin:0 auto;padding:18px 0 40px;transform-origin:top left}
+.logo{display:block;margin:0 auto 6px;height:auto;width:760px;max-width:100%}
+h1{margin:6px 0 0;text-align:center;font-weight:800;font-size:30px;color:var(--azul-escuro);line-height:1.15}
+h1 small{display:block;font-size:17px;font-weight:600;color:var(--texto-suave);margin-top:4px}
+.rev{text-align:center;color:var(--texto-suave);font-size:12px;margin:6px 0 16px}
+h2{font-weight:800;font-size:19px;color:var(--petroleo);margin:30px 0 10px;padding-bottom:4px;border-bottom:3px solid var(--verde)}
+.nota{font-size:12px;color:var(--texto-suave)}
+
+/* indicadores */
+.kpis{display:flex;gap:12px;margin:10px 0}
+.kpi{flex:1;background:#F2FAFE;border:2px solid var(--azul-claro);border-radius:14px;padding:10px 8px;text-align:center}
+.kpi b{display:block;font-size:26px;font-weight:800;color:var(--azul-escuro);line-height:1.1}
+.kpi span{font-size:12px;color:var(--texto-suave)}
+
+/* legenda */
+.legenda{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;border:1.5px solid #D5E3EA;border-radius:12px;padding:9px 14px;margin:8px 0 14px;font-size:12px}
+.legenda .it{display:flex;align-items:center;gap:6px}
+
+/* mapa das etapas */
+.mapa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0 8px}
+.mapa a{display:block;text-decoration:none;color:inherit;border:2px solid;border-radius:12px;padding:8px 10px;min-height:62px}
+.mapa a b{display:block;font-size:12.5px}
+.mapa a span{font-size:11.5px;color:var(--texto-suave)}
+
+/* etapas (faixas) */
+#flow{position:relative;padding:0 40px}
+.band{position:relative;border:2.5px solid;border-radius:18px;padding:12px 16px 30px;margin:0 0 56px}
+.band:last-of-type{margin-bottom:10px}
+.bh{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:12px;min-height:34px}
+.bt{font-weight:800;font-size:15px;color:var(--petroleo);max-width:46%}
+.bt small{display:block;font-weight:600;font-size:11.5px;color:var(--texto-suave)}
+.seal{font-weight:800;font-size:12.5px;padding:5px 13px;border-radius:999px;border:2px solid;background:#fff;white-space:nowrap}
+.seal.sec{position:absolute;left:16px;bottom:-14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);column-gap:40px;row-gap:46px;align-items:stretch}
+.cor-azul{background:#DDF0FA;border-color:#019FD0}.cor-azul .seal{color:#006E8F;border-color:#019FD0}
+.cor-verde{background:#E6F3C2;border-color:#9EC716}.cor-verde .seal{color:#4F6A00;border-color:#9EC716}
+.cor-ambar{background:#FFEFCF;border-color:#E8A317}.cor-ambar .seal{color:#7A4F00;border-color:#E8A317}
+.cor-cinza{background:#E4EAEE;border-color:#6F8591}.cor-cinza .seal{color:#3F525D;border-color:#6F8591}
+.cor-transito{background:#EAF3F6;border:2.5px dashed var(--petroleo2)}.cor-transito .seal{color:var(--petroleo2);border-color:var(--petroleo2)}
+.cor-paralelo{background:#E3F1F6;border-color:var(--petroleo2)}.cor-paralelo .seal{color:var(--petroleo2);border-color:var(--petroleo2)}
+
+/* cartões numerados */
+.node{position:relative;z-index:2}
+.card{background:#fff;border:2px solid var(--azul-medio);border-radius:14px;padding:9px 10px 9px;display:flex;flex-direction:column;gap:5px}
+.card.auto{border-color:var(--petroleo)}
+.card.doc{background:#E8F8FD;border-color:var(--azul-claro)}
+.card.inicio,.card.fim{background:var(--verde);border-color:var(--verde);border-radius:999px;align-items:center;justify-content:center;text-align:center;color:#fff}
+.card.inicio .ttl,.card.fim .ttl{color:#fff}
+.cab{display:flex;gap:7px;align-items:flex-start}
+.num{flex:0 0 auto;min-width:24px;height:24px;border-radius:999px;background:var(--azul-medio);color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.card.auto .num{background:var(--petroleo)}
+.ttl{font-weight:800;font-size:13px;line-height:1.25;color:var(--texto)}
+.desc{font-size:11.5px;color:var(--texto-suave)}
+.areas,.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.areas .seta{font-weight:800;color:var(--seta)}
+.area{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--petroleo);color:#fff}
+.area.ext{background:var(--ambar-bg);border:1.5px solid var(--ambar-borda);color:var(--ambar-texto);padding:1px 6px}
+.chip{font-size:10.5px;font-weight:700;border-radius:999px;padding:2px 8px;border:1.5px solid}
+.chip.canal{background:var(--azul-escuro);border-color:var(--azul-escuro);color:#fff}
+.chip.sistema{background:#D6F1FC;border-color:var(--azul-claro);color:var(--petroleo2)}
+.chip.prazo{background:#E6F3C2;border-color:var(--verde);color:#4F6A00}
+.chip.definir{background:#FFF;border:1.5px dashed #E8892A;color:#B35F00}
+.chip.fisico{background:#EEF1F3;border-color:#B7C2C9;color:#4F5E67}
+.chip.auto{background:#fff;border-color:var(--petroleo);color:var(--petroleo)}
+
+/* decisões (losango) */
+.dec{display:flex;align-items:center;justify-content:center;min-height:150px}
+.dia{position:relative;width:100%;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;padding:0 24%;color:#fff}
+.dia::before{content:"";position:absolute;inset:0;background:var(--azul-escuro);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);z-index:-1}
+.dia .q{font-weight:800;font-size:12.5px;line-height:1.2}
+.dia .area{background:var(--petroleo);font-size:10.5px}
+.dia .chip.prazo{font-size:10px}
+
+/* ligações */
+#links{position:absolute;left:0;top:0;pointer-events:none;z-index:1;overflow:visible}
+#links path{fill:none;stroke:var(--seta);stroke-width:1.8}
+#links path.sim{stroke:#5E8B00}#links path.nao{stroke:#C2571A}
+#links path.tracejada{stroke-dasharray:6 4}
+#links .lab rect{fill:#fff;stroke:#C9D6DD;stroke-width:1}
+#links .lab text{font-size:11px;font-weight:700;fill:var(--seta);font-family:inherit}
+#links .lab.sim text{fill:#5E8B00}#links .lab.nao text{fill:#C2571A}
+
+/* conclusão */
+table{width:100%;border-collapse:collapse;margin:8px 0 6px;font-size:12px}
+th{background:var(--azul-escuro);color:#fff;text-align:left;padding:6px 9px;font-weight:800}
+td{padding:5px 9px;border-bottom:1px solid #D9E5EB;vertical-align:top}
+tr:nth-child(even) td{background:#F5FAFD}
+.tt{font-weight:800;color:var(--petroleo);margin:16px 0 2px;font-size:14px}
+ul.lista{margin:6px 0;padding-left:20px}ul.lista li{margin:3px 0}
+.confirmar{background:#FFF8EB;border:2px dashed #E8A317;border-radius:12px;padding:6px 14px}
+.atencao{background:#F4FAE3;border:2px solid var(--verde);border-radius:12px;padding:6px 14px}
+.debug{position:fixed;right:10px;bottom:10px;background:#fff3f0;border:2px solid #C2571A;border-radius:10px;padding:8px 12px;font-size:12px;max-width:420px;z-index:9;display:none}
+
+@media print{
+  @page{margin:0}
+  .debug{display:none!important}
+  .band,.kpis,.mapa,table,.logo{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
