@@ -27,6 +27,12 @@ Deixar o banco de homologação (`erp_po_totvs_hml`) sem dados operacionais, par
 - A foto roda no HML limpo e produz o relatório; rodada duas vezes seguidas, produz o mesmo resultado.
 - A plataforma abre e as telas responsam vazias, sem erro.
 
+## PO de teste (escolhida pelo usuário a partir de consulta ao HML, 2026-12-17)
+
+- **PO 022822** (HEXING, Não MTS, importadora Eletra, analista Gabriela), dividida em dois IPs, cada um com uma linha: linha 1 `5134001820` (transceiver, 177 un, CNY 117,17) no IP `NH-003/2026`; linha 2 `5901017704` (grampo/ferramenta, 250 un, CNY 243,70) no IP `NH-004/2026`. SC 014213, marítimo (NGB → PEC), os dois IPs entregues.
+- Escolhida entre 97 POs com mais de um IP por ser pequena, 100% distribuída, recente e ter todas as datas de T0 a T5 e invoice, NF e DUIMP nos dois IPs. Os valores históricos são o gabarito da comparação; o banco de consulta guarda o original.
+- Os totais de invoice do histórico (CNY 77.798,16 e 1.826.953,69) são do IP inteiro, que leva outras POs; no teste, a invoice só tem as linhas desta PO (CNY 20.739,09 e 60.925,00).
+
 ## Fora do escopo
 
 Alterar código da plataforma, migrations, produção, ou copiar dados de negócio de produção para o HML.
