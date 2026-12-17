@@ -17,7 +17,7 @@ Uma seção da plataforma (`/fluxos`) que explica, em um único fluxograma no pa
 9. Saldo da PO que não será embarcado fica em aberto (decisão de 2026-12-17); não há passo de baixa do saldo.
 10. Multa, armazenagem e demurrage são digitados no IP pelo Analista do Pós-embarque.
 11. O início do fluxo (conclusão do MRP) é do Analista de Pré Embarque.
-12. O registro da SC pode ser feito pelo PCM e pelo Analista de Pré Embarque, pelos meios que existem hoje (importação do `mata110.xlsx` e cadastro na tela de SC). O fluxo não muda permissões.
+12. O registro da SC pode ser feito pelo PCM e pelo Analista de Pré Embarque, pelos meios que existem hoje (importação do `mata110.xlsx` e cadastro na tela de SC). Todos os analistas têm papel de administrador (decisão de 2026-12-17): o fluxo não distingue permissões por papel e não muda permissões.
 
 ## Regras de saldo que o fluxo precisa mostrar
 
@@ -28,7 +28,7 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
 - Cada linha da invoice vai para a **PO citada nela + o mesmo código de produto**, nunca para o saldo de outra PO. Código repetido na PO: preenche os itens na ordem das linhas.
 - A quantidade destinada pode diferir da invoice (menor, 0 ou maior, até o saldo da PO) **só com confirmação e motivo por linha**; nunca acima do saldo. Código ausente na PO fica pendente até corrigir a PO (Protheus), corrigir a invoice ou destinar 0 com motivo. Célula PO ilegível: dividir pelo saldo do sistema (ordem da célula) ou manter sem destino com motivo. PO em outra importadora: trocar a importadora do IP ou abrir a PO.
 - Conferências da invoice: soma das linhas × linha TOTAL e aba PKL; QTY × Price = Total; líquido ≤ bruto; volumes e CBM; unidades equivalentes; Exporter × fornecedor da PO (código, nome ou apelido ativo); preço × preço da PO só em CNY (outras moedas: informativo); divergência INV × PKL por linha pede confirmação e motivo; NCM e descrição pela DATABASE, fabricante, endereço e país pela lista de fabricantes (cargas de referência).
-- **"Confirmar distribuição"** só habilita depois de baixar a invoice auditada das decisões atuais (Master, Administrador e Importação confirmam; Compras audita e baixa, sem confirmar). A API confere de novo, grava o IP e as alocações, baixa o saldo e registra auditoria; o cadastro do produto só recebe campos vazios.
+- **"Confirmar distribuição"** só habilita depois de baixar a invoice auditada das decisões atuais. A API confere de novo, grava o IP e as alocações, baixa o saldo e registra auditoria; o cadastro do produto só recebe campos vazios.
 - **Status do IP vem das datas** (nunca da invoice): CANCELADO, ENTREGUE (entrega efetiva), AGUARDANDO PRODUÇÃO, AGUARDANDO EMBARQUE (sem BL date), AGUARDANDO CHEGADA (sem chegada), DESEMBARAÇO (chegou, sem entrega).
 - **PO entregue** = sem saldo sem IP e todos os seus IPs ENTREGUE (nenhuma linha aberta). Só depois a PO é encerrada, manualmente.
 
@@ -45,15 +45,15 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
      4. Decidir a quantidade de cada linha para a PO (igual à invoice, ou menor, 0 ou maior até o saldo, com confirmação e motivo).
      5. Decidir os pontos de auditoria: NCM e descrição pela DATABASE, fabricante e endereço pela lista, preço, INV × PKL, fornecedor do Exporter.
      6. Baixar a invoice auditada (aba `AUDITORIA`).
-     7. Confirmar a distribuição (Master, Administrador e Importação): grava o IP, baixa o saldo e registra a auditoria.
+     7. Confirmar a distribuição: grava o IP, baixa o saldo e registra a auditoria.
      8. Preencher os dados do IP: modal, incoterm, portos, agente de carga, despachante, contêiner, SI, analista, ETD, BL nº e BL date, saída efetiva (Departure) e documentação conferida em. Alterar um IP já embarcado exige confirmação e motivo.
      O prazo da faixa é o da HQ (30 dias MTS, 45 Não MTS), mostrado só como selo.
    - **4 · Transporte (T4, trânsito):** Comex informa a ETA confirmada e a chegada efetiva (Arrival); a plataforma calcula sozinha o status do IP pelas datas (passo automático).
    - **5 · Desembaraço e entrega (T5, âmbar):** Pós-embarque registra DUIMP e a data de registro, canal aduaneiro, desembaraço, solicitação da NF e a entrega efetiva; o IP vira ENTREGUE.
-   - **6 · Saldo e ciclo de vida (cinza):** decisão "A PO ainda tem saldo sem IP?". Sim: voltar à faixa 3 para o próximo embarque; o saldo que não será embarcado fica em aberto na PO (AGUARDANDO PRODUÇÃO), sem passo próprio de baixa. Não: decisão "todos os IPs da PO estão ENTREGUES?"; Sim: encerrar a PO (manual, com motivo). A PO encerrada bloqueia edição e novas alocações e pode ser reaberta. Cancelar ou excluir a PO exige não ter alocações ativas (`PO_HAS_ACTIVE_ALLOCATIONS`); reativar e restaurar são só de Master e Administrador. IP: cancelar, reativar, excluir e restaurar, com a recusa `IP_HAS_DEPENDENCIES`. Toda transição pede motivo e grava auditoria.
+   - **6 · Saldo e ciclo de vida (cinza):** decisão "A PO ainda tem saldo sem IP?". Sim: voltar à faixa 3 para o próximo embarque; o saldo que não será embarcado fica em aberto na PO (AGUARDANDO PRODUÇÃO), sem passo próprio de baixa. Não: decisão "todos os IPs da PO estão ENTREGUES?"; Sim: encerrar a PO (manual, com motivo). A PO encerrada bloqueia edição e novas alocações e pode ser reaberta. Cancelar ou excluir a PO exige não ter alocações ativas (`PO_HAS_ACTIVE_ALLOCATIONS`); reativar e restaurar uma PO cancelada ou excluída também são ações do ciclo. IP: cancelar, reativar, excluir e restaurar, com a recusa `IP_HAS_DEPENDENCIES`. Toda transição pede motivo e grava auditoria.
    - **Faixa paralela · Pagamentos:** prazo de pagamento da invoice (digitado pela analista na auditoria, T3); frete do IP (moeda e valor); estimativa de impostos do desembaraço (antes do registro da DUIMP); impostos pagos (R$) no T5; multa, armazenagem e demurrage (R$) quando houver, digitados no IP pelo Analista do Pós-embarque. Pagamento ao fornecedor, aprovações e remessa não são registrados na plataforma: entram em "A confirmar".
 3. **Prazos** só os do modelo do End to End (`lib/e2e-flow.ts`, cenário padrão), contados do MRP: T1 8 dias; T2 7; T3 30 (MTS) ou 45 (Não MTS); T4 55 (marítimo) ou 10 (aéreo); T5 10. O T0 (120 dias antes da necessidade) não entra porque o fluxo começa no MRP. O total é soma dos prazos, conferida por script, com as variações MTS/Não MTS e marítimo/aéreo. Passo sem prazo no modelo é "Prazo a definir".
-4. **Áreas e papéis, sem nomes de pessoas:** Analista de Pré Embarque, PCM, Comex, Compras, Analista do Pós-embarque, Master e Administrador, e o próprio sistema (passos automáticos). Sistemas: Plataforma e Protheus (como origem das planilhas). HQ e Transportadora aparecem só como responsáveis do prazo da faixa, não como passos. Canais não documentados não são inventados.
+4. **Áreas e papéis, sem nomes de pessoas:** Analista de Pré Embarque, PCM, Comex, Analista do Pós-embarque, e o próprio sistema (passos automáticos). Sistemas: Plataforma e Protheus (como origem das planilhas). HQ e Transportadora aparecem só como responsáveis do prazo da faixa, não como passos. Canais não documentados não são inventados.
 5. **Conclusão da skill:** indicadores do topo, tabelas (quem faz o quê, sistemas e canais, dias por etapa e total, e uma tabela "regras de saldo"), pontos de atenção e "A confirmar". Os números batem com o fluxo.
 6. **Três idiomas e três PDFs** com os mesmos passos, decisões e ligações; o PDF só é gerado depois que o usuário disser que o fluxo está fechado.
 
@@ -84,7 +84,6 @@ Indicadores, End to End como gráfico, Follow Up, cadastros e NCM; o T0 (plano c
 
 ## A confirmar (entram no fluxo como pendências)
 
-- Papel do Analista de Pré Embarque no sistema: hoje só Master, Administrador e PCM têm `purchase-requests.write`; o papel Importação só lê SC. Se o Analista de Pré Embarque é o papel Importação, ele não consegue registrar SC sem uma mudança de permissão, que é tarefa à parte (autorização) e precisa da sua aprovação.
 - Em qual tela o Analista de Pré Embarque informa a conclusão do MRP (campo do item da PO).
 - Quem encerra a PO na prática (papel) e se há rotina de revisão.
 - Pagamento ao fornecedor, aprovações financeiras e remessa: quem, quando, em qual sistema.
