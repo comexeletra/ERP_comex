@@ -17,7 +17,7 @@ Uma seção da plataforma (`/fluxos`) que explica, em um único fluxograma no pa
 9. Saldo da PO que não será embarcado fica em aberto (decisão de 2026-12-17); não há passo de baixa do saldo.
 10. Multa, armazenagem e demurrage são digitados no IP pelo Analista do Pós-embarque.
 11. O início do fluxo (conclusão do MRP) é do Analista de Pré Embarque.
-12. O registro da SC pode ser feito pelo PCM e pelo Analista de Pré Embarque, pelos meios que existem hoje (importação do `mata110.xlsx` e cadastro na tela de SC). Todos os analistas têm papel de administrador (decisão de 2026-12-17): o fluxo não distingue permissões por papel e não muda permissões.
+12. O registro da SC pode ser feito pelo PCM e pelo Analista de Pré Embarque, pelos meios que existem hoje (importação do `mata110.xlsx` e cadastro na tela de SC). O fluxo não trata de papéis nem de permissões de acesso (decisão de 2026-12-17: todos os analistas terão papel de administrador).
 
 ## Regras de saldo que o fluxo precisa mostrar
 
@@ -62,7 +62,7 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
 - Usar os arquivos da skill sem editar `flow.css` nem `flow.js` para este fluxo; só o objeto `window.FLOW` e a legenda traduzida na cópia (regra da skill). Logo só `logo_oficial.webp`.
 - Nada depende de passar o mouse; nada se sobrepõe; `render.py check` sem problemas.
 - A página `/fluxos` segue as regras do projeto: `PageHeader`, tokens `var(--…)` em `app/styles/features/`, sem `title` nativo, textos nos três dicionários, `m` de `useI18n()`. Toda classe do JSX tem regra e toda regra tem uso.
-- Não mudar API, banco, migrations nem permissões de acesso. Não mexer nas variáveis da Vercel.
+- Não mudar API, banco nem migrations. Não mexer nas variáveis da Vercel.
 - Os arquivos de `public/fluxos/` são dado versionado; as fontes (`.woff2`) e a licença OFL da Nunito acompanham.
 - Cada passo descreve algo que a plataforma faz hoje; confira na tela ou na rota antes de incluir, nunca por suposição. Quando o código e a documentação divergirem, vale o código.
 
