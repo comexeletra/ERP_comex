@@ -1,0 +1,162 @@
+"use client";
+
+import { ChangeEvent, useEffect, useMemo, useState } from "react";
+import { apiFetch, readApiJson } from "../lib/api";
+import { automaticAuditReason } from "../lib/audit";
+import { matchRequester, parseProtheusScXlsx, purchaseRequestCreateBody, scImportStatus, ProtheusScRequest, ScImportStatus } from "../lib/protheus-sc-xlsx";
+import { CatalogChoice, loadCatalogChoices, OperationalOption } from "./OperationalOptionSelect";
+import { getMessages, useI18n } from "./I18nProvider";
+import { SearchableSelect } from "./SearchableSelect";
+
+type Outcome = { state: "created" } | { state: "failed"; message: string };
+
+const statusBadge: Record<ScImportStatus, string> = {
+  new: "badge-success", exists: "badge-info", "needs-requester": "badge-warning", "needs-supplier": "badge-warning",
+};
+
+export default function PurchaseRequestImport({ importers, options, onImported }:
+  { importers: string[]; options: OperationalOption[]; onImported: () => void }) {
+  const { m } = useI18n();
+  const t = m.pcm.import;
+  const [importer, setImporter] = useState("");
+  const [requests, setRequests] = useState<ProtheusScRequest[]>([]);
+  const [existing, setExisting] = useState<Set<string>>(new Set());
+  const [suppliers, setSuppliers] = useState<CatalogChoice[]>([]);
+  const [requesterByFile, setRequesterByFile] = useState<Record<string, string>>({});
+  const [supplierBySc, setSupplierBySc] = useState<Record<string, string>>({});
+  const [bulkSupplier, setBulkSupplier] = useState("");
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [reading, setReading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const registeredRequesters = useMemo(
+    () => options.filter(option => option.entity === "requester").map(option => option.value), [options]);
+
+  useEffect(() => {
+    if (!importer) { setSuppliers([]); setExisting(new Set()); return; }
+    const controller = new AbortController();
+    setError("");
+    void (async () => {
+      try {
+        const [choices, list] = await Promise.all([
+          loadCatalogChoices("suppliers", importer),
+          readApiJson<{ items: { scNumber: string }[] }>(await apiFetch(
+            `/api/v1/purchase-requests?importer=${encodeURIComponent(importer)}`, { cache: "no-store", signal: controller.signal })),
+        ]);
+        if (controller.signal.aborted) return;
+        setSuppliers(choices);
+        setExisting(new Set(list.items.map(item => item.scNumber.trim())));
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : getMessages().pcm.import.existingFailed);
+      }
+    })();
+    return () => controller.abort();
+  }, [importer]);
+
+  async function chooseFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setReading(true); setError(""); setNotice(""); setOutcomes({}); setRequests([]);
+    try {
+      const parsed = await parseProtheusScXlsx(file, getMessages());
+      const registered = options.filter(option => option.entity === "requester").map(option => option.value);
+      setRequesterByFile(Object.fromEntries([...new Set(parsed.map(item => item.requester))]
+        .filter(Boolean).map(name => [name, matchRequester(name, registered)])));
+      setSupplierBySc({}); setBulkSupplier("");
+      setRequests(parsed);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : getMessages().pcm.import.headerMissing);
+    } finally { setReading(false); }
+  }
+
+  const statusOf = (request: ProtheusScRequest) =>
+    scImportStatus(request, existing, requesterByFile[request.requester] ?? "", supplierBySc[request.scNumber] ?? "");
+  const ready = requests.filter(request => statusOf(request) === "new" && outcomes[request.scNumber]?.state !== "created");
+  const supplierOptions = suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }));
+  const requesterOptions = registeredRequesters.map(value => ({ value, label: value }));
+
+  function applyBulkSupplier() {
+    if (!bulkSupplier) return;
+    setSupplierBySc(current => ({ ...current, ...Object.fromEntries(requests
+      .filter(request => !current[request.scNumber]).map(request => [request.scNumber, bulkSupplier])) }));
+  }
+
+  async function submit() {
+    if (!importer || ready.length === 0) return;
+    setBusy(true); setError(""); setNotice("");
+    let created = 0; let failed = 0;
+    const next: Record<string, Outcome> = { ...outcomes };
+    for (const request of ready) {
+      try {
+        const response = await apiFetch("/api/v1/purchase-requests", {
+          method: "POST",
+          headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify(purchaseRequestCreateBody({ importer, request, requester: requesterByFile[request.requester],
+            supplier: supplierBySc[request.scNumber], reason: automaticAuditReason })),
+        });
+        if (!response.ok) await readApiJson<never>(response);
+        next[request.scNumber] = { state: "created" }; created += 1;
+        setExisting(current => new Set(current).add(request.scNumber.trim()));
+      } catch (cause) {
+        next[request.scNumber] = { state: "failed", message: cause instanceof Error ? cause.message : "" }; failed += 1;
+      }
+    }
+    setOutcomes(next); setNotice(t.done(created, failed)); setBusy(false);
+    if (created > 0) onImported();
+  }
+
+  return <section className="card">
+    <h2>{t.title}</h2>
+    <p>{t.help}</p>
+    <div className="operational-fields">
+      <label>{t.importer}<SearchableSelect ariaLabel={t.importer} value={importer} onChange={setImporter}
+        options={importers.map(code => ({ value: code, label: code }))} /></label>
+      <label>{t.file}<input type="file" accept=".xlsx" disabled={!importer || reading || busy} onChange={event => void chooseFile(event)} /></label>
+    </div>
+    {reading && <p role="status">{t.reading}</p>}
+    {error && <p className="notice error" role="alert">{error}</p>}
+    {notice && <p className="notice" role="status">{notice}</p>}
+    {requests.length > 0 && <>
+      <h3>{t.previewTitle(requests.length)}</h3>
+      <div className="operational-fields">
+        {Object.keys(requesterByFile).length > 0 && <fieldset>
+          <legend>{t.requesterTitle}</legend>
+          {Object.keys(requesterByFile).map(name => <label key={name}>{name}
+            <SearchableSelect ariaLabel={name} value={requesterByFile[name]} placeholder={t.requesterPlaceholder}
+              onChange={value => setRequesterByFile(current => ({ ...current, [name]: value }))} options={requesterOptions} />
+          </label>)}
+        </fieldset>}
+        <label>{t.applyAll}<SearchableSelect ariaLabel={t.applyAll} value={bulkSupplier} placeholder={t.supplierPlaceholder}
+          onChange={setBulkSupplier} options={supplierOptions} /></label>
+        <div className="button-row">
+          <button className="button secondary" type="button" disabled={!bulkSupplier || busy} onClick={applyBulkSupplier}>{t.applyAllButton}</button>
+        </div>
+      </div>
+      <div className="table-scroll"><table><thead><tr>
+        <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
+        <th>{t.columns.items}</th><th>{t.columns.supplier}</th><th>{t.columns.status}</th>
+      </tr></thead><tbody>{requests.map(request => {
+        const outcome = outcomes[request.scNumber];
+        const status = statusOf(request);
+        const label = outcome?.state === "created" ? t.status.created
+          : outcome?.state === "failed" ? t.status.failed(outcome.message)
+          : status === "new" ? t.status.new : status === "exists" ? t.status.exists
+          : status === "needs-requester" ? t.status.needsRequester : t.status.needsSupplier;
+        return <tr key={request.scNumber}>
+          <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.requester || "—"}</td>
+          <td>{request.poNumbers.join(", ") || "—"}</td><td>{request.itemCount}</td>
+          <td>{status === "exists" ? "—" : <SearchableSelect ariaLabel={`${t.columns.supplier} ${request.scNumber}`}
+            value={supplierBySc[request.scNumber] ?? ""} placeholder={t.supplierPlaceholder} options={supplierOptions}
+            onChange={value => setSupplierBySc(current => ({ ...current, [request.scNumber]: value }))} />}</td>
+          <td><span className={`badge ${outcome?.state === "created" ? "badge-success" : outcome?.state === "failed" ? "badge-danger" : statusBadge[status]}`}>{label}</span></td>
+        </tr>;
+      })}</tbody></table></div>
+      <div className="button-row">
+        <button className="button" type="button" disabled={busy || ready.length === 0} onClick={() => void submit()}>
+          {busy ? t.submitting : ready.length === 0 ? t.nothing : t.submit(ready.length)}</button>
+      </div>
+    </>}
+  </section>;
+}

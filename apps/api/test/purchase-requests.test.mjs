@@ -130,3 +130,22 @@ test("editing an SC is blocked while a linked PO is not active", async t => {
   assert.equal(response.json().code, "PO_NOT_ACTIVE");
   assert.equal(fixture.transactionQueries.some(query => query.sql.includes("UPDATE procurement.purchase_request")), false);
 });
+
+test("the body the SC import builds in the web is accepted by the SC route", async t => {
+  const { purchaseRequestCreateBody } = await import("../../web/lib/protheus-sc-xlsx.ts");
+  const fixture = await createApp(t);
+  const body = purchaseRequestCreateBody({
+    importer: "ELETRA MATRIZ",
+    request: { scNumber: " 014213 ", scDate: "2026-02-05", requester: "rudnick.pinheiro", poNumbers: ["022822"], itemCount: 2 },
+    requester: "PCM - RUDINIK", supplier: "EX000219", reason: "Registro realizado pelo usuário no portal.",
+  });
+  assert.deepEqual(Object.keys(body).sort(), ["approvalDate", "commercialPlanReceivedDate", "importer", "reason",
+    "requester", "scDate", "scNumber", "supplierText"]);
+  const created = await fixture.app.inject({ method: "POST", url: "/api/v1/purchase-requests", payload: body,
+    headers: { "x-test-subject": "pcm", "idempotency-key": "pcm-sc-import-014213" } });
+  assert.equal(created.statusCode, 201, created.body);
+  assert.equal(created.json().scNumber, "014213");
+  assert.equal(created.json().supplierText, "EX000219");
+  assert.equal(created.json().scDate, "2026-02-05");
+  assert.equal(created.json().approvalDate, null);
+});

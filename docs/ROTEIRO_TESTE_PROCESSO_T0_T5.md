@@ -54,9 +54,9 @@ Dados do IP: modal SEA, FOB, porto NGB → PEC, forwarder SAVINO DEL BENE, despa
 
 - **Tela:** Solicitações de Compra (`/pcm`).
 - **Quem:** PCM.
-- **Preencher:** SC 014213, solicitante PCM - RUDINIK, "Data de aprovação da SC" 2026-02-05.
+- **Preencher:** há duas vias. (1) Importar do Protheus: na seção "Importar SCs do Protheus" escolha a importadora, suba `mata110.xlsx`, escolha o fornecedor EX000219 (HEXING) e o solicitante PCM - RUDINIK para `rudnick.pinheiro`, e importe; a SC 014213 nasce com emissão 2026-02-05. (2) Digitar na seção "Cadastrar SC". Nas duas, depois edite a SC e informe "Data de aprovação da SC" 2026-02-05 (a importação não traz aprovação nem plano comercial).
 - **Conferir:** a aprovação fecha o T1; a SC aparece ligada à PO depois do T2 e passa o fornecedor (HEXING) para a PO.
-- Observação: a listagem de SC do Protheus (`mata110.xlsx`) mostra necessidade 2026-04-25, enquanto o histórico dos itens da PO tem 2026-05-01. Anote qual valor a tela mostra no T0; a leitura dessa listagem de SC pela plataforma não existe (fica como outra tarefa).
+- Observação: a listagem de SC do Protheus (`mata110.xlsx`) mostra necessidade 2026-04-25, enquanto o histórico dos itens da PO tem 2026-05-01. Anote qual valor a tela mostra no T0; a importação lê só número, emissão, solicitante e pedido da SC (a necessidade não é lida).
 - **Foto:** `hml-test-snapshot.mjs take t1`
 - Esperado × obtido: ______
 

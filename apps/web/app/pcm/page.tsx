@@ -8,6 +8,7 @@ import { CatalogChoice, loadCatalogChoices, loadOperationalOptions, OperationalO
 import ConfirmDialog from "../../components/ConfirmDialog";
 import { getMessages, useI18n } from "../../components/I18nProvider";
 import PageHeader from "../../components/PageHeader";
+import PurchaseRequestImport from "../../components/PurchaseRequestImport";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import type { Messages } from "../../lib/i18n/pt-BR";
 
@@ -49,6 +50,7 @@ export default function PcmPage() {
   const [importerFilter, setImporterFilter] = useState("");
   const [items, setItems] = useState<PurchaseRequestChoice[]>([]);
   const [purchaseRequestsLoading, setPurchaseRequestsLoading] = useState(true);
+  const [listVersion, setListVersion] = useState(0);
   const [options, setOptions] = useState<OperationalOption[]>([]);
   const [suppliers, setSuppliers] = useState<CatalogChoice[]>([]);
   const [supplierText, setSupplierText] = useState("");
@@ -100,7 +102,7 @@ export default function PcmPage() {
       .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : getMessages().pcm.listFailed); })
       .finally(() => { if (!controller.signal.aborted) setPurchaseRequestsLoading(false); });
     return () => controller.abort();
-  }, [importerFilter]);
+  }, [importerFilter, listVersion]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -236,6 +238,8 @@ export default function PcmPage() {
         </div>
       </form>
     </section>}
+    {!loading && canManage && !editingId && <PurchaseRequestImport importers={importers.map(item => item.code)} options={options}
+      onImported={() => setListVersion(version => version + 1)} />}
     {!loading && <section className="card">
       <h2>{t.listTitle}</h2>
       <label className="sc-list-filter">{t.historyFields.importer}<SearchableSelect ariaLabel={t.filterAria} disabled={Boolean(editingId)}
