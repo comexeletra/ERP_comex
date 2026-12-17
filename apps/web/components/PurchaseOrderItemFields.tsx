@@ -72,7 +72,7 @@ export function OperationalFieldsEditor({ fields, values, setValues, options, re
   { fields: OperationalField[]; values: OperationalFieldDraft; setValues: (value: OperationalFieldDraft) => void;
     options: OperationalOption[]; readOnlyKeys?: ReadonlySet<string> }) {
   const { m } = useI18n();
-  return <div className="operational-fields">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
+  return <div className="operational-fields operational-fields-editor">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
     {field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={values[field.key] ?? ""}
       onChange={value => setValues({ ...values, [field.key]: value })}
       options={booleanOptions(m)} /> :

@@ -25,6 +25,8 @@
 .operational-fields > label { max-width: 100%; min-width: 0; }
 .operational-fields input, .operational-fields select, .operational-fields textarea { max-width: 100%; min-width: 0; width: 100%; }
 .operational-fields select { overflow: hidden; text-overflow: ellipsis; }
+/* Labels of different lengths (one or two lines) keep their fields on the same baseline */
+.operational-fields-editor > label { align-content: end; display: grid; gap: 6px; }
 .po-header-fields { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .po-header-fields > label { align-content: start; display: grid; gap: 6px; }
 .po-header-fields .po-field-hint, .invoice-ip-fields .po-field-hint { color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: 400; line-height: 1.25; }
