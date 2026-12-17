@@ -14,6 +14,8 @@ Uma seção da plataforma (`/fluxos`) que explica, em um único fluxograma no pa
 6. SC reprovada nem entra na plataforma; por isso o fluxo não tem decisão "SC aprovada?": a SC chega já aprovada, e a nota fica em "Pontos de atenção".
 7. O encerramento da PO é manual (motivo e auditoria); não há regra automática.
 8. O pagamento entra como faixa paralela, só com o que a plataforma registra hoje. O que ela não registra vai para "A confirmar".
+9. Saldo da PO que não será embarcado fica em aberto (decisão de 2026-12-17); não há passo de baixa do saldo.
+10. Multa, armazenagem e demurrage são digitados no IP pelo Analista do Pós-embarque.
 
 ## Regras de saldo que o fluxo precisa mostrar
 
@@ -46,10 +48,10 @@ Fontes: `docs/PLANO_INVOICE_DISTRIBUICAO_POS.md`, `docs/PLANO_INVOICE_IP_AUDITOR
      O prazo da faixa é o da HQ (30 dias MTS, 45 Não MTS), mostrado só como selo.
    - **4 · Transporte (T4, trânsito):** Comex informa a ETA confirmada e a chegada efetiva (Arrival); a plataforma calcula sozinha o status do IP pelas datas (passo automático).
    - **5 · Desembaraço e entrega (T5, âmbar):** Pós-embarque registra DUIMP e a data de registro, canal aduaneiro, desembaraço, solicitação da NF e a entrega efetiva; o IP vira ENTREGUE.
-   - **6 · Saldo e ciclo de vida (cinza):** decisão "A PO ainda tem saldo sem IP?". Sim: voltar à faixa 3 para o próximo embarque (ou reduzir a quantidade pela planilha TOTVS, até o já distribuído, quando o Protheus a reduziu). Não: decisão "todos os IPs da PO estão ENTREGUES?"; Sim: encerrar a PO (manual, com motivo). A PO encerrada bloqueia edição e novas alocações e pode ser reaberta. Cancelar ou excluir a PO exige não ter alocações ativas (`PO_HAS_ACTIVE_ALLOCATIONS`); reativar e restaurar são só de Master e Administrador. IP: cancelar, reativar, excluir e restaurar, com a recusa `IP_HAS_DEPENDENCIES`. Toda transição pede motivo e grava auditoria.
-   - **Faixa paralela · Pagamentos:** prazo de pagamento da invoice (digitado pela analista na auditoria, T3); frete do IP (moeda e valor); estimativa de impostos do desembaraço (antes do registro da DUIMP); impostos pagos (R$) no T5; multa, armazenagem e demurrage quando houver. Pagamento ao fornecedor, aprovações e remessa não são registrados na plataforma: entram em "A confirmar".
+   - **6 · Saldo e ciclo de vida (cinza):** decisão "A PO ainda tem saldo sem IP?". Sim: voltar à faixa 3 para o próximo embarque; o saldo que não será embarcado fica em aberto na PO (AGUARDANDO PRODUÇÃO), sem passo próprio de baixa. Não: decisão "todos os IPs da PO estão ENTREGUES?"; Sim: encerrar a PO (manual, com motivo). A PO encerrada bloqueia edição e novas alocações e pode ser reaberta. Cancelar ou excluir a PO exige não ter alocações ativas (`PO_HAS_ACTIVE_ALLOCATIONS`); reativar e restaurar são só de Master e Administrador. IP: cancelar, reativar, excluir e restaurar, com a recusa `IP_HAS_DEPENDENCIES`. Toda transição pede motivo e grava auditoria.
+   - **Faixa paralela · Pagamentos:** prazo de pagamento da invoice (digitado pela analista na auditoria, T3); frete do IP (moeda e valor); estimativa de impostos do desembaraço (antes do registro da DUIMP); impostos pagos (R$) no T5; multa, armazenagem e demurrage (R$) quando houver, digitados no IP pelo Analista do Pós-embarque. Pagamento ao fornecedor, aprovações e remessa não são registrados na plataforma: entram em "A confirmar".
 3. **Prazos** só os do modelo do End to End (`lib/e2e-flow.ts`, cenário padrão), contados do MRP: T1 8 dias; T2 7; T3 30 (MTS) ou 45 (Não MTS); T4 55 (marítimo) ou 10 (aéreo); T5 10. O T0 (120 dias antes da necessidade) não entra porque o fluxo começa no MRP. O total é soma dos prazos, conferida por script, com as variações MTS/Não MTS e marítimo/aéreo. Passo sem prazo no modelo é "Prazo a definir".
-4. **Áreas e papéis, sem nomes de pessoas:** PCM, Comex, Compras, Pós-embarque, Analista, Master e Administrador, e o próprio sistema (passos automáticos). Sistemas: Plataforma e Protheus (como origem das planilhas). HQ e Transportadora aparecem só como responsáveis do prazo da faixa, não como passos. Canais não documentados não são inventados.
+4. **Áreas e papéis, sem nomes de pessoas:** PCM, Comex, Compras, Analista do Pós-embarque, Master e Administrador, e o próprio sistema (passos automáticos). Sistemas: Plataforma e Protheus (como origem das planilhas). HQ e Transportadora aparecem só como responsáveis do prazo da faixa, não como passos. Canais não documentados não são inventados.
 5. **Conclusão da skill:** indicadores do topo, tabelas (quem faz o quê, sistemas e canais, dias por etapa e total, e uma tabela "regras de saldo"), pontos de atenção e "A confirmar". Os números batem com o fluxo.
 6. **Três idiomas e três PDFs** com os mesmos passos, decisões e ligações; o PDF só é gerado depois que o usuário disser que o fluxo está fechado.
 
@@ -82,10 +84,9 @@ Indicadores, End to End como gráfico, Follow Up, cadastros e NCM; o T0 (plano c
 
 - Onde e por quem a conclusão do MRP é informada na plataforma hoje (campo do item da PO) e se há tela própria.
 - Quem encerra a PO na prática (papel) e se há rotina de revisão.
-- Saldo que nunca será embarcado: se a prática é reduzir a quantidade pela planilha TOTVS, remover o item ou manter o saldo aberto.
 - Pagamento ao fornecedor, aprovações financeiras e remessa: quem, quando, em qual sistema.
 - Prazo de pagamento da invoice: condições e quem o confere.
-- Multa, armazenagem e demurrage: quem digita hoje e quando (a base de despesas ainda não existe).
+- Multa, armazenagem e demurrage: quando o Analista do Pós-embarque os digita (a base de despesas ainda não existe).
 
 ## Plano
 
