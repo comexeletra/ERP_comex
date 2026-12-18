@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import Fastify from "fastify";
@@ -26,7 +27,7 @@ test("PO and SC numbers compare without zeros on the left, spaces or case", () =
   assert.equal(mrpNumberKey(""), "");
 });
 
-test("refuses unreadable dates, rows without PO and SC, repeated rows and conflicting dates, and keeps equal repeats", () => {
+test("refuses unreadable dates, rows without PO and SC, repeated rows and the same PO or SC and PO pair with two dates", () => {
   assert.deepEqual(refuseMrpPlanRows(rows), []);
   const base = { poNumber: "1", scNumber: "2", receivedDate: "2026-01-02" };
   assert.deepEqual(reasons(refuseMrpPlanRows([
@@ -35,7 +36,7 @@ test("refuses unreadable dates, rows without PO and SC, repeated rows and confli
     { ...base, sourceRow: 5, poNumber: "", scNumber: " " },
     { ...base, sourceRow: 6 },
     { ...base, sourceRow: 6, poNumber: "9", scNumber: "9" },
-    { ...base, sourceRow: 7, poNumber: "5", scNumber: "02", receivedDate: "2026-03-03" },
+    { ...base, sourceRow: 7, poNumber: "001", scNumber: "02", receivedDate: "2026-03-03" },
     { ...base, sourceRow: 8, poNumber: "01", scNumber: "7", receivedDate: "2026-03-04" },
     { ...base, sourceRow: 9, poNumber: "001", scNumber: "2" },
   ])), [[3, "DATE_INVALID"], [4, "DATE_INVALID"], [5, "KEY_MISSING"], [6, "ROW_REPEATED"], [7, "DATE_CONFLICT"], [8, "DATE_CONFLICT"]]);
@@ -48,6 +49,19 @@ test("a PO with several SCs and an SC with several POs are not conflicts while t
     { sourceRow: 5, poNumber: "2", scNumber: "10", receivedDate: "2026-01-02" },
     { sourceRow: 6, poNumber: "", scNumber: "12", receivedDate: "2026-01-09" },
   ]), []);
+});
+
+test("an SC split in two POs with two dates is kept: each PO has its own date (SC 019725 of the real workbook)", () => {
+  assert.deepEqual(refuseMrpPlanRows([
+    { sourceRow: 274, poNumber: "29570", scNumber: "19725", receivedDate: "2026-07-05" },
+    { sourceRow: 275, poNumber: "29570", scNumber: "19725", receivedDate: "2026-07-05" },
+    { sourceRow: 276, poNumber: "29165", scNumber: "19725", receivedDate: "2026-07-17" },
+  ]), []);
+  // Without a PO on one side the SC cannot tell which date is right.
+  assert.deepEqual(reasons(refuseMrpPlanRows([
+    { sourceRow: 3, poNumber: "", scNumber: "19725", receivedDate: "2026-07-05" },
+    { sourceRow: 4, poNumber: "29165", scNumber: "19725", receivedDate: "2026-07-17" },
+  ])), [[4, "DATE_CONFLICT"]]);
 });
 
 test("the summary counts rows, distinct SCs and POs and the repeated lines", () => {
@@ -193,6 +207,14 @@ const lookupRows = [
   { poNumber: "14619", scNumber: "11413", receivedDate: "2025-07-05" },
   { poNumber: "16116", scNumber: "11977", receivedDate: "2025-08-05" },
 ];
+// SC 19725 has two POs with two dates: the SC answers with the date of the PO that has more rows and says it is ambiguous.
+const splitRows = [
+  { poNumber: "29570", scNumber: "19725", receivedDate: "2026-07-05" },
+  { poNumber: "29570", scNumber: "19725", receivedDate: "2026-07-05" },
+  { poNumber: "29165", scNumber: "19725", receivedDate: "2026-07-17" },
+  { poNumber: "7", scNumber: "8", receivedDate: "2026-02-02" },
+  { poNumber: "9", scNumber: "8", receivedDate: "2026-01-01" },
+];
 const lookup = async (app, query) => app.inject({ method: "GET", url: `/api/v1/reference-loads/mrp-plan${query}` });
 
 test("the lookup answers the date of each SC and PO asked, ignoring zeros on the left, and reads once", async t => {
@@ -253,4 +275,23 @@ test("the query the web builds for the lookup is accepted by the route and answe
   assert.equal(response.statusCode, 200, response.body);
   assert.deepEqual(mrpPlanDateFor(response.json(), "011413", []), { receivedDate: "2025-07-05", fileName: "FUP POS - MRP.xlsx", source: "SC" });
   assert.deepEqual(mrpPlanDateFor(response.json(), "99999", ["16116"]), { receivedDate: "2025-08-05", fileName: "FUP POS - MRP.xlsx", source: "PO" });
+});
+
+test("an SC with two dates answers with the date of the PO that has more rows, flagged as ambiguous; a tie takes the earliest", async t => {
+  const { app } = await fixture(t, { role: "Compras", lookupLoad, lookupRows: splitRows });
+  const answer = (await lookup(app, "?sc=19725&sc=8&po=29165&po=29570")).json();
+  assert.deepEqual(answer.dates, [
+    { source: "SC", number: "19725", receivedDate: "2026-07-05", ambiguous: true },
+    { source: "SC", number: "8", receivedDate: "2026-01-01", ambiguous: true },
+    { source: "PO", number: "29165", receivedDate: "2026-07-17" },
+    { source: "PO", number: "29570", receivedDate: "2026-07-05" },
+  ]);
+});
+
+test("the real MRP workbook read by the web builds no refused rows", { skip: !existsSync(new URL("../../../FUP POS - MRP.xlsx", import.meta.url)) }, async () => {
+  const { parseMrpPlanXlsx } = await import("../../web/lib/audit-reference-xlsx.ts");
+  const { ptBR } = await import("../../web/lib/i18n/pt-BR.ts");
+  const book = await parseMrpPlanXlsx(new File([await readFile(new URL("../../../FUP POS - MRP.xlsx", import.meta.url))], "FUP POS - MRP.xlsx"), ptBR);
+  assert.equal(book.rows.length, 303);
+  assert.deepEqual(refuseMrpPlanRows(book.rows), []);
 });

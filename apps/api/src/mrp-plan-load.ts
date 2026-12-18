@@ -19,23 +19,25 @@ function validIsoDate(value: string): boolean {
 }
 
 /**
- * Rows the load refuses; nothing is written while any is left. A row needs a real date and a PO or an SC. The same SC
- * (or the same PO) with two dates is a conflict, reported on the later row; equal repeats (one IP per row) are fine.
+ * Rows the load refuses; nothing is written while any is left. A row needs a real date and a PO or an SC. The same PO
+ * with two dates is a conflict, reported on the later row. An SC split in two POs may have two dates (each PO has its own,
+ * as the user decided in the historical load for SC 019725); the same SC with two dates on rows that do not name two
+ * different POs is a conflict. Equal repeats (one IP per row) are fine.
  */
 export function refuseMrpPlanRows(rows: readonly MrpPlanInputRow[]): MrpPlanRefusal[] {
   const refused: MrpPlanRefusal[] = [];
   const seenRows = new Set<number>();
-  const scDates = new Map<string, string>(), poDates = new Map<string, string>();
+  const scEntries = new Map<string, { po: string; date: string }[]>(), poDates = new Map<string, string>();
   for (const row of rows) {
     if (seenRows.has(row.sourceRow)) { refused.push({ sourceRow: row.sourceRow, reason: "ROW_REPEATED" }); continue; }
     seenRows.add(row.sourceRow);
     if (!validIsoDate(row.receivedDate)) { refused.push({ sourceRow: row.sourceRow, reason: "DATE_INVALID" }); continue; }
     const sc = mrpNumberKey(row.scNumber), po = mrpNumberKey(row.poNumber);
     if (!row.scNumber.trim() && !row.poNumber.trim()) { refused.push({ sourceRow: row.sourceRow, reason: "KEY_MISSING" }); continue; }
-    const conflicting = (sc && scDates.has(sc) && scDates.get(sc) !== row.receivedDate)
-      || (po && poDates.has(po) && poDates.get(po) !== row.receivedDate);
+    const conflicting = (po && poDates.has(po) && poDates.get(po) !== row.receivedDate)
+      || (sc && (scEntries.get(sc) ?? []).some(entry => entry.date !== row.receivedDate && (!entry.po || !po || entry.po === po)));
     if (conflicting) { refused.push({ sourceRow: row.sourceRow, reason: "DATE_CONFLICT" }); continue; }
-    if (sc) scDates.set(sc, row.receivedDate);
+    if (sc) scEntries.set(sc, [...scEntries.get(sc) ?? [], { po, date: row.receivedDate }]);
     if (po) poDates.set(po, row.receivedDate);
   }
   return refused;
@@ -62,7 +64,8 @@ export async function insertMrpPlanRows(client: Pick<PoolClient, "query">, loadI
   [loadId, JSON.stringify(rows)]);
 }
 
-export type MrpPlanDate = { source: "SC" | "PO"; number: string; receivedDate: string };
+/** `ambiguous`: the SC has more than one date (its POs differ); the date given is the one of the PO with more rows. */
+export type MrpPlanDate = { source: "SC" | "PO"; number: string; receivedDate: string; ambiguous?: boolean };
 
 const numbers = z.union([z.string().max(40), z.array(z.string().max(40)).max(200)]).optional();
 const lookupQuery = z.object({ sc: numbers, po: numbers }).strict()
@@ -92,13 +95,23 @@ export function registerMrpPlanRoutes(app: FastifyInstance, pool: Pool): void {
          FROM catalog.reference_mrp_plan_row
          WHERE load_id = $1 AND (ltrim(upper(btrim(sc_number)), '0') = ANY($2::text[])
            OR ltrim(upper(btrim(po_number)), '0') = ANY($3::text[]))`, [load.id, scKeys, poKeys]);
-      const bySc = new Map<string, string>(), byPo = new Map<string, string>();
+      const bySc = new Map<string, Map<string, number>>(), byPo = new Map<string, string>();
       for (const row of found.rows) {
-        if (mrpNumberKey(row.scNumber)) bySc.set(mrpNumberKey(row.scNumber), row.receivedDate);
+        const scKey = mrpNumberKey(row.scNumber);
+        if (scKey) {
+          const counts = bySc.get(scKey) ?? new Map<string, number>();
+          counts.set(row.receivedDate, (counts.get(row.receivedDate) ?? 0) + 1);
+          bySc.set(scKey, counts);
+        }
         if (mrpNumberKey(row.poNumber)) byPo.set(mrpNumberKey(row.poNumber), row.receivedDate);
       }
+      // An SC with two dates answers with the date that has more rows (a tie takes the earliest) and says so.
+      const scDate = (counts: Map<string, number>) => [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
       const dates: MrpPlanDate[] = [];
-      for (const number of sc) { const date = bySc.get(mrpNumberKey(number)); if (date) dates.push({ source: "SC", number, receivedDate: date }); }
+      for (const number of sc) {
+        const counts = bySc.get(mrpNumberKey(number));
+        if (counts) dates.push({ source: "SC", number, receivedDate: scDate(counts), ...(counts.size > 1 ? { ambiguous: true } : {}) });
+      }
       for (const number of po) { const date = byPo.get(mrpNumberKey(number)); if (date) dates.push({ source: "PO", number, receivedDate: date }); }
       return { load, dates };
     });

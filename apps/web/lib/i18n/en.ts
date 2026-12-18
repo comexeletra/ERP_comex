@@ -1005,7 +1005,7 @@ export const en: Messages = {
     refusedReason: {
       CODE_MISSING: "no code", DESCRIPTION_MISSING: "no description", NCM_INVALID: "NCM without 8 digits",
       CODE_REPEATED: "repeated code", ROW_REPEATED: "repeated row", CONTENT_MISSING: "no name and no address",
-      DATE_INVALID: "missing or invalid received date", KEY_MISSING: "no PO and no SC", DATE_CONFLICT: "same SC or PO with another date",
+      DATE_INVALID: "missing or invalid received date", KEY_MISSING: "no PO and no SC", DATE_CONFLICT: "same PO with another date, or SC with another date without different POs",
     },
     refusedRow: (row: number, reason: string) => `Row ${row}: ${reason}`,
     productSummary: (rows: number, updated: number, descriptions: number, filled: number, changed: number, created: number, unchanged: number) =>

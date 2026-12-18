@@ -3,7 +3,8 @@
  * (docs/superpowers/specs/2026-12-18-mrp-plan-load-design.md). The API answers one entry per number asked and
  * found; the SC wins and its POs come next, as in the historical load. Pure functions: no screen text here.
  */
-export type MrpPlanDate = { source: "SC" | "PO"; number: string; receivedDate: string };
+/** `ambiguous`: the SC has more than one date because its POs differ; the PO's own date is the right one. */
+export type MrpPlanDate = { source: "SC" | "PO"; number: string; receivedDate: string; ambiguous?: boolean };
 export type MrpPlanLoad = { id: string; fileName: string; loadedAt: string };
 export type MrpPlanLookup = { load: MrpPlanLoad | null; dates: MrpPlanDate[] };
 export type MrpPlanSuggestion = { receivedDate: string; fileName: string; source: "SC" | "PO" };
@@ -39,7 +40,10 @@ export function mergeMrpPlanLookups(lookups: readonly MrpPlanLookup[]): MrpPlanL
   return { load: lookups.find(lookup => lookup.load)?.load ?? null, dates: lookups.flatMap(lookup => lookup.dates) };
 }
 
-/** The suggested date of an SC, or, when the SC is not in the load, of the first of its POs that is. */
+/**
+ * The suggested date of an SC, or, when the SC is not in the load, of the first of its POs that is. An SC with two dates
+ * (SC 019725, two POs) yields to the date of its own PO and keeps its own answer only when no PO is found.
+ */
 export function mrpPlanDateFor(lookup: MrpPlanLookup | null, scNumber: string, poNumbers: readonly string[] = []):
   MrpPlanSuggestion | null {
   if (!lookup?.load) return null;
@@ -47,12 +51,12 @@ export function mrpPlanDateFor(lookup: MrpPlanLookup | null, scNumber: string, p
   const find = (source: "SC" | "PO", number: string) => number.trim()
     ? lookup.dates.find(date => date.source === source && mrpNumberKey(date.number) === mrpNumberKey(number)) : undefined;
   const sc = find("SC", scNumber);
-  if (sc) return { receivedDate: sc.receivedDate, fileName, source: "SC" };
+  if (sc && !sc.ambiguous) return { receivedDate: sc.receivedDate, fileName, source: "SC" };
   for (const number of poNumbers) {
     const po = find("PO", number);
     if (po) return { receivedDate: po.receivedDate, fileName, source: "PO" };
   }
-  return null;
+  return sc ? { receivedDate: sc.receivedDate, fileName, source: "SC" } : null;
 }
 
 /** A suggestion fills only an empty field: what the analyst typed stays. `suggestedFrom` is the file the date came from. */

@@ -1005,7 +1005,7 @@ export const zhCN: Messages = {
     refusedReason: {
       CODE_MISSING: "缺少代码", DESCRIPTION_MISSING: "缺少描述", NCM_INVALID: "NCM 不是 8 位数字",
       CODE_REPEATED: "代码重复", ROW_REPEATED: "行重复", CONTENT_MISSING: "缺少名称和地址",
-      DATE_INVALID: "接收日期缺失或无效", KEY_MISSING: "没有 PO 也没有 SC", DATE_CONFLICT: "同一 SC 或 PO 的日期不同",
+      DATE_INVALID: "接收日期缺失或无效", KEY_MISSING: "没有 PO 也没有 SC", DATE_CONFLICT: "同一 PO 的日期不同，或同一 SC 的日期不同但没有不同的 PO",
     },
     refusedRow: (row: number, reason: string) => `第 ${row} 行：${reason}`,
     productSummary: (rows: number, updated: number, descriptions: number, filled: number, changed: number, created: number, unchanged: number) =>

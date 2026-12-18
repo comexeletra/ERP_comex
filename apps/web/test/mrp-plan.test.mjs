@@ -80,3 +80,11 @@ test("the SC import gets one suggestion per SC, by the SC and then by its POs", 
   assert.equal(suggestions.get("99999").receivedDate, "2025-08-05");
   assert.deepEqual([...mrpSuggestionsForImport(requests, null)], []);
 });
+
+test("an SC with two dates yields to the date of its own PO, and stays the answer when no PO is found", () => {
+  const split = { load, dates: [{ source: "SC", number: "19725", receivedDate: "2026-07-05", ambiguous: true },
+    { source: "PO", number: "29165", receivedDate: "2026-07-17" }] };
+  assert.deepEqual(mrpPlanDateFor(split, "19725", ["29165"]), { receivedDate: "2026-07-17", fileName: load.fileName, source: "PO" });
+  assert.deepEqual(mrpPlanDateFor(split, "19725", ["00001"]), { receivedDate: "2026-07-05", fileName: load.fileName, source: "SC" });
+  assert.deepEqual(mrpPlanDateFor(split, "19725", []), { receivedDate: "2026-07-05", fileName: load.fileName, source: "SC" });
+});

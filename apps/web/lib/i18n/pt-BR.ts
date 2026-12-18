@@ -1008,7 +1008,7 @@ export const ptBR = {
     refusedReason: {
       CODE_MISSING: "sem código", DESCRIPTION_MISSING: "sem descrição", NCM_INVALID: "NCM sem 8 dígitos",
       CODE_REPEATED: "código repetido", ROW_REPEATED: "linha repetida", CONTENT_MISSING: "sem nome e sem endereço",
-      DATE_INVALID: "data de recebimento ausente ou inválida", KEY_MISSING: "sem PO e sem SC", DATE_CONFLICT: "mesma SC ou PO com outra data",
+      DATE_INVALID: "data de recebimento ausente ou inválida", KEY_MISSING: "sem PO e sem SC", DATE_CONFLICT: "mesma PO com outra data, ou SC com outra data sem POs diferentes",
     },
     refusedRow: (row: number, reason: string) => `Linha ${row}: ${reason}`,
     productSummary: (rows: number, updated: number, descriptions: number, filled: number, changed: number, created: number, unchanged: number) =>
