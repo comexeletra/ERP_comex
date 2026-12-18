@@ -2621,6 +2621,7 @@ export const ptBR = {
     sea: "Marítimo",
   },
   pcm: {
+    mrpPlanSuggested: (file: string, source: "SC" | "PO") => `Data do plano sugerida pela planilha MRP (${file}, pela ${source}). Você pode alterá-la.`,
     importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
     importerWithoutCnpj: (name: string) => `${name} · sem CNPJ cadastrado`,
     importerNoCnpjWarning: "Esta importadora não tem CNPJ cadastrado: depois não será possível criar POs novas para as SCs dela. Escolha a importadora com CNPJ ou cadastre o CNPJ antes.",
@@ -2640,7 +2641,7 @@ export const ptBR = {
       invalidDate: (row: number) => `Linha ${row}: a data de emissão não é uma data válida.`,
       existingFailed: "Não foi possível consultar as SCs já cadastradas desta importadora.",
       previewTitle: (count: number) => `${count} SC(s) na planilha`,
-      columns: { sc: "SC", issueDate: "Emissão", necessity: "Necessidade", requester: "Solicitante do arquivo", orders: "Pedido", items: "Itens", supplier: "Fornecedor", status: "Situação" },
+      columns: { sc: "SC", issueDate: "Emissão", necessity: "Necessidade", mrpPlan: "Plano MRP", requester: "Solicitante do arquivo", orders: "Pedido", items: "Itens", supplier: "Fornecedor", status: "Situação" },
       filialLabel: "Filial do arquivo",
       filialHint: (filial: string, remembered: boolean) => remembered ? `${filial} (importadora lembrada da última importação)` : `${filial}: escolha a importadora; a escolha fica lembrada neste navegador.`,
       requesterRemembered: "Ligações de solicitante lembradas deste navegador foram aplicadas.",

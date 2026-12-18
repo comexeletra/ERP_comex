@@ -982,7 +982,7 @@ export const en: Messages = {
   },
   referenceLoads: {
     title: "Reference loads",
-    intro: "The product DATABASE and the manufacturer list update the catalog and become the reference of the invoice audit. The preview shows what changes before saving. The MRP workbook keeps the date the commercial plan was received, suggested when SCs and POs are created.",
+    intro: "The product DATABASE and the manufacturer list update the catalog and become the reference of the invoice audit. The preview shows what changes before saving. The MRP workbook keeps the plan-received date, suggested for new SCs and POs.",
     noPermission: "Only Master and Administrador load the DATABASE, the manufacturer list and the MRP workbook.",
     loading: "Loading the latest loads…",
     loadError: "Could not read the loads. Reload the page.",
@@ -2618,6 +2618,7 @@ export const en: Messages = {
     sea: "Sea",
   },
   pcm: {
+    mrpPlanSuggested: (file: string, source: "SC" | "PO") => `Plan date suggested from the MRP workbook (${file}, by ${source}). You can change it.`,
     importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
     importerWithoutCnpj: (name: string) => `${name} · no CNPJ registered`,
     importerNoCnpjWarning: "This importer has no CNPJ registered: new POs cannot be created later for its SCs. Choose the importer with a CNPJ or register the CNPJ first.",
@@ -2637,7 +2638,7 @@ export const en: Messages = {
       invalidDate: (row: number) => `Row ${row}: the issue date is not a valid date.`,
       existingFailed: "Could not check the SCs already registered for this importer.",
       previewTitle: (count: number) => `${count} SC(s) in the spreadsheet`,
-      columns: { sc: "SC", issueDate: "Issue date", necessity: "Necessity", requester: "Requester in the file", orders: "Order", items: "Items", supplier: "Supplier", status: "Status" },
+      columns: { sc: "SC", issueDate: "Issue date", necessity: "Necessity", mrpPlan: "MRP plan", requester: "Requester in the file", orders: "Order", items: "Items", supplier: "Supplier", status: "Status" },
       filialLabel: "Filial in the file",
       filialHint: (filial: string, remembered: boolean) => remembered ? `${filial} (importer remembered from the last import)` : `${filial}: choose the importer; the choice is remembered in this browser.`,
       requesterRemembered: "Requester links remembered by this browser were applied.",

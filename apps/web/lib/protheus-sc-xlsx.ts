@@ -146,13 +146,15 @@ export function scImportStatus(request: ProtheusScRequest, existingScNumbers: Se
   return "new";
 }
 
-export function purchaseRequestCreateBody(input: { importer: string; request: ProtheusScRequest; requester: string; supplier: string; reason: string }) {
+export function purchaseRequestCreateBody(input: { importer: string; request: ProtheusScRequest; requester: string; supplier: string; reason: string;
+  commercialPlanReceivedDate?: string | null }) {
   return {
     importer: input.importer,
     scNumber: input.request.scNumber.trim(),
     supplierText: input.supplier,
     scDate: input.request.scDate,
-    commercialPlanReceivedDate: null,
+    // A data vem da carga da planilha MRP, quando ela tem a SC (ou a PO dela).
+    commercialPlanReceivedDate: input.commercialPlanReceivedDate || null,
     requester: input.requester,
     approvalDate: null,
     // Só vai quando a SC tem necessidade: uma API anterior à M083 recusa o campo.

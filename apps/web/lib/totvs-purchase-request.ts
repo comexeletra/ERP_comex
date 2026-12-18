@@ -5,6 +5,7 @@ export type TotvsPurchaseRequestChoice = {
   importer: string;
   scNumber: string;
   supplierText: string | null;
+  commercialPlanReceivedDate?: string | null;
 };
 
 export type TotvsPurchaseRequestClassification =

@@ -234,3 +234,18 @@ test("changing the SC supplier also releases the old supplier entity, or the dat
   assert.ok(uses.length >= 2 && uses.every(use => use === "$4::varchar"), `parameter $4 needs the same cast everywhere: ${uses}`);
   assert.equal(update.values[3], "SUP-200");
 });
+
+test("the body the SC import builds with the MRP plan date is accepted and the date is saved", async t => {
+  const { purchaseRequestCreateBody } = await import("../../web/lib/protheus-sc-xlsx.ts");
+  const fixture = await createApp(t);
+  const body = purchaseRequestCreateBody({
+    importer: "ELETRA MATRIZ",
+    request: { scNumber: "014213", scDate: "2026-02-05", necessityDate: null, filial: "", requester: "x", poNumbers: [], itemCount: 1 },
+    requester: "PCM - RUDINIK", supplier: "EX000219", reason: "Registro realizado pelo usuário no portal.",
+    commercialPlanReceivedDate: "2025-07-05",
+  });
+  const created = await fixture.app.inject({ method: "POST", url: "/api/v1/purchase-requests", payload: body,
+    headers: { "x-test-subject": "pcm", "idempotency-key": "pcm-sc-import-mrp-014213" } });
+  assert.equal(created.statusCode, 201, created.body);
+  assert.equal(created.json().commercialPlanReceivedDate, "2025-07-05");
+});

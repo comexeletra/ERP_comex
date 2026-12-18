@@ -109,3 +109,11 @@ test("remembered choices are read by Filial or login, only while the value is st
   assert.doesNotThrow(() => rememberChoice(broken, "importer", filial, "ELETRA MATRIZ"));
   assert.equal(rememberedChoice(null, "importer", filial, ["ELETRA MATRIZ"]), "");
 });
+
+test("the create body carries the plan-received date only when the MRP load had one", () => {
+  const request = { scNumber: "014213", scDate: "2026-02-05", necessityDate: null, filial: "", requester: "x", poNumbers: [], itemCount: 1 };
+  const input = { importer: "ELETRA MATRIZ", request, requester: "PCM - X", supplier: "EX000219", reason: "r" };
+  assert.equal(purchaseRequestCreateBody(input).commercialPlanReceivedDate, null);
+  assert.equal(purchaseRequestCreateBody({ ...input, commercialPlanReceivedDate: "2025-07-05" }).commercialPlanReceivedDate, "2025-07-05");
+  assert.equal(purchaseRequestCreateBody({ ...input, commercialPlanReceivedDate: "" }).commercialPlanReceivedDate, null);
+});

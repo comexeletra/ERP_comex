@@ -22,6 +22,7 @@ import { parseTotvsPoXlsx, totvsImporterResolved as totvsImporterResolvedBySheet
 import { formatNumber } from "../lib/format-number";
 import { estimatedProductTotal, productPriceReferenceForCurrency } from "../lib/product-price-reference";
 import { formatUsDate } from "../lib/date-format";
+import { loadMrpPlanLookup, mrpPlanDateFor, type MrpPlanSuggestion } from "../lib/mrp-plan";
 import { ChinaInvoiceDraft, parseChinaInvoiceXlsx } from "../lib/china-invoice-xlsx";
 import { clearInvoiceCommandKey, invoiceCommandKey } from "../lib/invoice-command-key";
 import { persistSessionDraft } from "../lib/po-draft-storage";
@@ -235,6 +236,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   const [newScDate, setNewScDate] = useState("");
   const [newScApprovalDate, setNewScApprovalDate] = useState("");
   const [newScCommercialPlanReceivedDate, setNewScCommercialPlanReceivedDate] = useState("");
+  const [mrpHint, setMrpHint] = useState("");
   const [draftStorageWarning, setDraftStorageWarning] = useState("");
   const [commonItemFields, setCommonItemFields] = useState<OperationalFieldDraft>(blankPurchaseOrderItemFields);
   const [createdPoId, setCreatedPoId] = useState("");
@@ -438,6 +440,14 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
     operational: { ...current.operational, ncm: product?.ncmCode ?? "" } });
   }
 
+  // A carga da planilha MRP sugere a data de recebimento do plano pela SC e, depois, pela PO; falha da consulta não trava a tela.
+  async function suggestPlanDate(scNumber: string, poNumber: string): Promise<MrpPlanSuggestion | null> {
+    const lookup = await loadMrpPlanLookup(path => apiFetch(path, { cache: "no-store" }), [scNumber], [poNumber]);
+    const suggestion = mrpPlanDateFor(lookup, scNumber, [poNumber]);
+    if (suggestion) setMrpHint(getMessages().pcm.mrpPlanSuggested(suggestion.fileName, suggestion.source));
+    return suggestion;
+  }
+
   async function selectTotvsProductFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
@@ -445,7 +455,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
     setTotvsFileName(file.name); setTotvsRows([]); setTotvsHeader(null); setTotvsSpreadsheetTotal("");
     setTotvsCalculatedTotal(""); setTotvsImporterMatches([]); setTotvsImportHash("");
     setTotvsCurrency("CNY"); setTotvsFileError(""); setTotvsApplied(false); setTotvsParsing(true);
-    setNewScRequester(""); setNewScDate(""); setNewScApprovalDate(""); setNewScCommercialPlanReceivedDate("");
+    setNewScRequester(""); setNewScDate(""); setNewScApprovalDate(""); setNewScCommercialPlanReceivedDate(""); setMrpHint("");
     setPoPreflight(null); setConfirmDuplicateNumber(false); setDuplicateNumberJustification("");
     try {
       const result = await parseTotvsPoXlsx(file, m);
@@ -469,6 +479,15 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
           ...purchaseRequestNecessityFields(classification.request) }));
       } else {
         setCommonItemFields(current => ({ ...current, scNumber: result.header.scNumber }));
+      }
+      const hasPlanDate = (classification.kind === "match" || classification.kind === "supplier-mismatch")
+        && Boolean(classification.request.commercialPlanReceivedDate);
+      if (!hasPlanDate) {
+        const suggestion = await suggestPlanDate(result.header.scNumber, result.header.number);
+        if (suggestion) {
+          setNewScCommercialPlanReceivedDate(current => current || suggestion.receivedDate);
+          setCommonItemFields(current => current.commercialPlanReceivedDate ? current : { ...current, commercialPlanReceivedDate: suggestion.receivedDate });
+        }
       }
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       setTotvsImportHash(Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join(""));
@@ -641,6 +660,11 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
     if (selected) setImporter(selected.importer);
     setCommonItemFields(current => ({ ...current, ...purchaseRequestOperationalFields(selected), ...purchaseRequestNecessityFields(selected),
       ...(!selected && totvsHeader ? { scNumber: totvsHeader.scNumber } : {}) }));
+    if (selected && !selected.commercialPlanReceivedDate) {
+      void suggestPlanDate(selected.scNumber, number).then(suggestion => {
+        if (suggestion) setCommonItemFields(current => current.commercialPlanReceivedDate ? current : { ...current, commercialPlanReceivedDate: suggestion.receivedDate });
+      });
+    }
   }
 
   async function createPurchaseOrder(preflight: PurchaseOrderPreflight | null) {
@@ -1029,6 +1053,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
                       onChange={event => setNewScCommercialPlanReceivedDate(event.target.value)} /></label>
                   </div>
                 </div>}
+                {mrpHint && <p className="muted" role="status">{mrpHint}</p>}
                 {selectedScConflictsWithTotvs && <p role="alert">{t.selectedScConflict}</p>}
                 <p>{t.totals(totvsCurrency, formatNumber(totvsSpreadsheetTotal), formatNumber(totvsCalculatedTotal))}</p>
                 <label>{t.poCurrency}<OperationalOptionSelect entity="currency" value={totvsCurrency} values={options}

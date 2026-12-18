@@ -5,6 +5,7 @@ import { apiFetch, readApiJson } from "../lib/api";
 import { automaticAuditReason } from "../lib/audit";
 import { matchRequester, parseProtheusScXlsx, purchaseRequestCreateBody, scImportStatus, ProtheusScRequest, ScImportStatus } from "../lib/protheus-sc-xlsx";
 import { importerAcceptsNewPos, importerOptionLabel, type ImporterChoice } from "../lib/importer-options";
+import { loadMrpPlanLookup, mrpSuggestionsForImport, type MrpPlanSuggestion } from "../lib/mrp-plan";
 import { rememberChoice, rememberedChoice, ChoiceStorage } from "../lib/sc-import-memory";
 import { CatalogChoice, loadCatalogChoices, OperationalOption } from "./OperationalOptionSelect";
 import FilePickerField from "./FilePickerField";
@@ -32,6 +33,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
   const [requesterByFile, setRequesterByFile] = useState<Record<string, string>>({});
   const [supplierBySc, setSupplierBySc] = useState<Record<string, string>>({});
   const [bulkSupplier, setBulkSupplier] = useState("");
+  const [planBySc, setPlanBySc] = useState<Record<string, MrpPlanSuggestion>>({});
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [filial, setFilial] = useState("");
   const [importerRemembered, setImporterRemembered] = useState(false);
@@ -69,7 +71,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
     event.target.value = "";
     if (!file) return;
     setFileName(file.name);
-    setReading(true); setError(""); setNotice(null); setOutcomes({}); setRequests([]);
+    setReading(true); setError(""); setNotice(null); setOutcomes({}); setRequests([]); setPlanBySc({});
     try {
       const parsed = await parseProtheusScXlsx(file, getMessages());
       const registered = options.filter(option => option.entity === "requester").map(option => option.value);
@@ -81,6 +83,10 @@ export default function PurchaseRequestImport({ importers, options, onImported }
       setRequesterByFile(Object.fromEntries([...new Set(parsed.map(item => item.requester))]
         .filter(Boolean).map(name => [name, matchRequester(name, registered) || rememberedChoice(storage, "requester", name, registered)])));
       setSupplierBySc({}); setBulkSupplier("");
+      // A carga da planilha MRP sugere a data de recebimento do plano de cada SC (pela SC e, depois, pelas POs dela).
+      const lookup = await loadMrpPlanLookup(path => apiFetch(path, { cache: "no-store" }), parsed.map(item => item.scNumber),
+        parsed.flatMap(item => item.poNumbers));
+      setPlanBySc(Object.fromEntries(mrpSuggestionsForImport(parsed, lookup)));
       setRequests(parsed);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : getMessages().pcm.import.headerMissing);
@@ -110,7 +116,8 @@ export default function PurchaseRequestImport({ importers, options, onImported }
           method: "POST",
           headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
           body: JSON.stringify(purchaseRequestCreateBody({ importer, request, requester: requesterByFile[request.requester],
-            supplier: supplierBySc[request.scNumber], reason: automaticAuditReason })),
+            supplier: supplierBySc[request.scNumber], reason: automaticAuditReason,
+            commercialPlanReceivedDate: planBySc[request.scNumber]?.receivedDate })),
         });
         if (!response.ok) await readApiJson<never>(response);
         next[request.scNumber] = { state: "created" }; created += 1;
@@ -164,7 +171,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
           </div>
         </div>
         <div className="table-scroll"><table className="sc-import-table"><thead><tr>
-          <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.necessity}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
+          <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.necessity}</th><th>{t.columns.mrpPlan}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
           <th>{t.columns.items}</th><th>{t.columns.supplier}</th><th>{t.columns.status}</th>
         </tr></thead><tbody>{requests.map(request => {
           const outcome = outcomes[request.scNumber];
@@ -174,7 +181,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
             : status === "new" ? t.status.new : status === "exists" ? t.status.exists
             : status === "needs-requester" ? t.status.needsRequester : t.status.needsSupplier;
           return <tr key={request.scNumber}>
-            <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.necessityDate ?? "—"}</td><td>{request.requester || "—"}</td>
+            <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.necessityDate ?? "—"}</td><td>{planBySc[request.scNumber]?.receivedDate ?? "—"}</td><td>{request.requester || "—"}</td>
             <td>{request.poNumbers.join(", ") || "—"}</td><td>{request.itemCount}</td>
             <td>{status === "exists" ? "—" : <SearchableSelect ariaLabel={`${t.columns.supplier} ${request.scNumber}`}
               value={supplierBySc[request.scNumber] ?? ""} placeholder={t.supplierPlaceholder} options={supplierOptions}

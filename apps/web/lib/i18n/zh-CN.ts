@@ -2618,6 +2618,7 @@ export const zhCN: Messages = {
     sea: "海运",
   },
   pcm: {
+    mrpPlanSuggested: (file: string, source: "SC" | "PO") => `已根据 MRP 表格（${file}，按 ${source}）建议计划日期，可以修改。`,
     importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
     importerWithoutCnpj: (name: string) => `${name} · 未登记 CNPJ`,
     importerNoCnpjWarning: "该进口商未登记 CNPJ：之后无法为其采购申请创建新的 PO。请选择有 CNPJ 的进口商，或先登记 CNPJ。",
@@ -2637,7 +2638,7 @@ export const zhCN: Messages = {
       invalidDate: (row: number) => `第 ${row} 行：开立日期不是有效日期。`,
       existingFailed: "无法查询该进口商已登记的采购申请。",
       previewTitle: (count: number) => `表格中有 ${count} 个采购申请`,
-      columns: { sc: "采购申请", issueDate: "开立日期", necessity: "需求日期", requester: "文件中的申请人", orders: "订单", items: "明细", supplier: "供应商", status: "状态" },
+      columns: { sc: "采购申请", issueDate: "开立日期", necessity: "需求日期", mrpPlan: "MRP 计划", requester: "文件中的申请人", orders: "订单", items: "明细", supplier: "供应商", status: "状态" },
       filialLabel: "文件中的分公司",
       filialHint: (filial: string, remembered: boolean) => remembered ? `${filial}（沿用上次导入选择的进口商）` : `${filial}：请选择进口商；此选择会保存在本浏览器中。`,
       requesterRemembered: "已应用本浏览器记住的申请人对应关系。",

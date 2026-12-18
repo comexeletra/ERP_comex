@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { apiFetch, readApiJson } from "../../lib/api";
 import { automaticAuditReason } from "../../lib/audit";
 import { PurchaseRequestChoice } from "../../components/PurchaseRequestSelect";
@@ -11,6 +11,7 @@ import PageHeader from "../../components/PageHeader";
 import PurchaseRequestImport from "../../components/PurchaseRequestImport";
 import { SearchableSelect } from "../../components/SearchableSelect";
 import { importerOptionLabel, type ImporterChoice } from "../../lib/importer-options";
+import { applyMrpSuggestion, loadMrpPlanLookup, mrpPlanDateFor } from "../../lib/mrp-plan";
 import type { Messages } from "../../lib/i18n/pt-BR";
 
 type Importer = ImporterChoice;
@@ -60,6 +61,9 @@ export default function PcmPage() {
   const [necessityDate, setNecessityDate] = useState("");
   const [requester, setRequester] = useState("");
   const [commercialPlanReceivedDate, setCommercialPlanReceivedDate] = useState("");
+  const [mrpHint, setMrpHint] = useState("");
+  const planDateRef = useRef("");
+  useEffect(() => { planDateRef.current = commercialPlanReceivedDate; }, [commercialPlanReceivedDate]);
   const [approvalDate, setApprovalDate] = useState("");
   const [editingId, setEditingId] = useState("");
   const [editingVersion, setEditingVersion] = useState("");
@@ -137,7 +141,7 @@ export default function PcmPage() {
             approvalDate: approvalDate || null, ...(necessityDate ? { necessityDate } : {}), reason: automaticAuditReason }),
         });
       const saved = await readApiJson<PurchaseRequestChoice>(response);
-      setScNumber(""); setSupplierText(""); setScDate(""); setNecessityDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setApprovalDate("");
+      setScNumber(""); setSupplierText(""); setScDate(""); setNecessityDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setMrpHint(""); setApprovalDate("");
       setEditingId(""); setEditingVersion(""); setEditReason("");
       const query = new URLSearchParams();
       if (importerFilter) query.set("importer", importerFilter);
@@ -154,13 +158,13 @@ export default function PcmPage() {
   function startEditing(item: PurchaseRequestChoice) {
     setEditingId(item.id); setEditingVersion(item.version); setImporter(item.importer);
     setScNumber(item.scNumber); setSupplierText(item.supplierText ?? ""); setScDate(item.scDate ?? ""); setNecessityDate(item.necessityDate ?? ""); setRequester(item.requester);
-    setCommercialPlanReceivedDate(item.commercialPlanReceivedDate ?? ""); setApprovalDate(item.approvalDate ?? "");
+    setCommercialPlanReceivedDate(item.commercialPlanReceivedDate ?? ""); setMrpHint(""); setApprovalDate(item.approvalDate ?? "");
     setEditReason(""); setError(""); setNotice(t.editing(item.scNumber));
   }
 
   function cancelEditing() {
     setEditingId(""); setEditingVersion(""); setEditReason("");
-    setScNumber(""); setSupplierText(""); setScDate(""); setNecessityDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setApprovalDate("");
+    setScNumber(""); setSupplierText(""); setScDate(""); setNecessityDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setMrpHint(""); setApprovalDate("");
     setNotice(""); setError("");
   }
 
@@ -174,6 +178,17 @@ export default function PcmPage() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.historyFailed);
     } finally { setHistoryLoading(false); }
+  }
+
+  // Nova SC com a data do plano vazia: a carga da planilha MRP sugere a data da SC; o que a pessoa digitou fica.
+  async function suggestPlanDate() {
+    if (editingId || planDateRef.current || !scNumber.trim()) return;
+    const lookup = await loadMrpPlanLookup(path => apiFetch(path, { cache: "no-store" }), [scNumber], []);
+    const suggestion = mrpPlanDateFor(lookup, scNumber);
+    const applied = applyMrpSuggestion(planDateRef.current, suggestion);
+    if (!suggestion || !applied.suggestedFrom) return;
+    setCommercialPlanReceivedDate(applied.value);
+    setMrpHint(getMessages().pcm.mrpPlanSuggested(applied.suggestedFrom, suggestion.source));
   }
 
   async function deletePurchaseRequest() {
@@ -222,13 +237,15 @@ export default function PcmPage() {
         <div className="operational-fields">
           <label>{t.historyFields.importer}<SearchableSelect ariaLabel={t.historyFields.importer} required value={importer} onChange={setImporter}
             options={importers.map(item => ({ value: item.code, label: importerOptionLabel(item, m) }))} /></label>
-          <label>{t.historyFields.scNumber}<input required maxLength={80} value={scNumber} onChange={event => setScNumber(event.target.value)} /></label>
+          <label>{t.historyFields.scNumber}<input required maxLength={80} value={scNumber} onChange={event => setScNumber(event.target.value)}
+            onBlur={() => void suggestPlanDate()} /></label>
           <label>{t.historyFields.supplierText}<SearchableSelect ariaLabel={t.historyFields.supplierText} required value={supplierText} onChange={setSupplierText}
             options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
           <label>{t.historyFields.scDate}<input type="date" value={scDate} onChange={event => setScDate(event.target.value)} /></label>
           <label>{t.historyFields.necessityDate}<input type="date" value={necessityDate} onChange={event => setNecessityDate(event.target.value)} /></label>
           <label>{m.fields.commercialPlanReceivedDate}<input type="date" value={commercialPlanReceivedDate}
-            onChange={event => setCommercialPlanReceivedDate(event.target.value)} /></label>
+            onChange={event => { setCommercialPlanReceivedDate(event.target.value); setMrpHint(""); }} />
+            {mrpHint && <small className="muted">{mrpHint}</small>}</label>
           <label>{t.historyFields.requester}<OperationalOptionSelect required entity="requester" value={requester} values={options}
             onChange={setRequester} /></label>
           <label>{t.approvalDate}<input type="date" value={approvalDate} onChange={event => setApprovalDate(event.target.value)} /></label>

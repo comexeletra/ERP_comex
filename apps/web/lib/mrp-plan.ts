@@ -54,3 +54,39 @@ export function mrpPlanDateFor(lookup: MrpPlanLookup | null, scNumber: string, p
   }
   return null;
 }
+
+/** A suggestion fills only an empty field: what the analyst typed stays. `suggestedFrom` is the file the date came from. */
+export function applyMrpSuggestion(current: string, suggestion: MrpPlanSuggestion | null): { value: string; suggestedFrom: string | null } {
+  if (current || !suggestion) return { value: current, suggestedFrom: null };
+  return { value: suggestion.receivedDate, suggestedFrom: suggestion.fileName };
+}
+
+/**
+ * The lookup through the caller's fetch (the screens pass `apiFetch`). Any failure — no load, no permission, offline, a
+ * route not published yet — answers null: the suggestion is a help and never blocks creating an SC or a PO.
+ */
+export async function loadMrpPlanLookup(fetcher: (path: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }>,
+  scNumbers: readonly string[], poNumbers: readonly string[]): Promise<MrpPlanLookup | null> {
+  const queries = mrpPlanQueries(scNumbers, poNumbers);
+  if (queries.length === 0) return null;
+  try {
+    const answers: MrpPlanLookup[] = [];
+    for (const query of queries) {
+      const response = await fetcher(`/api/v1/reference-loads/mrp-plan${query}`);
+      if (!response.ok) return null;
+      answers.push(await response.json() as MrpPlanLookup);
+    }
+    return mergeMrpPlanLookups(answers);
+  } catch { return null; }
+}
+
+/** One suggestion per SC of the Protheus listing: by the SC, then by the POs the listing names for it. */
+export function mrpSuggestionsForImport(requests: readonly { scNumber: string; poNumbers: readonly string[] }[],
+  lookup: MrpPlanLookup | null): Map<string, MrpPlanSuggestion> {
+  const suggestions = new Map<string, MrpPlanSuggestion>();
+  for (const request of requests) {
+    const suggestion = mrpPlanDateFor(lookup, request.scNumber, request.poNumbers);
+    if (suggestion) suggestions.set(request.scNumber, suggestion);
+  }
+  return suggestions;
+}
