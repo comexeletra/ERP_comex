@@ -1,6 +1,14 @@
 # API ERP na VPS Hostinger
 
 
+
+## Nomes antigos de importadora com CNPJ no HML (2026-12-18)
+
+Pedido do usuário: o nome antigo da planilha histórica e a importadora oficial são a mesma empresa. Só dados, sem migration, no HML (`erp_po_totvs_hml`): `cnpj` e `short_name` foram copiados da importadora oficial para o nome antigo, com `audit.audit_log` e `audit.outbox_message` como a edição da tela de Valores das entidades (ator `claude-code#hml-importer-correlation`; ensaiado com ROLLBACK antes).
+- `Eletra Matriz` ← ELETRA ENERGY-MATRIZ (12.115.480/0001-15); `Eletra Cwb` ← ELETRA CURITIBA (…/0005-49); `ELETRA For` ← ELETRA GALPAO-FORTALEZA (…/0002-04); `ELETRA MAO` ← ELETRA MANAUS (…/0003-87). O `code` ficou como estava.
+- `ELETRA FILIAL` e `Livoltek Manaus` seguem sem CNPJ (sem equivalente identificado).
+- Efeito: nome antigo e oficial passam a ter o mesmo CNPJ; no envio de uma PO com CNPJ (layout padrão) a tela pede para escolher entre as duas, como já acontece com Manaus e Manaus IMP 5.
+
 ## Necessidade da SC (M083) no HML (2026-12-18)
 
 O commit `363ab01` (na `homologacao` depois do rebase: `ad96071`, com `apps/api` idêntico) guarda a necessidade da SC (`procurement.purchase_request.necessity_date`, opcional) e faz a importação de SCs do Protheus (`mata110`) lê-la, junto da Filial e do solicitante (`docs/superpowers/specs/2026-12-17-sc-import-protheus-design.md`). A API aceita `necessityDate` opcional; a web só o envia quando a SC tem necessidade, então web e API sobem juntas (a API anterior recusa o campo).
