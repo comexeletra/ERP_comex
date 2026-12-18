@@ -224,7 +224,9 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
 
         const updated = await client.query(
           `UPDATE procurement.purchase_request
-           SET importer = $2, sc_number = $3, normalized_sc_number = upper(btrim($3::varchar)), supplier_text = $4, sc_date = $5,
+           SET importer = $2, sc_number = $3, normalized_sc_number = upper(btrim($3::varchar)), supplier_text = $4,
+               -- Troca de fornecedor solta o cadastro antigo: com a referência antiga o gatilho do banco refaz o texto antigo.
+               supplier_entry_id = CASE WHEN supplier_text IS DISTINCT FROM $4 THEN NULL ELSE supplier_entry_id END, sc_date = $5,
                commercial_plan_received_date = $6, requester = $7, approval_date = $8, necessity_date = $9,
                version = version + 1, updated_at = now()
            WHERE id = $1
