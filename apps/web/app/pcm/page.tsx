@@ -23,7 +23,7 @@ type PurchaseRequestHistory = {
   reason: string;
 };
 
-const historyFields = ["supplierText", "importer", "scNumber", "scDate", "requester", "commercialPlanReceivedDate",
+const historyFields = ["supplierText", "importer", "scNumber", "scDate", "necessityDate", "requester", "commercialPlanReceivedDate",
   "approvalDate"] as const;
 
 function historyChanges(event: PurchaseRequestHistory, m: Messages) {
@@ -56,6 +56,7 @@ export default function PcmPage() {
   const [supplierText, setSupplierText] = useState("");
   const [scNumber, setScNumber] = useState("");
   const [scDate, setScDate] = useState("");
+  const [necessityDate, setNecessityDate] = useState("");
   const [requester, setRequester] = useState("");
   const [commercialPlanReceivedDate, setCommercialPlanReceivedDate] = useState("");
   const [approvalDate, setApprovalDate] = useState("");
@@ -125,17 +126,17 @@ export default function PcmPage() {
           headers: { "content-type": "application/json", "X-Record-Version": editingVersion },
           body: JSON.stringify({ importer, scNumber, supplierText, scDate: scDate || null, requester,
             commercialPlanReceivedDate: commercialPlanReceivedDate || null,
-            approvalDate: approvalDate || null, reason: editReason }),
+            approvalDate: approvalDate || null, necessityDate: necessityDate || null, reason: editReason }),
         })
         : await apiFetch("/api/v1/purchase-requests", {
           method: "POST",
           headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
           body: JSON.stringify({ importer, scNumber, supplierText, scDate: scDate || null, requester,
             commercialPlanReceivedDate: commercialPlanReceivedDate || null,
-            approvalDate: approvalDate || null, reason: automaticAuditReason }),
+            approvalDate: approvalDate || null, ...(necessityDate ? { necessityDate } : {}), reason: automaticAuditReason }),
         });
       const saved = await readApiJson<PurchaseRequestChoice>(response);
-      setScNumber(""); setSupplierText(""); setScDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setApprovalDate("");
+      setScNumber(""); setSupplierText(""); setScDate(""); setNecessityDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setApprovalDate("");
       setEditingId(""); setEditingVersion(""); setEditReason("");
       const query = new URLSearchParams();
       if (importerFilter) query.set("importer", importerFilter);
@@ -151,14 +152,14 @@ export default function PcmPage() {
 
   function startEditing(item: PurchaseRequestChoice) {
     setEditingId(item.id); setEditingVersion(item.version); setImporter(item.importer);
-    setScNumber(item.scNumber); setSupplierText(item.supplierText ?? ""); setScDate(item.scDate ?? ""); setRequester(item.requester);
+    setScNumber(item.scNumber); setSupplierText(item.supplierText ?? ""); setScDate(item.scDate ?? ""); setNecessityDate(item.necessityDate ?? ""); setRequester(item.requester);
     setCommercialPlanReceivedDate(item.commercialPlanReceivedDate ?? ""); setApprovalDate(item.approvalDate ?? "");
     setEditReason(""); setError(""); setNotice(t.editing(item.scNumber));
   }
 
   function cancelEditing() {
     setEditingId(""); setEditingVersion(""); setEditReason("");
-    setScNumber(""); setSupplierText(""); setScDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setApprovalDate("");
+    setScNumber(""); setSupplierText(""); setScDate(""); setNecessityDate(""); setRequester(""); setCommercialPlanReceivedDate(""); setApprovalDate("");
     setNotice(""); setError("");
   }
 
@@ -224,6 +225,7 @@ export default function PcmPage() {
           <label>{t.historyFields.supplierText}<SearchableSelect ariaLabel={t.historyFields.supplierText} required value={supplierText} onChange={setSupplierText}
             options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
           <label>{t.historyFields.scDate}<input type="date" value={scDate} onChange={event => setScDate(event.target.value)} /></label>
+          <label>{t.historyFields.necessityDate}<input type="date" value={necessityDate} onChange={event => setNecessityDate(event.target.value)} /></label>
           <label>{m.fields.commercialPlanReceivedDate}<input type="date" value={commercialPlanReceivedDate}
             onChange={event => setCommercialPlanReceivedDate(event.target.value)} /></label>
           <label>{t.historyFields.requester}<OperationalOptionSelect required entity="requester" value={requester} values={options}
@@ -248,9 +250,9 @@ export default function PcmPage() {
         {importerFilter ? t.noneForImporter : t.none}
       </p> :
         <div className="table-scroll"><table><thead><tr>
-          <th>{t.historyFields.scNumber}</th><th>{t.historyFields.supplierText}</th><th>{t.historyFields.scDate}</th><th>{t.historyFields.requester}</th><th>{t.planReceived}</th><th>{t.approval}</th><th>{t.linkedPos}</th><th>{m.poPanel.action}</th>
+          <th>{t.historyFields.scNumber}</th><th>{t.historyFields.supplierText}</th><th>{t.historyFields.scDate}</th><th>{t.historyFields.necessityDate}</th><th>{t.historyFields.requester}</th><th>{t.planReceived}</th><th>{t.approval}</th><th>{t.linkedPos}</th><th>{m.poPanel.action}</th>
         </tr></thead><tbody>{items.map(item => <tr key={item.id}>
-          <td>{item.scNumber}</td><td>{item.supplierName ? `${item.supplierText} · ${item.supplierName}` : item.supplierText}</td><td>{item.scDate ?? "—"}</td><td>{item.requester}</td><td>{item.commercialPlanReceivedDate ?? "—"}</td>
+          <td>{item.scNumber}</td><td>{item.supplierName ? `${item.supplierText} · ${item.supplierName}` : item.supplierText}</td><td>{item.scDate ?? "—"}</td><td>{item.necessityDate ?? "—"}</td><td>{item.requester}</td><td>{item.commercialPlanReceivedDate ?? "—"}</td>
           <td>{item.approvalDate ?? t.pending}</td><td>{item.purchaseOrderCount ?? 0}</td>
           <td><div className="sc-action-buttons">
             {canManage && <button className="button secondary" type="button" onClick={() => startEditing(item)}>{t.editButton}</button>}

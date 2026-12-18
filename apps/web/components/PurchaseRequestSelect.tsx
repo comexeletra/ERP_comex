@@ -13,6 +13,7 @@ export type PurchaseRequestChoice = {
   supplierText: string | null;
   supplierName?: string | null;
   scDate: string | null;
+  necessityDate?: string | null;
   commercialPlanReceivedDate: string | null;
   requester: string;
   approvalDate: string | null;

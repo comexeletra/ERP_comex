@@ -4,10 +4,15 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { apiFetch, readApiJson } from "../lib/api";
 import { automaticAuditReason } from "../lib/audit";
 import { matchRequester, parseProtheusScXlsx, purchaseRequestCreateBody, scImportStatus, ProtheusScRequest, ScImportStatus } from "../lib/protheus-sc-xlsx";
+import { rememberChoice, rememberedChoice, ChoiceStorage } from "../lib/sc-import-memory";
 import { CatalogChoice, loadCatalogChoices, OperationalOption } from "./OperationalOptionSelect";
 import FilePickerField from "./FilePickerField";
 import { getMessages, useI18n } from "./I18nProvider";
 import { SearchableSelect } from "./SearchableSelect";
+
+function browserStorage(): ChoiceStorage | null {
+  try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
+}
 
 type Outcome = { state: "created" } | { state: "failed"; message: string };
 
@@ -27,6 +32,8 @@ export default function PurchaseRequestImport({ importers, options, onImported }
   const [supplierBySc, setSupplierBySc] = useState<Record<string, string>>({});
   const [bulkSupplier, setBulkSupplier] = useState("");
   const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [filial, setFilial] = useState("");
+  const [importerRemembered, setImporterRemembered] = useState(false);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,8 +72,13 @@ export default function PurchaseRequestImport({ importers, options, onImported }
     try {
       const parsed = await parseProtheusScXlsx(file, getMessages());
       const registered = options.filter(option => option.entity === "requester").map(option => option.value);
+      const storage = browserStorage();
+      const fileFilial = parsed[0]?.filial ?? "";
+      const remembered = rememberedChoice(storage, "importer", fileFilial, importers);
+      setFilial(fileFilial); setImporterRemembered(Boolean(remembered));
+      if (remembered) setImporter(remembered);
       setRequesterByFile(Object.fromEntries([...new Set(parsed.map(item => item.requester))]
-        .filter(Boolean).map(name => [name, matchRequester(name, registered)])));
+        .filter(Boolean).map(name => [name, matchRequester(name, registered) || rememberedChoice(storage, "requester", name, registered)])));
       setSupplierBySc({}); setBulkSupplier("");
       setRequests(parsed);
     } catch (cause) {
@@ -107,7 +119,14 @@ export default function PurchaseRequestImport({ importers, options, onImported }
       }
     }
     setOutcomes(next); setNotice({ text: t.done(created, failed), tone: failed > 0 ? "warning" : "success" }); setBusy(false);
-    if (created > 0) onImported();
+    if (created > 0) {
+      const storage = browserStorage();
+      rememberChoice(storage, "importer", filial, importer);
+      for (const request of ready) {
+        if (next[request.scNumber]?.state === "created") rememberChoice(storage, "requester", request.requester, requesterByFile[request.requester]);
+      }
+      onImported();
+    }
   }
 
   return <section className="card">
@@ -118,8 +137,9 @@ export default function PurchaseRequestImport({ importers, options, onImported }
         <label>{t.importer}<SearchableSelect ariaLabel={t.importer} value={importer} onChange={setImporter}
           options={importers.map(code => ({ value: code, label: code }))} /></label>
         <FilePickerField label={t.file} fileName={fileName} chooseLabel={t.chooseFile} emptyLabel={t.noFileChosen} accept=".xlsx"
-          disabled={!importer || reading || busy} onSelect={event => void chooseFile(event)} />
+          disabled={reading || busy} onSelect={event => void chooseFile(event)} />
       </div>
+      {filial && requests.length > 0 && <p><strong>{t.filialLabel}:</strong> {t.filialHint(filial, importerRemembered)}</p>}
       {reading && <p role="status">{t.reading}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {notice && <p className={`notice ${notice.tone}`} role="status">{notice.text}</p>}
@@ -142,7 +162,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
           </div>
         </div>
         <div className="table-scroll"><table className="sc-import-table"><thead><tr>
-          <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
+          <th>{t.columns.sc}</th><th>{t.columns.issueDate}</th><th>{t.columns.necessity}</th><th>{t.columns.requester}</th><th>{t.columns.orders}</th>
           <th>{t.columns.items}</th><th>{t.columns.supplier}</th><th>{t.columns.status}</th>
         </tr></thead><tbody>{requests.map(request => {
           const outcome = outcomes[request.scNumber];
@@ -152,7 +172,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
             : status === "new" ? t.status.new : status === "exists" ? t.status.exists
             : status === "needs-requester" ? t.status.needsRequester : t.status.needsSupplier;
           return <tr key={request.scNumber}>
-            <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.requester || "—"}</td>
+            <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.necessityDate ?? "—"}</td><td>{request.requester || "—"}</td>
             <td>{request.poNumbers.join(", ") || "—"}</td><td>{request.itemCount}</td>
             <td>{status === "exists" ? "—" : <SearchableSelect ariaLabel={`${t.columns.supplier} ${request.scNumber}`}
               value={supplierBySc[request.scNumber] ?? ""} placeholder={t.supplierPlaceholder} options={supplierOptions}

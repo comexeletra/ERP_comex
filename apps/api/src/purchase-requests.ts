@@ -18,6 +18,7 @@ const createSchema = z.object({
   commercialPlanReceivedDate: date,
   requester: z.string().trim().min(1).max(160),
   approvalDate: date,
+  necessityDate: date.optional(),
   reason,
 }).strict();
 const updateSchema = z.object({
@@ -28,6 +29,7 @@ const updateSchema = z.object({
   commercialPlanReceivedDate: date,
   requester: z.string().trim().min(1).max(160),
   approvalDate: date,
+  necessityDate: date.optional(),
   reason,
 }).strict();
 
@@ -46,8 +48,8 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
               (SELECT entry.name FROM catalog.entry entry WHERE entry.id = sc.supplier_entry_id) AS "supplierName",
               sc.sc_date::text AS "scDate",
               sc.commercial_plan_received_date::text AS "commercialPlanReceivedDate",
-              sc.requester, sc.approval_date::text AS "approvalDate", sc.version::text AS version,
-              count(po.id)::int AS "purchaseOrderCount"
+              sc.requester, sc.approval_date::text AS "approvalDate", sc.necessity_date::text AS "necessityDate",
+              sc.version::text AS version, count(po.id)::int AS "purchaseOrderCount"
        FROM procurement.purchase_request sc
        LEFT JOIN procurement.purchase_order po ON po.purchase_request_id = sc.id
        WHERE sc.importer = ANY($1::text[]) AND ($2::text IS NULL OR sc.importer = $2)
@@ -111,7 +113,7 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
                   (SELECT entry.name FROM catalog.entry entry WHERE entry.id = supplier_entry_id) AS "supplierName",
                   sc_date::text AS "scDate",
                   commercial_plan_received_date::text AS "commercialPlanReceivedDate",
-                  requester, approval_date::text AS "approvalDate", version::text
+                  requester, approval_date::text AS "approvalDate", necessity_date::text AS "necessityDate", version::text
            FROM procurement.purchase_request WHERE id = $1 AND importer = ANY($2::text[])`,
           [claim.existingId, actor.scopes]);
         if (!existing.rows[0]) throw new BusinessError(404, "RESOURCE_NOT_FOUND", "SC não encontrada.");
@@ -122,15 +124,15 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
       const inserted = await client.query(
         `INSERT INTO procurement.purchase_request
            (id, importer, sc_number, normalized_sc_number, supplier_text, sc_date, commercial_plan_received_date,
-            requester, approval_date, created_by)
-         VALUES ($1,$2,$3::varchar,upper(btrim($3::varchar)),$4,$5,$6,$7,$8,$9)
+            requester, approval_date, created_by, necessity_date)
+         VALUES ($1,$2,$3::varchar,upper(btrim($3::varchar)),$4,$5,$6,$7,$8,$9,$10)
          RETURNING id, importer, sc_number AS "scNumber", supplier_entry_id AS "supplierEntryId",
                    supplier_text AS "supplierText", sc_date::text AS "scDate",
                    commercial_plan_received_date::text AS "commercialPlanReceivedDate",
-                   requester, approval_date::text AS "approvalDate", version::text`,
+                   requester, approval_date::text AS "approvalDate", necessity_date::text AS "necessityDate", version::text`,
         [id, parsed.data.importer, parsed.data.scNumber, parsed.data.supplierText, parsed.data.scDate,
           parsed.data.commercialPlanReceivedDate, parsed.data.requester, parsed.data.approvalDate,
-          `${actor.actor.issuer}#${actor.actor.subject}`]);
+          `${actor.actor.issuer}#${actor.actor.subject}`, parsed.data.necessityDate ?? null]);
       await saveReceipt(client, actor.actor.userId, key, claim.hash, "PURCHASE_REQUEST", id);
       await record(client, "PURCHASE_REQUEST", id, "PURCHASE_REQUEST", id, "CREATE", null,
         parsed.data, actor.actor, parsed.data.reason);
@@ -157,7 +159,8 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
         const found = await client.query<Record<string, unknown>>(
           `SELECT id, importer, sc_number, supplier_entry_id, supplier_text, sc_date::text AS sc_date,
                   commercial_plan_received_date::text AS commercial_plan_received_date,
-                  requester, approval_date::text AS approval_date, version::text AS version
+                  requester, approval_date::text AS approval_date, necessity_date::text AS necessity_date,
+                  version::text AS version
            FROM procurement.purchase_request
            WHERE id = $1 AND importer = ANY($2::text[]) FOR UPDATE`, [id.data, actor.scopes]);
         const before = found.rows[0];
@@ -165,6 +168,8 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
         checkVersion(before, expected);
 
         const body = parsed.data;
+        const necessityDate = body.necessityDate === undefined
+          ? (before.necessity_date == null ? null : String(before.necessity_date)) : body.necessityDate;
         const after = {
           importer: body.importer,
           scNumber: body.scNumber,
@@ -173,6 +178,7 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
           commercialPlanReceivedDate: body.commercialPlanReceivedDate,
           requester: body.requester,
           approvalDate: body.approvalDate,
+          necessityDate,
         };
         const beforeAudit = {
           importer: before.importer,
@@ -183,6 +189,7 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
             ? null : String(before.commercial_plan_received_date),
           requester: before.requester,
           approvalDate: before.approval_date == null ? null : String(before.approval_date),
+          necessityDate: before.necessity_date == null ? null : String(before.necessity_date),
         };
         if (body.importer === before.importer
           && body.scNumber === before.sc_number
@@ -190,7 +197,8 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
           && body.scDate === beforeAudit.scDate
           && body.commercialPlanReceivedDate === beforeAudit.commercialPlanReceivedDate
           && body.requester === before.requester
-          && body.approvalDate === beforeAudit.approvalDate) {
+          && body.approvalDate === beforeAudit.approvalDate
+          && necessityDate === beforeAudit.necessityDate) {
           throw new BusinessError(400, "NO_CHANGES", "Nenhuma alteração informada.");
         }
         if (!actor.scopes.includes(body.importer)) {
@@ -217,14 +225,16 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
         const updated = await client.query(
           `UPDATE procurement.purchase_request
            SET importer = $2, sc_number = $3, normalized_sc_number = upper(btrim($3::varchar)), supplier_text = $4, sc_date = $5,
-               commercial_plan_received_date = $6, requester = $7, approval_date = $8,
+               commercial_plan_received_date = $6, requester = $7, approval_date = $8, necessity_date = $9,
                version = version + 1, updated_at = now()
            WHERE id = $1
            RETURNING id, importer, sc_number AS "scNumber", supplier_entry_id AS "supplierEntryId",
                      supplier_text AS "supplierText", sc_date::text AS "scDate",
                      commercial_plan_received_date::text AS "commercialPlanReceivedDate",
-                     requester, approval_date::text AS "approvalDate", version::text AS version`,
-          [id.data, body.importer, body.scNumber, body.supplierText, body.scDate, body.commercialPlanReceivedDate, body.requester, body.approvalDate]);
+                     requester, approval_date::text AS "approvalDate", necessity_date::text AS "necessityDate",
+                     version::text AS version`,
+          [id.data, body.importer, body.scNumber, body.supplierText, body.scDate, body.commercialPlanReceivedDate, body.requester, body.approvalDate,
+            necessityDate]);
         for (const po of linkedOrders.rows) {
           if (po.supplier_text === body.supplierText) continue;
           await client.query(
@@ -291,7 +301,8 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
         const found = await client.query<Record<string, unknown>>(
           `SELECT id, importer, sc_number, supplier_text, sc_date::text AS sc_date,
                   commercial_plan_received_date::text AS commercial_plan_received_date,
-                  requester, approval_date::text AS approval_date, version::text AS version
+                  requester, approval_date::text AS approval_date, necessity_date::text AS necessity_date,
+                  version::text AS version
            FROM procurement.purchase_request
            WHERE id = $1 AND importer = ANY($2::text[]) FOR UPDATE`, [id.data, actor.scopes]);
         const before = found.rows[0];
@@ -318,6 +329,7 @@ export async function registerPurchaseRequestRoutes(app: FastifyInstance, pool: 
             ? null : String(before.commercial_plan_received_date),
           requester: before.requester,
           approvalDate: before.approval_date == null ? null : String(before.approval_date),
+          necessityDate: before.necessity_date == null ? null : String(before.necessity_date),
         };
         const unlinked = await client.query<{ id: string }>(
           `UPDATE procurement.purchase_order

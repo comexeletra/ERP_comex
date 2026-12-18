@@ -17,7 +17,7 @@ export async function makeProtheusScFile({ rows = defaultRows, columnHeaders = h
   worksheet.addRow(columnHeaders);
   for (const entry of rows) {
     const values = {
-      Filial: "010101-ELETRA ENERGY SOLUTIONS - MATRIZ",
+      Filial: entry.filial ?? "010101-ELETRA ENERGY SOLUTIONS - MATRIZ",
       "Numero da SC": entry.sc ?? "014213",
       "Item da SC": entry.item ?? "0001",
       Produto: entry.product ?? "SYNTHETIC-001",
@@ -26,7 +26,7 @@ export async function makeProtheusScFile({ rows = defaultRows, columnHeaders = h
       Quantidade: entry.quantity ?? 1,
       "Centro Custo": "1202027",
       "DT Emissao": entry.date === undefined ? new Date(Date.UTC(2026, 1, 5)) : entry.date,
-      Necessidade: new Date(Date.UTC(2026, 3, 25)),
+      Necessidade: entry.necessity === undefined ? new Date(Date.UTC(2026, 3, 25)) : entry.necessity,
       Solicitante: entry.requester ?? "rudnick.pinheiro",
       "Quant.em Ped": entry.quantity ?? 1,
       "Num. Cotacao": "XXXXXX",

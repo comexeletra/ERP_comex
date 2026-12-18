@@ -33,3 +33,12 @@ Preencher o fornecedor pela PO do "Num. Pedido" (a lista de POs da API não devo
 ## Plano
 
 1. Leitor e funções de plano/corpo, com testes e fixture. 2. Textos nos três idiomas. 3. Componente `PurchaseRequestImport` na tela `/pcm`. 4. Teste de contrato na API. 5. Roteiro T1 atualizado. 6. Testes, lint, tipos e build; commit e push na `homologacao`.
+
+## Adendo (2026-12-18): Filial, necessidade e solicitante
+
+Decisões do usuário depois da primeira versão (o `mata110` também traz Filial, Necessidade e Solicitante):
+
+- **Filial → importadora, sem migration.** A planilha traz a Filial ("010101-ELETRA ENERGY SOLUTIONS - MATRIZ"), que o cadastro não conhece (o cadastro HML tem "Eletra Matriz" e "ELETRA ENERGY-MATRIZ", código 01). Na primeira importação a pessoa escolhe a importadora; depois da importação o navegador lembra a escolha por Filial (`lib/sc-import-memory.ts`, `localStorage`) e as próximas já vêm preenchidas. Planilha com mais de uma Filial é recusada ("importe uma Filial por vez"). Campo "Filial do Protheus" no cadastro da importadora ficou de fora (decisão do usuário).
+- **Necessidade na SC, com migration M083.** Coluna opcional `procurement.purchase_request.necessity_date`. A necessidade da SC é a menor entre os seus itens. A API aceita `necessityDate` opcional na criação e na edição (na edição, ausente mantém o valor gravado; `null` limpa), devolve o campo na lista e registra-o na auditoria. A tela da SC mostra, edita e lista a necessidade. A necessidade dos itens da PO continua própria deles; sugerir a da SC aos itens fica para outra tarefa. A web só envia `necessityDate` na importação quando a SC tem necessidade; web e API sobem juntos (a API anterior à M083 recusa o campo).
+- **Solicitante (responsável) sem migration.** O arquivo traz o login ("rudnick.pinheiro"), que o cadastro de solicitantes não tem. Texto igual ao cadastrado é ligado sozinho; senão a pessoa liga uma vez e o navegador lembra a ligação por login.
+- Critérios: o `mata110.xlsx` real devolve Filial, necessidade 2026-04-25 e solicitante `rudnick.pinheiro`; M083 só adiciona a coluna; a API grava, edita (sem apagar quando o campo não vem) e audita a necessidade; o corpo montado na web é aceito pela rota.

@@ -72,7 +72,7 @@ test("deleting an SC unlinks deleted POs, removes the SC and records both audit 
   assert.deepEqual(JSON.parse(fixture.queries.find(query => query.sql.includes("INSERT INTO audit.audit_log")
     && query.values[5] === "DELETE").values[6]), { importer: "ELETRA MATRIZ", scNumber: "SC-100",
     supplierText: "SUP-1", scDate: "2026-10-01", commercialPlanReceivedDate: null,
-    requester: "Ana", approvalDate: null });
+    requester: "Ana", approvalDate: null, necessityDate: null });
   assert.ok(fixture.queries.some(query => query.sql.includes("DELETE FROM procurement.purchase_request")));
 });
 

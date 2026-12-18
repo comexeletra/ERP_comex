@@ -5,6 +5,8 @@ import type { Messages } from "./i18n/pt-BR";
 export type ProtheusScRequest = {
   scNumber: string;
   scDate: string | null;
+  necessityDate: string | null;
+  filial: string;
   requester: string;
   poNumbers: string[];
   itemCount: number;
@@ -90,16 +92,24 @@ export async function parseProtheusScXlsx(file: File, m: Messages): Promise<Prot
   const { worksheet, header } = found;
   if (worksheet.rowCount - header.row > maxProtheusScRows) throw new Error(t.tooManyRows(maxProtheusScRows));
   const column = (name: typeof requiredHeaders[number]) => header.columns.get(name)!;
+  const filialColumn = header.columns.get("filial");
+  const necessityColumn = header.columns.get("necessidade");
 
-  const groups = new Map<string, { dates: Set<string>; requesters: Set<string>; orders: string[]; itemCount: number }>();
+  const groups = new Map<string, { dates: Set<string>; necessities: Set<string>; filiais: Set<string>; requesters: Set<string>; orders: string[]; itemCount: number }>();
   for (let rowNumber = header.row + 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
     const row = worksheet.getRow(rowNumber);
     const scNumber = cellText(row.getCell(column("numero da sc")));
     if (!scNumber) continue;
     const date = cellDate(row.getCell(column("dt emissao")));
     if (date === null) throw new Error(t.invalidDate(rowNumber));
-    const group = groups.get(scNumber) ?? { dates: new Set<string>(), requesters: new Set<string>(), orders: [], itemCount: 0 };
+    const necessity = necessityColumn ? cellDate(row.getCell(necessityColumn)) : "";
+    if (necessity === null) throw new Error(t.invalidNecessity(rowNumber));
+    const group = groups.get(scNumber) ?? { dates: new Set<string>(), necessities: new Set<string>(), filiais: new Set<string>(),
+      requesters: new Set<string>(), orders: [], itemCount: 0 };
     if (date) group.dates.add(date);
+    if (necessity) group.necessities.add(necessity);
+    const filial = filialColumn ? cellText(row.getCell(filialColumn)) : "";
+    if (filial) group.filiais.add(filial);
     const requester = cellText(row.getCell(column("solicitante")));
     if (requester) group.requesters.add(requester);
     const order = cellText(row.getCell(column("num pedido")));
@@ -108,10 +118,14 @@ export async function parseProtheusScXlsx(file: File, m: Messages): Promise<Prot
     groups.set(scNumber, group);
   }
   if (groups.size === 0) throw new Error(t.noRequests);
+  const allFiliais = new Set([...groups.values()].flatMap(group => [...group.filiais]));
+  if (allFiliais.size > 1) throw new Error(t.multipleFiliais([...allFiliais].join("; ")));
   return [...groups.entries()].map(([scNumber, group]) => {
     if (group.dates.size > 1) throw new Error(t.multipleDates(scNumber));
     if (group.requesters.size > 1) throw new Error(t.multipleRequesters(scNumber));
-    return { scNumber, scDate: [...group.dates][0] ?? null, requester: [...group.requesters][0] ?? "",
+    // A necessidade da SC é a menor entre os seus itens.
+    return { scNumber, scDate: [...group.dates][0] ?? null, necessityDate: [...group.necessities].sort()[0] ?? null,
+      filial: [...group.filiais][0] ?? "", requester: [...group.requesters][0] ?? "",
       poNumbers: group.orders, itemCount: group.itemCount };
   });
 }
@@ -141,6 +155,8 @@ export function purchaseRequestCreateBody(input: { importer: string; request: Pr
     commercialPlanReceivedDate: null,
     requester: input.requester,
     approvalDate: null,
+    // Só vai quando a SC tem necessidade: uma API anterior à M083 recusa o campo.
+    ...(input.request.necessityDate ? { necessityDate: input.request.necessityDate } : {}),
     reason: input.reason,
   };
 }
