@@ -1,4 +1,8 @@
-import type { PoolClient } from "pg";
+import type { FastifyInstance } from "fastify";
+import type { Pool, PoolClient } from "pg";
+import { z } from "zod";
+import { permissionConfig } from "./authorization.js";
+import { problem } from "./operations.js";
 
 // Load of the MRP workbook (docs/superpowers/specs/2026-12-18-mrp-plan-load-design.md): the date the commercial plan
 // was received, by PO and SC. The rules are pure so the preview and the load apply the same ones.
@@ -56,4 +60,46 @@ export async function insertMrpPlanRows(client: Pick<PoolClient, "query">, loadI
     SELECT $1::uuid, r."sourceRow", btrim(r."poNumber"), btrim(r."scNumber"), r."receivedDate"::date
     FROM jsonb_to_recordset($2::jsonb) AS r("sourceRow" integer, "poNumber" text, "scNumber" text, "receivedDate" text)`,
   [loadId, JSON.stringify(rows)]);
+}
+
+export type MrpPlanDate = { source: "SC" | "PO"; number: string; receivedDate: string };
+
+const numbers = z.union([z.string().max(40), z.array(z.string().max(40)).max(200)]).optional();
+const lookupQuery = z.object({ sc: numbers, po: numbers }).strict()
+  .transform(query => ({ sc: [query.sc ?? []].flat(), po: [query.po ?? []].flat() }))
+  .refine(query => query.sc.length + query.po.length <= 200);
+
+/**
+ * The date the commercial plan was received, by SC and by PO, from the latest MRP load. One answer per number asked
+ * and found; the caller chooses (the SC first, then its PO, as the historical load did). Whoever creates SCs and POs reads it.
+ */
+export function registerMrpPlanRoutes(app: FastifyInstance, pool: Pool): void {
+  app.get("/api/v1/reference-loads/mrp-plan", { config: permissionConfig("purchase-requests.read", "global") },
+    async (request, reply) => {
+      const parsed = lookupQuery.safeParse(request.query);
+      if (!parsed.success) {
+        return problem(reply, 400, "INVALID_MRP_PLAN_QUERY", "Envie até 200 números de SC e PO, de até 40 caracteres cada.");
+      }
+      reply.header("cache-control", "no-store");
+      const load = (await pool.query<{ id: string; fileName: string; loadedAt: string }>(
+        `SELECT id, file_name AS "fileName", loaded_at AS "loadedAt" FROM catalog.reference_load WHERE kind = 'MRP_PLAN'
+         ORDER BY loaded_at DESC, id DESC LIMIT 1`)).rows[0] ?? null;
+      const { sc, po } = parsed.data;
+      const scKeys = [...new Set(sc.map(mrpNumberKey).filter(Boolean))], poKeys = [...new Set(po.map(mrpNumberKey).filter(Boolean))];
+      if (!load || (!scKeys.length && !poKeys.length)) return { load, dates: [] };
+      const found = await pool.query<{ poNumber: string; scNumber: string; receivedDate: string }>(
+        `SELECT po_number AS "poNumber", sc_number AS "scNumber", plan_received_date::text AS "receivedDate"
+         FROM catalog.reference_mrp_plan_row
+         WHERE load_id = $1 AND (ltrim(upper(btrim(sc_number)), '0') = ANY($2::text[])
+           OR ltrim(upper(btrim(po_number)), '0') = ANY($3::text[]))`, [load.id, scKeys, poKeys]);
+      const bySc = new Map<string, string>(), byPo = new Map<string, string>();
+      for (const row of found.rows) {
+        if (mrpNumberKey(row.scNumber)) bySc.set(mrpNumberKey(row.scNumber), row.receivedDate);
+        if (mrpNumberKey(row.poNumber)) byPo.set(mrpNumberKey(row.poNumber), row.receivedDate);
+      }
+      const dates: MrpPlanDate[] = [];
+      for (const number of sc) { const date = bySc.get(mrpNumberKey(number)); if (date) dates.push({ source: "SC", number, receivedDate: date }); }
+      for (const number of po) { const date = byPo.get(mrpNumberKey(number)); if (date) dates.push({ source: "PO", number, receivedDate: date }); }
+      return { load, dates };
+    });
 }

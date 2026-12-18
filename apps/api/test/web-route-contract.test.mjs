@@ -43,7 +43,7 @@ const webRoutes = [
   ["PATCH", "/api/v1/icms-rates/importers/:importer"],
   ["GET", "/api/v1/reference-loads"], ["GET", "/api/v1/reference-loads/audit-reference"],
   ["GET", "/api/v1/reference-loads/pending-ncms"], ["POST", "/api/v1/reference-loads/preview"],
-  ["POST", "/api/v1/reference-loads"],
+  ["POST", "/api/v1/reference-loads"], ["GET", "/api/v1/reference-loads/mrp-plan"],
   ["GET", "/api/v1/purchase-orders"], ["GET", "/api/v1/purchase-orders/summary"],
   ["GET", "/api/v1/purchase-order-lines"], ["GET", "/api/v1/purchase-order-lines/e2e-stages"],
   ["GET", "/api/v1/purchase-order-lines/filter-options"],

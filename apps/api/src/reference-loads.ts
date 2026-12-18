@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
-import { insertMrpPlanRows, refuseMrpPlanRows, summarizeMrpPlan } from "./mrp-plan-load.js";
+import { insertMrpPlanRows, refuseMrpPlanRows, registerMrpPlanRoutes, summarizeMrpPlan } from "./mrp-plan-load.js";
 import { BusinessError, problem, record, transaction } from "./operations.js";
 
 // Loads of the product DATABASE and of the manufacturer list (stage 1f of
@@ -236,6 +236,8 @@ const kindLabel: Record<ReferenceLoadKind, string> = { PRODUCT_DATABASE: "DATABA
   MANUFACTURER_LIST: "lista de fabricantes", MRP_PLAN: "planilha MRP" }; // i18n-ignore: API text
 
 export async function registerReferenceLoadRoutes(app: FastifyInstance, pool: Pool): Promise<void> {
+  registerMrpPlanRoutes(app, pool);
+
   app.get("/api/v1/reference-loads", { config: permissionConfig("catalog.read", "global") }, async (_request, reply) => {
     const [products, manufacturers, mrpPlan] = await Promise.all([latestLoad(pool, "PRODUCT_DATABASE"),
       latestLoad(pool, "MANUFACTURER_LIST"), latestLoad(pool, "MRP_PLAN")]);

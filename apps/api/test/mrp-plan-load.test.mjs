@@ -64,20 +64,26 @@ test("the body takes only the MRP fields and at most 5000 rows", () => {
   assert.equal(referenceLoadBody.safeParse({ ...body, rows: Array.from({ length: 5001 }, (_, i) => ({ ...rows[0], sourceRow: i + 1 })) }).success, false);
 });
 
-async function fixture(t, { role = "Administrador", latest = null } = {}) {
+async function fixture(t, { role = "Administrador", latest = null, lookupLoad = null, lookupRows = [] } = {}) {
   const writes = [];
   let inserted = null;
   const load = () => inserted ?? latest;
-  function answer(sql) {
+  function answer(sql, values = []) {
     if (sql.includes("identity.erp_user AS u")) return { rows: [{ role, importer_code: null }] };
     if (sql.includes("SELECT DISTINCT importer")) return { rows: [] };
     if (sql.includes("FROM catalog.reference_load AS load")) return { rows: load() ? [load()] : [] };
+    if (sql.includes("FROM catalog.reference_load WHERE kind = 'MRP_PLAN'")) return { rows: lookupLoad ? [lookupLoad] : [] };
+    if (sql.includes("FROM catalog.reference_mrp_plan_row")) {
+      const [, scKeys, poKeys] = values;
+      const key = value => value.trim().toUpperCase().replace(/^0+/u, "");
+      return { rows: lookupRows.filter(row => scKeys.includes(key(row.scNumber)) || poKeys.includes(key(row.poNumber))) };
+    }
     return undefined;
   }
   const pool = {
     async query(sql, values = []) {
       writes.push({ sql, values, pool: true });
-      const result = answer(sql);
+      const result = answer(sql, values);
       if (result) return result;
       throw new Error(`Unexpected pool query: ${sql}`);
     },
@@ -89,7 +95,7 @@ async function fixture(t, { role = "Administrador", latest = null } = {}) {
             inserted = { id: values[0], kind: values[1], fileName: values[2], fileSha256: values[3], rowCount: values[4],
               summary: JSON.parse(values[5]), loadedAt: "2026-12-18T15:00:00.000Z", loadedBy: "Admin" };
           }
-          return answer(sql) ?? { rows: [], rowCount: 1 };
+          return answer(sql, values) ?? { rows: [], rowCount: 1 };
         },
         release() {},
       };
@@ -180,4 +186,71 @@ test("M084 only widens the load kinds, adds the immutable MRP rows table and gra
   assert.match(migration, /BEFORE UPDATE OR DELETE ON catalog\.reference_mrp_plan_row/u);
   assert.match(migration, /GRANT SELECT, INSERT ON catalog\.reference_mrp_plan_row/u);
   assert.doesNotMatch(migration, /\bDELETE FROM\b|\bUPDATE catalog\.|\bUPDATE procurement\.|INSERT INTO procurement\./u);
+});
+
+const lookupLoad = { id: "00000000-0000-4000-8000-000000000092", fileName: "FUP POS - MRP.xlsx", loadedAt: "2026-12-18T15:00:00.000Z" };
+const lookupRows = [
+  { poNumber: "14619", scNumber: "11413", receivedDate: "2025-07-05" },
+  { poNumber: "16116", scNumber: "11977", receivedDate: "2025-08-05" },
+];
+const lookup = async (app, query) => app.inject({ method: "GET", url: `/api/v1/reference-loads/mrp-plan${query}` });
+
+test("the lookup answers the date of each SC and PO asked, ignoring zeros on the left, and reads once", async t => {
+  const { app, writes } = await fixture(t, { role: "Compras", lookupLoad, lookupRows });
+  const response = await lookup(app, "?sc=011413&sc=99999&po=016116&po=000");
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(response.json(), { load: lookupLoad, dates: [
+    { source: "SC", number: "011413", receivedDate: "2025-07-05" },
+    { source: "PO", number: "016116", receivedDate: "2025-08-05" },
+  ] });
+  assert.equal(response.headers["cache-control"], "no-store");
+  assert.equal(writes.filter(write => write.sql.includes("catalog.reference_mrp_plan_row")).length, 1);
+});
+
+test("a single SC or PO in the query string works the same as a list", async t => {
+  const { app } = await fixture(t, { role: "PCM", lookupLoad, lookupRows });
+  assert.deepEqual((await lookup(app, "?sc=11977")).json().dates, [{ source: "SC", number: "11977", receivedDate: "2025-08-05" }]);
+  assert.deepEqual((await lookup(app, "?po=14619")).json().dates, [{ source: "PO", number: "14619", receivedDate: "2025-07-05" }]);
+});
+
+test("without a load, or without numbers, there is no date and no row is read", async t => {
+  const none = await fixture(t, { role: "Compras", lookupRows });
+  assert.deepEqual((await lookup(none.app, "?sc=11413")).json(), { load: null, dates: [] });
+  const empty = await fixture(t, { role: "Compras", lookupLoad, lookupRows });
+  assert.deepEqual((await lookup(empty.app, "")).json(), { load: lookupLoad, dates: [] });
+  assert.equal([...none.writes, ...empty.writes].some(write => write.sql.includes("catalog.reference_mrp_plan_row")), false);
+});
+
+test("more than 200 numbers, or a number over 40 characters, is a 400", async t => {
+  const { app } = await fixture(t, { role: "Compras", lookupLoad, lookupRows });
+  const many = Array.from({ length: 201 }, (_, i) => `sc=${i + 1}`).join("&");
+  for (const query of [`?${many}`, `?sc=${"9".repeat(41)}`]) {
+    const response = await lookup(app, `${query}`);
+    assert.equal(response.statusCode, 400, query.slice(0, 30));
+    assert.equal(response.json().code, "INVALID_MRP_PLAN_QUERY");
+  }
+  const limit = Array.from({ length: 200 }, (_, i) => `sc=${i + 1}`).join("&");
+  assert.equal((await lookup(app, `?${limit}`)).statusCode, 200);
+});
+
+test("who can create SCs and POs can read the lookup; the other roles get 403", async t => {
+  for (const role of ["Master", "Administrador", "PCM", "Importação", "Compras"]) {
+    const { app } = await fixture(t, { role, lookupLoad, lookupRows });
+    assert.equal((await lookup(app, "?sc=11413")).statusCode, 200, role);
+  }
+  for (const role of ["Fiscal", "Logística", "Gestor", "Consulta"]) {
+    const { app, writes } = await fixture(t, { role, lookupLoad, lookupRows });
+    assert.equal((await lookup(app, "?sc=11413")).statusCode, 403, role);
+    assert.equal(dataWrites(writes).length, 0);
+  }
+});
+
+test("the query the web builds for the lookup is accepted by the route and answers what the web reads", async t => {
+  const { mrpPlanQueries, mrpPlanDateFor } = await import("../../web/lib/mrp-plan.ts");
+  const { app } = await fixture(t, { role: "Compras", lookupLoad, lookupRows });
+  const [query] = mrpPlanQueries(["011413", "99999"], ["16116", "14619"]);
+  const response = await lookup(app, query);
+  assert.equal(response.statusCode, 200, response.body);
+  assert.deepEqual(mrpPlanDateFor(response.json(), "011413", []), { receivedDate: "2025-07-05", fileName: "FUP POS - MRP.xlsx", source: "SC" });
+  assert.deepEqual(mrpPlanDateFor(response.json(), "99999", ["16116"]), { receivedDate: "2025-08-05", fileName: "FUP POS - MRP.xlsx", source: "PO" });
 });

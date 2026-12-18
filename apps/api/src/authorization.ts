@@ -97,7 +97,9 @@ export async function registerAuthorization(app: FastifyInstance, pool: Pool): P
     const globalPermissionAllowed = permission === "users.manage"
       || permission === "catalog.read" || permission === "catalog.write" || permission === "e2e-targets.manage"
       || permission === "tax-rates.manage" || permission === "icms-rates.manage"
-      || permission === "reference-loads.manage";
+      || permission === "reference-loads.manage"
+      // The MRP plan lookup is a global reference read by whoever creates SCs and POs.
+      || permission === "purchase-requests.read";
     if (!permission || !scopeMode || (scopeMode === "global" && !globalPermissionAllowed)) {
       return deny(reply, 403);
     }
