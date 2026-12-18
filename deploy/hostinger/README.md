@@ -22,6 +22,12 @@ Release `/opt/import-erp/apps/api/hml-release-363ab01` (`git -c core.autocrlf=fa
 
 Script, SQL e log em `/root/claude-release-363ab01`. Produção, `main` e as variáveis da Vercel não foram alteradas.
 
+## Troca do fornecedor da SC no HML (2026-12-18)
+
+O commit `553dfa3` corrige a edição da SC em `/pcm`: a troca de fornecedor gravava o histórico e a versão, mas o fornecedor voltava ao antigo, porque o `UPDATE` mantinha `supplier_entry_id` e o gatilho `catalog.sync_supplier_entity_reference` refazia o texto a partir dele. Agora o `UPDATE` solta o cadastro antigo quando o texto muda. Só código da API: sem migration (ledger 83) e sem alteração de dados.
+
+Release `/opt/import-erp/apps/api/hml-release-553dfa3` (`git -c core.autocrlf=false archive 553dfa3:apps/api`, `api.tar` SHA-256 `f0f205d8…adc03c4e`, mesmo `node_modules` do `hml-release-363ab01`). Os testes do release rodam com `--test-skip-pattern="builds in the web|the web builds"` (os de contrato com a web importam `../../web/lib`). Antes de ativar, o comando antigo e o novo foram executados no HML dentro de ROLLBACK, na SC real: o antigo deixou `EX000749`, o novo gravou `EX000219`. API e worker movidos; `/health/live` 200. Rollback: remova o drop-in `553dfa3`, `systemctl daemon-reload`, reinicie `import-erp-hml-api` e rode `enable-homologation-export-worker.sh 363ab01`. Script e log em `/root/claude-release-553dfa3`.
+
 ## HML sem dados operacionais para o teste do processo T0–T5 (2026-12-17)
 
 Pedido do usuário: HML sem dados, com uma forma de ver o que for testado e de comparar, para testar o processo e o ciclo de vida da PO à mão com a PO 022822 (dois IPs). Desenho em `docs/superpowers/specs/2026-12-17-hml-teste-processo-design.md`, plano ao lado e roteiro em `docs/ROTEIRO_TESTE_PROCESSO_T0_T5.md`. API, web, produção e `main` não mudaram (release ativo `hml-release-487d095`); só scripts novos de `deploy/hostinger`.
