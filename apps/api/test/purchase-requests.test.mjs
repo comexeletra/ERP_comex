@@ -228,6 +228,9 @@ test("changing the SC supplier also releases the old supplier entity, or the dat
       commercialPlanReceivedDate: "2026-10-10", requester: "Ana", approvalDate: null, reason: "Código de fornecedor errado" } });
   assert.equal(response.statusCode, 200, response.body);
   const update = fixture.transactionQueries.find(query => query.sql.includes("UPDATE procurement.purchase_request") && query.sql.includes("RETURNING id"));
-  assert.match(update.sql, /supplier_entry_id = CASE WHEN supplier_text IS DISTINCT FROM \$4 THEN NULL ELSE supplier_entry_id END/u);
+  assert.match(update.sql, /supplier_entry_id = CASE WHEN supplier_text IS DISTINCT FROM \$4::varchar THEN NULL ELSE supplier_entry_id END/u);
+  // A parameter used twice needs the same explicit type each time, or PostgreSQL answers 42P08 (the fake database cannot).
+  const uses = update.sql.match(/\$4(?!\d)(::\w+)?/gu);
+  assert.ok(uses.length >= 2 && uses.every(use => use === "$4::varchar"), `parameter $4 needs the same cast everywhere: ${uses}`);
   assert.equal(update.values[3], "SUP-200");
 });
