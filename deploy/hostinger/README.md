@@ -42,6 +42,8 @@ Ativação: drop-in da API com 100 `z` (ordena depois dos de 98 e 99 `z`); worke
 
 Script, SQL e log em `/root/claude-release-afa9751`. Produção, `main` e as variáveis da Vercel não foram alteradas.
 
+Correção no mesmo dia, release `0a2ea70` (só código, sem migration): a planilha real tem a SC 019725 em duas POs com datas diferentes (linhas 274 a 276: PO 029570 em 05/07/2026 e PO 029165 em 17/07/2026), e a regra inicial recusava a carga ("mesma SC ou PO com outra data"). Agora só a mesma PO com duas datas, ou a SC com duas datas sem POs diferentes, é conflito; a rota devolve para a SC a data da PO com mais linhas (empate: a mais antiga) com `ambiguous: true`, e as telas preferem a data da PO. Ativação com drop-in de 101 `z`, anterior `afa9751`; testes do release com o mesmo `--test-skip-pattern` mais `read by the web builds`; `/health/live` 200, rota sem sessão 401, RSS 140 MB. Drop-ins anteriores em `/var/backups/import-erp/hml-mrp-plan-0a2ea70-predeploy`; script e log em `/root/claude-release-0a2ea70`. Rollback: remova o drop-in de 101 `z`, `daemon-reload`, reinicie a API e rode `enable-homologation-export-worker.sh afa9751`.
+
 ## HML sem dados operacionais para o teste do processo T0–T5 (2026-12-17)
 
 Pedido do usuário: HML sem dados, com uma forma de ver o que for testado e de comparar, para testar o processo e o ciclo de vida da PO à mão com a PO 022822 (dois IPs). Desenho em `docs/superpowers/specs/2026-12-17-hml-teste-processo-design.md`, plano ao lado e roteiro em `docs/ROTEIRO_TESTE_PROCESSO_T0_T5.md`. API, web, produção e `main` não mudaram (release ativo `hml-release-487d095`); só scripts novos de `deploy/hostinger`.
