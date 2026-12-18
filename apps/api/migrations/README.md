@@ -279,3 +279,8 @@ API/UI.
 `M083_purchase_request_necessity.sql` (2026-12-18) adds the optional `necessity_date` column to
 `procurement.purchase_request`, filled by the SC import from the Protheus listing (`mata110`) and edited on the SC
 screen. It is additive and nullable; the API accepts `necessityDate` as an optional field, so web and API ship together.
+
+`M084_reference_mrp_plan.sql` (2026-12-18) adds the `MRP_PLAN` kind to `catalog.reference_load` and the immutable table
+`catalog.reference_mrp_plan_row` (PO, SC and the date the commercial plan was received, read from the MRP workbook,
+sheet `Status PO's`). It is additive: it changes no SC, PO or catalog entry; the screens only suggest the date when an
+SC or a PO is created. Spec in `docs/superpowers/specs/2026-12-18-mrp-plan-load-design.md`.

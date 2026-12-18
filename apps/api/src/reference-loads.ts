@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Pool, PoolClient } from "pg";
 import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
+import { insertMrpPlanRows, refuseMrpPlanRows, summarizeMrpPlan } from "./mrp-plan-load.js";
 import { BusinessError, problem, record, transaction } from "./operations.js";
 
 // Loads of the product DATABASE and of the manufacturer list (stage 1f of
@@ -11,7 +12,7 @@ import { BusinessError, problem, record, transaction } from "./operations.js";
 // invoice audit (which never reads the catalog) and enriches the catalog:
 // product description and NCM, supplier address and country.
 
-export type ReferenceLoadKind = "PRODUCT_DATABASE" | "MANUFACTURER_LIST";
+export type ReferenceLoadKind = "PRODUCT_DATABASE" | "MANUFACTURER_LIST" | "MRP_PLAN";
 export type ProductRow = { sourceRow: number; productCode: string; description: string; ncm: string };
 export type ManufacturerRow = { sourceRow: number; name: string; address: string; country: string; code: string };
 
@@ -22,6 +23,8 @@ const fileFields = {
 const sourceRow = z.number().int().positive().max(1_048_576);
 const productRow = z.object({ sourceRow, productCode: z.string().max(120), description: z.string().max(2000),
   ncm: z.string().max(20) }).strict();
+const mrpPlanRow = z.object({ sourceRow, poNumber: z.string().max(40), scNumber: z.string().max(40),
+  receivedDate: z.string().max(10) }).strict();
 const manufacturerRow = z.object({ sourceRow, name: z.string().max(240), address: z.string().max(500),
   country: z.string().max(120), code: z.string().max(120) }).strict();
 export const referenceLoadBody = z.discriminatedUnion("kind", [
@@ -29,11 +32,14 @@ export const referenceLoadBody = z.discriminatedUnion("kind", [
     rows: z.array(productRow).min(1).max(5000) }).strict(),
   z.object({ kind: z.literal("MANUFACTURER_LIST"), ...fileFields,
     rows: z.array(manufacturerRow).min(1).max(5000) }).strict(),
+  z.object({ kind: z.literal("MRP_PLAN"), ...fileFields, rows: z.array(mrpPlanRow).min(1).max(5000) }).strict(),
 ]);
 export type ReferenceLoadBody = z.infer<typeof referenceLoadBody>;
+/** The loads that enrich the catalog; the MRP plan load only keeps its rows. */
+type CatalogLoadBody = Exclude<ReferenceLoadBody, { kind: "MRP_PLAN" }>;
 
 export type RefusedRow = { sourceRow: number; reason: "CODE_MISSING" | "DESCRIPTION_MISSING" | "NCM_INVALID"
-  | "CODE_REPEATED" | "ROW_REPEATED" | "CONTENT_MISSING" };
+  | "CODE_REPEATED" | "ROW_REPEATED" | "CONTENT_MISSING" | "DATE_INVALID" | "KEY_MISSING" | "DATE_CONFLICT" };
 
 const codeKey = (value: string) => value.trim().toLocaleUpperCase("en-US");
 const lettersKey = (value: string) => value.normalize("NFD").replace(/[̀-ͯ]/gu, "")
@@ -43,6 +49,7 @@ export const isTotvsSupplierCode = (code: string) => /^EX[0-9]+$/iu.test(code.tr
 
 /** Rows the load refuses: nothing is written while any is left. */
 export function refusedRows(body: ReferenceLoadBody): RefusedRow[] {
+  if (body.kind === "MRP_PLAN") return refuseMrpPlanRows(body.rows);
   const refused: RefusedRow[] = [];
   const rows = new Set<number>(), codes = new Set<string>();
   for (const row of body.rows) {
@@ -209,7 +216,7 @@ async function readSuppliers(db: Pick<PoolClient, "query">, rows: readonly Manuf
 }
 
 /** Counts and lists the screen shows before the confirmation and keeps in the load summary. */
-function summarize(body: ReferenceLoadBody, plan: ProductPlan | ManufacturerPlan) {
+function summarize(body: CatalogLoadBody, plan: ProductPlan | ManufacturerPlan) {
   if (body.kind === "PRODUCT_DATABASE") {
     const products = plan as ProductPlan;
     return { rows: body.rows.length, duplicated: body.duplicated, created: products.created.length,
@@ -226,13 +233,14 @@ function summarize(body: ReferenceLoadBody, plan: ProductPlan | ManufacturerPlan
 
 const invalidBody = "Envie o tipo da carga, o arquivo (nome e SHA-256) e de 1 a 5.000 linhas lidas da planilha.";
 const kindLabel: Record<ReferenceLoadKind, string> = { PRODUCT_DATABASE: "DATABASE de produtos", // i18n-ignore: API text
-  MANUFACTURER_LIST: "lista de fabricantes" }; // i18n-ignore: API text
+  MANUFACTURER_LIST: "lista de fabricantes", MRP_PLAN: "planilha MRP" }; // i18n-ignore: API text
 
 export async function registerReferenceLoadRoutes(app: FastifyInstance, pool: Pool): Promise<void> {
   app.get("/api/v1/reference-loads", { config: permissionConfig("catalog.read", "global") }, async (_request, reply) => {
-    const [products, manufacturers] = await Promise.all([latestLoad(pool, "PRODUCT_DATABASE"), latestLoad(pool, "MANUFACTURER_LIST")]);
+    const [products, manufacturers, mrpPlan] = await Promise.all([latestLoad(pool, "PRODUCT_DATABASE"),
+      latestLoad(pool, "MANUFACTURER_LIST"), latestLoad(pool, "MRP_PLAN")]);
     reply.header("cache-control", "no-store");
-    return { productDatabase: products, manufacturerList: manufacturers };
+    return { productDatabase: products, manufacturerList: manufacturers, mrpPlan };
   });
 
   // The invoice audit reference: the rows of the latest load of each kind, in the shape of the spreadsheet reader.
@@ -273,6 +281,11 @@ export async function registerReferenceLoadRoutes(app: FastifyInstance, pool: Po
       const body = parsed.data;
       const refused = refusedRows(body);
       const latest = await latestLoad(pool, body.kind);
+      if (body.kind === "MRP_PLAN") {
+        reply.header("cache-control", "no-store");
+        return { kind: body.kind, refused, summary: summarizeMrpPlan(body.rows), ncms: [],
+          sameAsLatest: latest?.fileSha256 === body.fileSha256 };
+      }
       const plan = body.kind === "PRODUCT_DATABASE"
         ? planProductLoad(body.rows, await readProducts(pool, body.rows, false))
         : planManufacturerLoad(body.rows, await readSuppliers(pool, body.rows, false));
@@ -297,6 +310,22 @@ export async function registerReferenceLoadRoutes(app: FastifyInstance, pool: Po
       return transaction(pool, reply, async client => {
         await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`catalog:reference-load:${body.kind}`]);
         const latest = await latestLoad(client, body.kind);
+        if (body.kind === "MRP_PLAN") {
+          const summary = summarizeMrpPlan(body.rows);
+          // The same file again keeps the latest load: there is nothing else to change.
+          if (latest && latest.fileSha256 === body.fileSha256) return { alreadyLoaded: true, load: latest, summary };
+          const loadId = randomUUID();
+          await client.query(`INSERT INTO catalog.reference_load (id, kind, file_name, file_sha256, row_count, summary, loaded_by,
+              loaded_at) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, clock_timestamp())`,
+          [loadId, body.kind, body.fileName, body.fileSha256, body.rows.length, JSON.stringify(summary), actor.userId]);
+          await insertMrpPlanRows(client, loadId, body.rows);
+          await record(client, "REFERENCE_LOAD", loadId, "REFERENCE_LOAD", loadId, "CREATE", null,
+            { kind: body.kind, fileName: body.fileName, fileSha256: body.fileSha256, summary }, actor,
+            `Carga da ${kindLabel[body.kind]} ${body.fileName}.`);
+          const load = await latestLoad(client, body.kind);
+          if (!load || load.id !== loadId) throw new BusinessError(409, "REFERENCE_LOAD_CONFLICT", "Outra carga foi gravada ao mesmo tempo.");
+          return { alreadyLoaded: false, load, summary };
+        }
         const plan = body.kind === "PRODUCT_DATABASE"
           ? planProductLoad(body.rows, await readProducts(client, body.rows, true))
           : planManufacturerLoad(body.rows, await readSuppliers(client, body.rows, true));
@@ -336,7 +365,7 @@ type AuditEvent = { id: string; entityId: string; operation: "CREATE" | "UPDATE"
 type OutboxEvent = { eventId: string; eventType: string; aggregateId: string; payload: unknown };
 
 /** The catalog changes of the load, with one audit event per changed field and one outbox event per entry. */
-async function enrichCatalog(client: PoolClient, body: ReferenceLoadBody, plan: ProductPlan | ManufacturerPlan,
+async function enrichCatalog(client: PoolClient, body: CatalogLoadBody, plan: ProductPlan | ManufacturerPlan,
   loadId: string, actor: { userId: string; issuer: string; subject: string }) {
   const reason = `Carga da ${kindLabel[body.kind]} ${body.fileName} (${loadId}).`;
   const evidence = `Carga da ${kindLabel[body.kind]}: ${body.fileName}, SHA-256 ${body.fileSha256}.`;
