@@ -972,6 +972,14 @@ export const en: Messages = {
     headerMissing: "The SUPPLY header was not found in the first 15 rows.",
     missingColumns: (list: string) => `The SUPPLY sheet is missing required columns: ${list}.`,
   },
+  mrpPlanSheet: {
+    xlsxRequired: "Select the MRP workbook in .xlsx format.",
+    fileSize: "The MRP workbook must have content and be smaller than 60 MB.",
+    unreadable: "The MRP workbook could not be read. Save it as .xlsx and try again.",
+    sheetMissing: "The Status PO's sheet was not found in the MRP workbook.",
+    headerMissing: "The header of the Status PO's sheet was not found in the first 15 rows.",
+    missingColumns: (list: string) => `The Status PO's sheet is missing required columns: ${list}.`,
+  },
   referenceLoads: {
     title: "Reference loads",
     intro: "The product DATABASE and the manufacturer list update the catalog and become the reference of the invoice audit. The preview shows what changes before saving.",

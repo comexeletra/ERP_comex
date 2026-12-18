@@ -972,6 +972,14 @@ export const zhCN: Messages = {
     headerMissing: "在 SUPPLY 工作表的前 15 行中未找到表头。",
     missingColumns: (list: string) => `SUPPLY 工作表缺少必需的列：${list}。`,
   },
+  mrpPlanSheet: {
+    xlsxRequired: "请选择 .xlsx 格式的 MRP 表格。",
+    fileSize: "MRP 表格必须有内容且小于 60 MB。",
+    unreadable: "无法读取 MRP 表格。请另存为 .xlsx 后重试。",
+    sheetMissing: "在 MRP 表格中找不到 Status PO's 工作表。",
+    headerMissing: "在前 15 行中找不到 Status PO's 工作表的表头。",
+    missingColumns: (list: string) => `Status PO's 工作表缺少必填列：${list}。`,
+  },
   referenceLoads: {
     title: "参考数据加载",
     intro: "产品 DATABASE 和制造商清单会更新主数据，并成为发票审核的参考。保存前预览会显示将要变更的内容。",

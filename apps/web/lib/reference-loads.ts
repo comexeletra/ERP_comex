@@ -1,17 +1,19 @@
-import type { ManufacturerList, ProductDatabase } from "./audit-reference-xlsx";
+import type { ManufacturerList, MrpPlanWorkbook, ProductDatabase } from "./audit-reference-xlsx";
 
 /**
  * Loads of the product DATABASE and of the manufacturer list (stage 1f of docs/PLANO_AUDITORIA_INVOICE_AVULSA.md).
  * The browser reads the spreadsheet with the audit readers and sends only the rows; the API keeps them, as they
  * are, as the reference of the invoice audit and enriches the catalog with them.
  */
-export type ReferenceLoadKind = "PRODUCT_DATABASE" | "MANUFACTURER_LIST";
+export type ReferenceLoadKind = "PRODUCT_DATABASE" | "MANUFACTURER_LIST" | "MRP_PLAN";
 
 export type ReferenceLoadPayload =
   | { kind: "PRODUCT_DATABASE"; fileName: string; fileSha256: string; duplicated: number;
     rows: { sourceRow: number; productCode: string; description: string; ncm: string }[] }
   | { kind: "MANUFACTURER_LIST"; fileName: string; fileSha256: string;
-    rows: { sourceRow: number; name: string; address: string; country: string; code: string }[] };
+    rows: { sourceRow: number; name: string; address: string; country: string; code: string }[] }
+  | { kind: "MRP_PLAN"; fileName: string; fileSha256: string;
+    rows: { sourceRow: number; poNumber: string; scNumber: string; receivedDate: string }[] };
 
 export function productDatabasePayload(database: ProductDatabase): ReferenceLoadPayload {
   return { kind: "PRODUCT_DATABASE", fileName: database.fileName, fileSha256: database.fileSha256,
@@ -22,6 +24,11 @@ export function productDatabasePayload(database: ProductDatabase): ReferenceLoad
 export function manufacturerListPayload(list: ManufacturerList): ReferenceLoadPayload {
   return { kind: "MANUFACTURER_LIST", fileName: list.fileName, fileSha256: list.fileSha256,
     rows: list.manufacturers.map(({ sourceRow, name, address, country, code }) => ({ sourceRow, name, address, country, code })) };
+}
+
+export function mrpPlanPayload(workbook: MrpPlanWorkbook): ReferenceLoadPayload {
+  return { kind: "MRP_PLAN", fileName: workbook.fileName, fileSha256: workbook.fileSha256,
+    rows: workbook.rows.map(({ sourceRow, poNumber, scNumber, receivedDate }) => ({ sourceRow, poNumber, scNumber, receivedDate })) };
 }
 
 export type ReferenceLoadMeta = { id: string; kind: ReferenceLoadKind; fileName: string; fileSha256: string;

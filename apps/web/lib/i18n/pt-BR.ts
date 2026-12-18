@@ -975,6 +975,14 @@ export const ptBR = {
     headerMissing: "Não encontrei o cabeçalho da aba SUPPLY nas 15 primeiras linhas.",
     missingColumns: (list: string) => `A aba SUPPLY está sem colunas obrigatórias: ${list}.`,
   },
+  mrpPlanSheet: {
+    xlsxRequired: "Selecione a planilha MRP no formato .xlsx.",
+    fileSize: "A planilha MRP precisa ter conteúdo e ser menor que 60 MB.",
+    unreadable: "Não foi possível ler a planilha MRP. Salve-a como .xlsx e tente novamente.",
+    sheetMissing: "Não encontrei a aba Status PO's na planilha MRP.",
+    headerMissing: "Não encontrei o cabeçalho da aba Status PO's nas 15 primeiras linhas.",
+    missingColumns: (list: string) => `A aba Status PO's está sem colunas obrigatórias: ${list}.`,
+  },
   referenceLoads: {
     title: "Cargas de referência",
     intro: "A DATABASE de produtos e a lista de fabricantes atualizam o cadastro e viram a referência da auditoria de invoice. A prévia mostra o que muda antes de gravar.",

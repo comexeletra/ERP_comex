@@ -399,3 +399,63 @@ export async function parseManufacturerListXlsx(file: File, m: Messages): Promis
     fileSha256: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
       .map(value => value.toString(16).padStart(2, "0")).join("") };
 }
+
+const mrpSheetName = "Status PO's"; // i18n-ignore: sheet name of the MRP workbook
+/** Headers read by whole name (look-alikes such as "SC TOTVS" and "TARGET RECEBIMENTO PLANO" share the sheet). */
+const mrpHeaders = { PO: "poNumber", RECEBIMENTOPLANO: "receivedDate", SC: "scNumber" } as const; // i18n-ignore: headers of the MRP workbook
+type MrpField = typeof mrpHeaders[keyof typeof mrpHeaders];
+
+export type MrpPlanRow = { sourceRow: number; poNumber: string; scNumber: string; receivedDate: string };
+export type MrpPlanWorkbook = { fileName: string; fileSha256: string; rows: MrpPlanRow[] };
+
+/** A calendar day from an Excel serial number (the time of day is dropped) or from `YYYY-MM-DD` text; otherwise null. */
+export function excelSerialToIsoDate(value: string): string | null {
+  const text = value.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(text);
+  if (iso) {
+    const date = new Date(Date.UTC(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])));
+    return date.toISOString().slice(0, 10) === text ? text : null;
+  }
+  if (!/^\d+(\.\d+)?$/u.test(text)) return null;
+  const days = Math.floor(Number(text));
+  if (days < 1 || days > 2_958_465) return null;
+  return new Date(Date.UTC(1899, 11, 30 + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * The MRP workbook (`FUP POS - MRP`, sheet `Status PO's`, header in row 2 in 2026-12): the PO, the SC and the date the
+ * commercial plan was received ("Recebimento Plano", the only date this load keeps). Columns are found by their whole
+ * header name. A row without a readable date keeps an empty date: the API refuses it, naming the row.
+ */
+export async function parseMrpPlanXlsx(file: File, m: Messages): Promise<MrpPlanWorkbook> {
+  const t = m.mrpPlanSheet;
+  if (!file.name.toLocaleLowerCase("en-US").endsWith(".xlsx")) throw new Error(t.xlsxRequired);
+  if (file.size === 0 || file.size > maxFileBytes) throw new Error(t.fileSize);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const { sheet, shared } = await workbookSheetXml(bytes, mrpSheetName, t);
+  const key = (value: string) => value.toLocaleUpperCase("en-US").replace(/[^A-Z0-9]/gu, "");
+  let columns: Map<MrpField, number> | null = null;
+  const rows: MrpPlanRow[] = [];
+  for (const { row, cells } of sheetRows(sheet, shared)) {
+    if (!columns) {
+      if (row > 15) break;
+      const found = new Map<MrpField, number>();
+      for (const [column, value] of cells) {
+        const field = mrpHeaders[key(value) as keyof typeof mrpHeaders];
+        if (field && !found.has(field)) found.set(field, column);
+      }
+      if (found.size === 3) columns = found;
+      else if (found.size >= 1 && row >= 2) throw new Error(t.missingColumns(Object.entries(mrpHeaders)
+        .filter(([, field]) => !found.has(field)).map(([header]) => header === "RECEBIMENTOPLANO" ? "RECEBIMENTO PLANO" : header).join(", ")));
+      continue;
+    }
+    const get = (field: MrpField) => (cells.get(columns!.get(field)!) ?? "").trim();
+    if (!get("poNumber") && !get("scNumber") && !get("receivedDate")) continue;
+    rows.push({ sourceRow: row, poNumber: get("poNumber"), scNumber: get("scNumber"),
+      receivedDate: excelSerialToIsoDate(get("receivedDate")) ?? "" });
+  }
+  if (!columns) throw new Error(t.headerMissing);
+  return { fileName: file.name, rows,
+    fileSha256: Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)))
+      .map(value => value.toString(16).padStart(2, "0")).join("") };
+}
