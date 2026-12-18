@@ -1,5 +1,19 @@
 # API ERP na VPS Hostinger
 
+
+## Necessidade da SC (M083) no HML (2026-12-18)
+
+O commit `363ab01` (na `homologacao` depois do rebase: `ad96071`, com `apps/api` idêntico) guarda a necessidade da SC (`procurement.purchase_request.necessity_date`, opcional) e faz a importação de SCs do Protheus (`mata110`) lê-la, junto da Filial e do solicitante (`docs/superpowers/specs/2026-12-17-sc-import-protheus-design.md`). A API aceita `necessityDate` opcional; a web só o envia quando a SC tem necessidade, então web e API sobem juntas (a API anterior recusa o campo).
+
+Release `/opt/import-erp/apps/api/hml-release-363ab01` (`git -c core.autocrlf=false archive 363ab01:apps/api`, `api.tar` SHA-256 `f0da914a…687bc687`, `deploy.tar` `cb24773d…8ed8eaa`, nenhuma fonte com CR), com o `node_modules` de `hml-release-487d095` (lockfile e `package.json` iguais).
+- **Testes no release:** `purchase-requests` (6), `purchase-request-delete` (4), `authorization` (14), `web-route-contract` (2) e `api-error-response` (2), sem falhas; o teste de contrato com a web rodou no repositório e é pulado no release (`--test-skip-pattern="builds in the web"`).
+- **Backup antes da M083:** `/var/backups/import-erp/erp_po_totvs_hml_pre_m083_20261218T123444Z.dump` (472.246.400 bytes, SHA-256 `ec016bfd…6e241e7`, 62 tabelas com dados).
+- **M083:** ensaiada com ROLLBACK, com um `INSERT` e um `UPDATE` da necessidade feitos como o papel da aplicação (`import_erp_hml_app`), e aplicada numa transação que recusa outro banco ou ledger diferente de 82, com checksum LF `dfbcf075…c199a4`. Ledger 83/83; as SCs ficaram na mesma contagem e nenhuma SC de teste ficou.
+- **Ativação:** drop-in de 98 `z` `…-release-363ab01.conf`; worker movido com `enable-homologation-export-worker.sh 363ab01`. `/health/live` 200, `GET /api/v1/purchase-requests` sem sessão 401, RSS 139 MB. Drop-ins anteriores: `/var/backups/import-erp/hml-sc-necessity-363ab01-predeploy`.
+- **Rollback somente do código:** remova o drop-in `363ab01`, `systemctl daemon-reload`, reinicie `import-erp-hml-api` (volta a `hml-release-487d095`, compatível com a coluna nova, que é opcional) e rode `enable-homologation-export-worker.sh 487d095`.
+
+Script, SQL e log em `/root/claude-release-363ab01`. Produção, `main` e as variáveis da Vercel não foram alteradas.
+
 ## HML sem dados operacionais para o teste do processo T0–T5 (2026-12-17)
 
 Pedido do usuário: HML sem dados, com uma forma de ver o que for testado e de comparar, para testar o processo e o ciclo de vida da PO à mão com a PO 022822 (dois IPs). Desenho em `docs/superpowers/specs/2026-12-17-hml-teste-processo-design.md`, plano ao lado e roteiro em `docs/ROTEIRO_TESTE_PROCESSO_T0_T5.md`. API, web, produção e `main` não mudaram (release ativo `hml-release-487d095`); só scripts novos de `deploy/hostinger`.
