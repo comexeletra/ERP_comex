@@ -66,6 +66,8 @@ export default function PcmPage() {
   useEffect(() => { planDateRef.current = commercialPlanReceivedDate; }, [commercialPlanReceivedDate]);
   const [approvalDate, setApprovalDate] = useState("");
   const [editingId, setEditingId] = useState("");
+  const editingIdRef = useRef("");
+  useEffect(() => { editingIdRef.current = editingId; }, [editingId]);
   const [editingVersion, setEditingVersion] = useState("");
   const [editReason, setEditReason] = useState("");
   const [historyId, setHistoryId] = useState("");
@@ -160,6 +162,9 @@ export default function PcmPage() {
     setScNumber(item.scNumber); setSupplierText(item.supplierText ?? ""); setScDate(item.scDate ?? ""); setNecessityDate(item.necessityDate ?? ""); setRequester(item.requester);
     setCommercialPlanReceivedDate(item.commercialPlanReceivedDate ?? ""); setMrpHint(""); setApprovalDate(item.approvalDate ?? "");
     setEditReason(""); setError(""); setNotice(t.editing(item.scNumber));
+    // As referências só seguem o estado depois do render: atualizadas aqui para a sugestão enxergar a SC aberta.
+    editingIdRef.current = item.id; planDateRef.current = item.commercialPlanReceivedDate ?? "";
+    if (!item.commercialPlanReceivedDate) void suggestPlanDate(item.scNumber, item.id);
   }
 
   function cancelEditing() {
@@ -180,11 +185,13 @@ export default function PcmPage() {
     } finally { setHistoryLoading(false); }
   }
 
-  // Nova SC com a data do plano vazia: a carga da planilha MRP sugere a data da SC; o que a pessoa digitou fica.
-  async function suggestPlanDate() {
-    if (editingId || planDateRef.current || !scNumber.trim()) return;
-    const lookup = await loadMrpPlanLookup(path => apiFetch(path, { cache: "no-store" }), [scNumber], []);
-    const suggestion = mrpPlanDateFor(lookup, scNumber);
+  // SC com a data do plano vazia (nova, ou antiga aberta para editar): a carga da planilha MRP sugere a data da SC e a
+  // pessoa confirma ao salvar; o que ela digitou fica, e a resposta é descartada se outra SC foi aberta enquanto isso.
+  async function suggestPlanDate(number: string, forEditingId = "") {
+    if (editingIdRef.current !== forEditingId || planDateRef.current || !number.trim()) return;
+    const lookup = await loadMrpPlanLookup(path => apiFetch(path, { cache: "no-store" }), [number], []);
+    if (editingIdRef.current !== forEditingId) return;
+    const suggestion = mrpPlanDateFor(lookup, number);
     const applied = applyMrpSuggestion(planDateRef.current, suggestion);
     if (!suggestion || !applied.suggestedFrom) return;
     setCommercialPlanReceivedDate(applied.value);
@@ -238,7 +245,7 @@ export default function PcmPage() {
           <label>{t.historyFields.importer}<SearchableSelect ariaLabel={t.historyFields.importer} required value={importer} onChange={setImporter}
             options={importers.map(item => ({ value: item.code, label: importerOptionLabel(item, m) }))} /></label>
           <label>{t.historyFields.scNumber}<input required maxLength={80} value={scNumber} onChange={event => setScNumber(event.target.value)}
-            onBlur={() => void suggestPlanDate()} /></label>
+            onBlur={() => void suggestPlanDate(scNumber)} /></label>
           <label>{t.historyFields.supplierText}<SearchableSelect ariaLabel={t.historyFields.supplierText} required value={supplierText} onChange={setSupplierText}
             options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
           <label>{t.historyFields.scDate}<input type="date" value={scDate} onChange={event => setScDate(event.target.value)} /></label>

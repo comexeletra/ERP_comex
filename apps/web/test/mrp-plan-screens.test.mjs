@@ -9,11 +9,17 @@ const source = async path => (await readFile(new URL(path, import.meta.url), "ut
 
 test("a new SC in /pcm gets the plan date when the number is left, only while the date is empty", async () => {
   const page = await source("../app/pcm/page.tsx");
-  assert.match(page, /loadMrpPlanLookup\(path => apiFetch\(path, \{ cache: "no-store" \}\), \[scNumber\], \[\]\)/u);
-  assert.match(page, /if \(editingId \|\| planDateRef\.current \|\| !scNumber\.trim\(\)\) return;/u);
+  assert.match(page, /loadMrpPlanLookup\(path => apiFetch\(path, \{ cache: "no-store" \}\), \[number\], \[\]\)/u);
+  assert.match(page, /async function suggestPlanDate\(number: string, forEditingId = ""\)/u);
+  assert.match(page, /if \(editingIdRef\.current !== forEditingId \|\| planDateRef\.current \|\| !number\.trim\(\)\) return;/u);
+  assert.match(page, /\[number\], \[\]\)/u);
   // The answer can arrive after the analyst typed: the date is read again from the latest value.
   assert.match(page, /applyMrpSuggestion\(planDateRef\.current, suggestion\)/u);
-  assert.match(page, /onBlur=\{\(\) => void suggestPlanDate\(\)\}/u);
+  assert.match(page, /onBlur=\{\(\) => void suggestPlanDate\(scNumber\)\}/u);
+  // Opening an old SC with an empty plan date suggests it too; the analyst confirms by saving, and the suggestion is
+  // dropped when another SC is opened meanwhile.
+  assert.match(page, /if \(!item\.commercialPlanReceivedDate\) void suggestPlanDate\(item\.scNumber, item\.id\);/u);
+  assert.match(page, /useEffect\(\(\) => \{ editingIdRef\.current = editingId; \}, \[editingId\]\);/u);
   assert.match(page, /onChange=\{event => \{ setCommercialPlanReceivedDate\(event\.target\.value\); setMrpHint\(""\); \}\}/u);
 });
 
