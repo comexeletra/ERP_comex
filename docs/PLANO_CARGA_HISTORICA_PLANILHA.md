@@ -234,6 +234,8 @@ Diferenças das conferências, sem alteração no sistema:
 
 ## Data do plano comercial (T0)
 
+**Carga dentro da plataforma (2026-12-18).** A carga única por script abaixo deixou de ser o único caminho: Master e Administrador carregam a planilha MRP em Cadastros > Cargas de referência (tipo `MRP_PLAN`, M084; só a aba `Status PO's` e as colunas `PO`, `RECEBIMENTO PLANO` e `SC`, lidas pelo nome do cabeçalho). A carga guarda as linhas e nunca altera SCs nem POs gravadas; ao criar uma SC em `/pcm`, ao importar SCs do Protheus (`mata110`) e ao criar uma PO, a tela sugere a data pela SC e, na falta dela, pela PO, só em campo vazio. Especificação em `docs/superpowers/specs/2026-12-18-mrp-plan-load-design.md`.
+
 Arquivo: `FUP POS - MRP.xlsx`, aba `Status PO's`, SHA-256 `af53694122423aedcbe34649e4062a605081427fc56b0e901fabf31ef98544bf`.
 Carregador: `deploy/hostinger/import-commercial-plan-dates.py`; conferência: `deploy/hostinger/verify-commercial-plan-dates.mjs`.
 

@@ -45,7 +45,7 @@ Dados do IP: modal SEA, FOB, porto NGB → PEC, forwarder SAVINO DEL BENE, despa
 
 - **Tela:** Solicitações de Compra (`/pcm`) e, na PO, o campo "Data de recebimento do plano comercial".
 - **Quem:** Comercial entrega o plano; o PCM registra.
-- **Preencher:** recebimento do plano 2026-01-07 e a necessidade 2026-05-01 dos produtos.
+- **Preencher:** recebimento do plano 2026-01-07 e a necessidade 2026-05-01 dos produtos. Se a planilha MRP já foi carregada em Cadastros > Cargas de referência (Master ou Administrador, aba `Status PO's`), ao digitar o número da SC nova, ao importar SCs do Protheus e ao criar a PO a plataforma sugere a data do plano pela SC ou, na falta dela, pela PO; a sugestão só preenche campo vazio e pode ser alterada. A SC ou a PO que não está na planilha fica sem sugestão, e uma data já gravada nunca é trocada pela carga.
 - **Conferir:** no End to End o T0 vence 4 meses antes da necessidade mais 4 dias (2026-01-05); o recebimento em 2026-01-07 fecha a etapa.
 - **Foto:** `hml-test-snapshot.mjs take t0`
 - Esperado × obtido: ______
