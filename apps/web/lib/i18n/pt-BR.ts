@@ -985,8 +985,8 @@ export const ptBR = {
   },
   referenceLoads: {
     title: "Cargas de referência",
-    intro: "A DATABASE de produtos e a lista de fabricantes atualizam o cadastro e viram a referência da auditoria de invoice. A prévia mostra o que muda antes de gravar.",
-    noPermission: "Somente Master e Administrador carregam a DATABASE e a lista de fabricantes.",
+    intro: "A DATABASE de produtos e a lista de fabricantes atualizam o cadastro e viram a referência da auditoria de invoice. A prévia mostra o que muda antes de gravar. A planilha MRP guarda a data de recebimento do plano comercial, sugerida ao criar SCs e POs.",
+    noPermission: "Somente Master e Administrador carregam a DATABASE, a lista de fabricantes e a planilha MRP.",
     loading: "Carregando as últimas cargas…",
     loadError: "Não foi possível ler as cargas. Recarregue a página.",
     kinds: {
@@ -994,6 +994,8 @@ export const ptBR = {
         help: "Troca a descrição e o NCM dos produtos pelo código e cria os produtos que faltam. Produtos fora da planilha não mudam." },
       MANUFACTURER_LIST: { title: "Lista de fabricantes", file: "Lista de fabricantes (.xlsx com a aba SUPPLY)",
         help: "Grava endereço e país no fornecedor de mesmo código TOTVS (EX…) e cria os que faltam; o nome não muda. Linhas sem código EX ficam fora do cadastro, mas valem na auditoria." },
+      MRP_PLAN: { title: "Planilha MRP (recebimento do plano)", file: "Planilha MRP (.xlsx com a aba Status PO's)",
+        help: "Guarda a data de recebimento do plano comercial (coluna Recebimento Plano) de cada SC e PO. Ao criar uma SC ou uma PO, a plataforma sugere essa data. Não altera SCs nem POs já gravadas." },
     },
     latest: (file: string, date: string, author: string, rows: number) => `Última carga: ${file}, em ${date} por ${author} (${rows} linhas).`,
     noLoad: "Nenhuma carga ainda.",
@@ -1006,6 +1008,7 @@ export const ptBR = {
     refusedReason: {
       CODE_MISSING: "sem código", DESCRIPTION_MISSING: "sem descrição", NCM_INVALID: "NCM sem 8 dígitos",
       CODE_REPEATED: "código repetido", ROW_REPEATED: "linha repetida", CONTENT_MISSING: "sem nome e sem endereço",
+      DATE_INVALID: "data de recebimento ausente ou inválida", KEY_MISSING: "sem PO e sem SC", DATE_CONFLICT: "mesma SC ou PO com outra data",
     },
     refusedRow: (row: number, reason: string) => `Linha ${row}: ${reason}`,
     productSummary: (rows: number, updated: number, descriptions: number, filled: number, changed: number, created: number, unchanged: number) =>
@@ -1013,6 +1016,8 @@ export const ptBR = {
     duplicated: (count: number) => `${count} código(s) repetido(s) na planilha contam pela primeira linha.`,
     manufacturerSummary: (rows: number, updated: number, created: number, unchanged: number, outside: number) =>
       `${rows} linhas: ${updated} fornecedor(es) com endereço ou país atualizado(s), ${created} fornecedor(es) novo(s) e ${unchanged} sem mudança; ${outside} linha(s) sem código EX ficam fora do cadastro.`,
+    mrpPlanSummary: (rows: number, scs: number, pos: number, repeated: number) =>
+      `${rows} linhas: ${scs} SC(s) e ${pos} PO(s) diferentes; ${repeated} linha(s) repetida(s) com a mesma data valem uma vez.`,
     createdCodes: (codes: string) => `Novos: ${codes}`,
     ncmChangedTitle: "NCMs trocados",
     withoutCodeTitle: "Linhas sem código EX (fora do cadastro, valem na auditoria)",

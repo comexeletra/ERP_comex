@@ -982,8 +982,8 @@ export const en: Messages = {
   },
   referenceLoads: {
     title: "Reference loads",
-    intro: "The product DATABASE and the manufacturer list update the catalog and become the reference of the invoice audit. The preview shows what changes before saving.",
-    noPermission: "Only Master and Administrador load the DATABASE and the manufacturer list.",
+    intro: "The product DATABASE and the manufacturer list update the catalog and become the reference of the invoice audit. The preview shows what changes before saving. The MRP workbook keeps the date the commercial plan was received, suggested when SCs and POs are created.",
+    noPermission: "Only Master and Administrador load the DATABASE, the manufacturer list and the MRP workbook.",
     loading: "Loading the latest loads…",
     loadError: "Could not read the loads. Reload the page.",
     kinds: {
@@ -991,6 +991,8 @@ export const en: Messages = {
         help: "Replaces the product description and NCM by code and creates the missing products. Products out of the spreadsheet do not change." },
       MANUFACTURER_LIST: { title: "Manufacturer list", file: "Manufacturer list (.xlsx with the SUPPLY sheet)",
         help: "Saves address and country on the supplier with the same TOTVS code (EX…) and creates the missing ones; the name does not change. Rows without an EX code stay out of the catalog but count in the audit." },
+      MRP_PLAN: { title: "MRP workbook (plan received)", file: "MRP workbook (.xlsx with the Status PO's sheet)",
+        help: "Keeps the date the commercial plan was received (Recebimento Plano column) of each SC and PO. When an SC or a PO is created, the platform suggests this date. It does not change SCs or POs already saved." },
     },
     latest: (file: string, date: string, author: string, rows: number) => `Latest load: ${file}, on ${date} by ${author} (${rows} rows).`,
     noLoad: "No load yet.",
@@ -1003,6 +1005,7 @@ export const en: Messages = {
     refusedReason: {
       CODE_MISSING: "no code", DESCRIPTION_MISSING: "no description", NCM_INVALID: "NCM without 8 digits",
       CODE_REPEATED: "repeated code", ROW_REPEATED: "repeated row", CONTENT_MISSING: "no name and no address",
+      DATE_INVALID: "missing or invalid received date", KEY_MISSING: "no PO and no SC", DATE_CONFLICT: "same SC or PO with another date",
     },
     refusedRow: (row: number, reason: string) => `Row ${row}: ${reason}`,
     productSummary: (rows: number, updated: number, descriptions: number, filled: number, changed: number, created: number, unchanged: number) =>
@@ -1010,6 +1013,8 @@ export const en: Messages = {
     duplicated: (count: number) => `${count} code(s) repeated in the spreadsheet count by their first row.`,
     manufacturerSummary: (rows: number, updated: number, created: number, unchanged: number, outside: number) =>
       `${rows} rows: ${updated} supplier(s) with address or country updated, ${created} new supplier(s) and ${unchanged} unchanged; ${outside} row(s) without an EX code stay out of the catalog.`,
+    mrpPlanSummary: (rows: number, scs: number, pos: number, repeated: number) =>
+      `${rows} rows: ${scs} distinct SC(s) and ${pos} distinct PO(s); ${repeated} repeated row(s) with the same date count once.`,
     createdCodes: (codes: string) => `New: ${codes}`,
     ncmChangedTitle: "Changed NCMs",
     withoutCodeTitle: "Rows without an EX code (out of the catalog, count in the audit)",

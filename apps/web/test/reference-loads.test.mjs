@@ -61,6 +61,31 @@ test("the screen texts exist in the three languages and its classes have style r
   }
 });
 
+test("the screen has a third card for the MRP workbook, read in the browser and saved only on confirmation", async () => {
+  const panel = await source("../components/ReferenceLoadsPanel.tsx");
+  assert.match(panel, /const kinds: ReferenceLoadKind\[\] = \["PRODUCT_DATABASE", "MANUFACTURER_LIST", "MRP_PLAN"\];/u);
+  assert.match(panel, /mrpPlanPayload\(await parseMrpPlanXlsx\(file, getMessages\(\)\)\)/u);
+  assert.match(panel, /mrpPlan: ReferenceLoadMeta \| null/u);
+  assert.match(panel, /MRP_PLAN: body\.mrpPlan/u);
+  assert.match(panel, /<MrpPlanPreview t=\{t\} summary=\{preview\.summary as MrpPlanLoadSummary\} \/>/u);
+  // The pending NCMs belong to the DATABASE card only.
+  assert.match(panel, /kind === "PRODUCT_DATABASE" && <PendingNcms/u);
+});
+
+test("the MRP card texts and refusal reasons exist in the three languages", () => {
+  for (const messages of [ptBR, en, zhCN]) {
+    const t = messages.referenceLoads;
+    for (const key of ["title", "file", "help"]) assert.ok(t.kinds.MRP_PLAN[key].length > 5, key);
+    for (const reason of ["DATE_INVALID", "KEY_MISSING", "DATE_CONFLICT"]) assert.ok(t.refusedReason[reason].length > 2, reason);
+    assert.match(t.mrpPlanSummary(303, 127, 132, 176), /303/u);
+    assert.match(t.mrpPlanSummary(303, 127, 132, 176), /127/u);
+    assert.match(t.mrpPlanSummary(303, 127, 132, 176), /132/u);
+    assert.match(t.mrpPlanSummary(303, 127, 132, 176), /176/u);
+  }
+  assert.deepEqual(Object.keys(en.referenceLoads.kinds), Object.keys(ptBR.referenceLoads.kinds));
+  assert.deepEqual(Object.keys(zhCN.referenceLoads.kinds), Object.keys(ptBR.referenceLoads.kinds));
+});
+
 const folder = "../../../invoices_tests/";
 const local = name => new URL(folder + name, import.meta.url);
 const realFiles = { database: local("DATABASE - Renew.xlsx"),

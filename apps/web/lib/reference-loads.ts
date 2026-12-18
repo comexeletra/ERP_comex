@@ -35,7 +35,7 @@ export type ReferenceLoadMeta = { id: string; kind: ReferenceLoadKind; fileName:
   rowCount: number; loadedAt: string; loadedBy: string };
 
 export type RefusedReferenceRow = { sourceRow: number; reason: "CODE_MISSING" | "DESCRIPTION_MISSING" | "NCM_INVALID"
-  | "CODE_REPEATED" | "ROW_REPEATED" | "CONTENT_MISSING" };
+  | "CODE_REPEATED" | "ROW_REPEATED" | "CONTENT_MISSING" | "DATE_INVALID" | "KEY_MISSING" | "DATE_CONFLICT" };
 
 export type ProductLoadSummary = { rows: number; duplicated: number; created: number; createdCodes: string[];
   updated: number; unchanged: number; descriptionChanged: number; ncmFilled: number;
@@ -45,13 +45,15 @@ export type ManufacturerLoadSummary = { rows: number; created: number; createdCo
   repeatedCodes: { sourceRow: number; code: string }[]; ambiguousCodes: string[];
   nameDifferences: { code: string; listName: string; catalogName: string }[] };
 
+export type MrpPlanLoadSummary = { rows: number; scs: number; pos: number; repeated: number };
+
 export type PendingNcm = { code: string; status: "OFFICIAL_VALID" | "OFFICIAL_NOT_VALID" | "NOT_IN_OFFICIAL";
   officialName: string | null; products: number };
 
 export type ReferenceLoadPreview = { kind: ReferenceLoadKind; refused: RefusedReferenceRow[];
-  summary: ProductLoadSummary | ManufacturerLoadSummary; ncms: PendingNcm[]; sameAsLatest: boolean };
+  summary: ProductLoadSummary | ManufacturerLoadSummary | MrpPlanLoadSummary; ncms: PendingNcm[]; sameAsLatest: boolean };
 export type ReferenceLoadResult = { alreadyLoaded: boolean; load: ReferenceLoadMeta;
-  summary: ProductLoadSummary | ManufacturerLoadSummary };
+  summary: ProductLoadSummary | ManufacturerLoadSummary | MrpPlanLoadSummary };
 
 /** The reference of the invoice audit: the rows of the latest load of each kind, in the shape of the readers. */
 export type AuditReferenceLoad = { loadId: string; loadedAt: string; loadedBy: string };

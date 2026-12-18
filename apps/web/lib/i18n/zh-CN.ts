@@ -982,8 +982,8 @@ export const zhCN: Messages = {
   },
   referenceLoads: {
     title: "参考数据加载",
-    intro: "产品 DATABASE 和制造商清单会更新主数据，并成为发票审核的参考。保存前预览会显示将要变更的内容。",
-    noPermission: "只有 Master 和 Administrador 可以加载 DATABASE 和制造商清单。",
+    intro: "产品 DATABASE 和制造商清单会更新主数据，并成为发票审核的参考。保存前预览会显示将要变更的内容。MRP 表格会保存商业计划的接收日期，在创建 SC 和 PO 时作为建议。",
+    noPermission: "只有 Master 和 Administrador 可以加载 DATABASE、制造商清单和 MRP 表格。",
     loading: "正在加载最近的加载记录…",
     loadError: "无法读取加载记录。请重新加载页面。",
     kinds: {
@@ -991,6 +991,8 @@ export const zhCN: Messages = {
         help: "按代码替换产品的描述和 NCM，并创建缺少的产品。表格以外的产品不变。" },
       MANUFACTURER_LIST: { title: "制造商清单", file: "制造商清单（含 SUPPLY 工作表的 .xlsx）",
         help: "将地址和国家写入具有相同 TOTVS 代码（EX…）的供应商，并创建缺少的供应商；名称不变。没有 EX 代码的行不进入主数据，但在审核中有效。" },
+      MRP_PLAN: { title: "MRP 表格（收到计划日期）", file: "MRP 表格（含 Status PO's 工作表的 .xlsx）",
+        help: "保存每个 SC 和 PO 的商业计划接收日期（Recebimento Plano 列）。创建 SC 或 PO 时，平台会建议该日期。不会修改已保存的 SC 或 PO。" },
     },
     latest: (file: string, date: string, author: string, rows: number) => `最近一次加载：${file}，${author} 于 ${date}（${rows} 行）。`,
     noLoad: "尚未加载。",
@@ -1003,6 +1005,7 @@ export const zhCN: Messages = {
     refusedReason: {
       CODE_MISSING: "缺少代码", DESCRIPTION_MISSING: "缺少描述", NCM_INVALID: "NCM 不是 8 位数字",
       CODE_REPEATED: "代码重复", ROW_REPEATED: "行重复", CONTENT_MISSING: "缺少名称和地址",
+      DATE_INVALID: "接收日期缺失或无效", KEY_MISSING: "没有 PO 也没有 SC", DATE_CONFLICT: "同一 SC 或 PO 的日期不同",
     },
     refusedRow: (row: number, reason: string) => `第 ${row} 行：${reason}`,
     productSummary: (rows: number, updated: number, descriptions: number, filled: number, changed: number, created: number, unchanged: number) =>
@@ -1010,6 +1013,8 @@ export const zhCN: Messages = {
     duplicated: (count: number) => `表格中有 ${count} 个重复代码，按第一行计。`,
     manufacturerSummary: (rows: number, updated: number, created: number, unchanged: number, outside: number) =>
       `${rows} 行：更新 ${updated} 个供应商的地址或国家，新增 ${created} 个供应商，${unchanged} 个无变化；${outside} 行没有 EX 代码，不进入主数据。`,
+    mrpPlanSummary: (rows: number, scs: number, pos: number, repeated: number) =>
+      `${rows} 行：${scs} 个不同的 SC，${pos} 个不同的 PO；${repeated} 行日期相同的重复行只算一次。`,
     createdCodes: (codes: string) => `新增：${codes}`,
     ncmChangedTitle: "更换的 NCM",
     withoutCodeTitle: "没有 EX 代码的行（不进入主数据，在审核中有效）",

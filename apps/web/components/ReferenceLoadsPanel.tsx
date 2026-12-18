@@ -2,10 +2,11 @@
 
 import { type ChangeEvent, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { parseManufacturerListXlsx, parseProductDatabaseXlsx } from "../lib/audit-reference-xlsx";
+import { parseManufacturerListXlsx, parseMrpPlanXlsx, parseProductDatabaseXlsx } from "../lib/audit-reference-xlsx";
 import { formatUsDateTime } from "../lib/date-format";
 import type { Messages } from "../lib/i18n/pt-BR";
-import { manufacturerListPayload, productDatabasePayload, registrableNcms, type ManufacturerLoadSummary, type PendingNcm,
+import { manufacturerListPayload, mrpPlanPayload, productDatabasePayload, registrableNcms, type ManufacturerLoadSummary,
+  type MrpPlanLoadSummary, type PendingNcm,
   type ProductLoadSummary, type ReferenceLoadKind, type ReferenceLoadMeta, type ReferenceLoadPayload,
   type ReferenceLoadPreview, type ReferenceLoadResult } from "../lib/reference-loads";
 import FilePickerField from "./FilePickerField";
@@ -13,7 +14,7 @@ import { getMessages, useI18n } from "./I18nProvider";
 import PageHeader from "./PageHeader";
 
 const managerRoles = new Set(["Master", "Administrador"]); // i18n-ignore: role values from the API
-const kinds: ReferenceLoadKind[] = ["PRODUCT_DATABASE", "MANUFACTURER_LIST"];
+const kinds: ReferenceLoadKind[] = ["PRODUCT_DATABASE", "MANUFACTURER_LIST", "MRP_PLAN"];
 type Latest = Record<ReferenceLoadKind, ReferenceLoadMeta | null>;
 type Draft = { payload: ReferenceLoadPayload; preview: ReferenceLoadPreview };
 
@@ -53,10 +54,11 @@ export default function ReferenceLoadsPanel() {
         apiFetch("/api/v1/reference-loads/pending-ncms")]);
       if (!loads.ok) throw await failure(loads);
       if (!ncms.ok) throw await failure(ncms);
-      const body = await loads.json() as { productDatabase: ReferenceLoadMeta | null; manufacturerList: ReferenceLoadMeta | null };
+      const body = await loads.json() as { productDatabase: ReferenceLoadMeta | null; manufacturerList: ReferenceLoadMeta | null;
+        mrpPlan: ReferenceLoadMeta | null };
       const pending = await ncms.json() as { ncms: PendingNcm[] };
       if (!active) return;
-      setLatest({ PRODUCT_DATABASE: body.productDatabase, MANUFACTURER_LIST: body.manufacturerList });
+      setLatest({ PRODUCT_DATABASE: body.productDatabase, MANUFACTURER_LIST: body.manufacturerList, MRP_PLAN: body.mrpPlan });
       setPendingNcms(pending.ncms);
     }).catch(cause => { if (active) setError(message(cause) || getMessages().referenceLoads.loadError); });
     return () => { active = false; };
@@ -69,7 +71,9 @@ export default function ReferenceLoadsPanel() {
     try {
       const payload = kind === "PRODUCT_DATABASE"
         ? productDatabasePayload(await parseProductDatabaseXlsx(file, getMessages()))
-        : manufacturerListPayload(await parseManufacturerListXlsx(file, getMessages()));
+        : kind === "MANUFACTURER_LIST"
+          ? manufacturerListPayload(await parseManufacturerListXlsx(file, getMessages()))
+          : mrpPlanPayload(await parseMrpPlanXlsx(file, getMessages()));
       const response = await apiFetch("/api/v1/reference-loads/preview", { method: "POST",
         headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       if (!response.ok) throw await failure(response);
@@ -159,7 +163,9 @@ function LoadPreview({ t, draft, busy, onConfirm, onCancel }: { t: Texts; draft:
     </div>}
     {preview.kind === "PRODUCT_DATABASE"
       ? <ProductPreview t={t} summary={preview.summary as ProductLoadSummary} ncms={preview.ncms} />
-      : <ManufacturerPreview t={t} summary={preview.summary as ManufacturerLoadSummary} />}
+      : preview.kind === "MANUFACTURER_LIST"
+        ? <ManufacturerPreview t={t} summary={preview.summary as ManufacturerLoadSummary} />
+        : <MrpPlanPreview t={t} summary={preview.summary as MrpPlanLoadSummary} />}
     <div className="button-row">
       <button className="button" type="button" disabled={busy || refused.length > 0} onClick={onConfirm}>
         {busy ? t.saving : t.confirm}</button>
@@ -209,6 +215,10 @@ function ManufacturerPreview({ t, summary }: { t: Texts; summary: ManufacturerLo
       </table></div>
     </details>}
   </>;
+}
+
+function MrpPlanPreview({ t, summary }: { t: Texts; summary: MrpPlanLoadSummary }) {
+  return <p>{t.mrpPlanSummary(summary.rows, summary.scs, summary.pos, summary.repeated)}</p>;
 }
 
 function NcmTable({ t, ncms }: { t: Texts; ncms: PendingNcm[] }) {
