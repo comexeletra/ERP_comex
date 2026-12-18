@@ -241,7 +241,7 @@ export default function PcmPage() {
     {!loading && canManage && <section className="card">
       <h2>{editingId ? t.edit : t.create}</h2>
       <form className="stack-form" onSubmit={save}>
-        <div className="operational-fields">
+        <div className="operational-fields operational-fields-editor">
           <label>{t.historyFields.importer}<SearchableSelect ariaLabel={t.historyFields.importer} required value={importer} onChange={setImporter}
             options={importers.map(item => ({ value: item.code, label: importerOptionLabel(item, m) }))} /></label>
           <label>{t.historyFields.scNumber}<input required maxLength={80} value={scNumber} onChange={event => setScNumber(event.target.value)}
@@ -251,12 +251,12 @@ export default function PcmPage() {
           <label>{t.historyFields.scDate}<input type="date" value={scDate} onChange={event => setScDate(event.target.value)} /></label>
           <label>{t.historyFields.necessityDate}<input type="date" value={necessityDate} onChange={event => setNecessityDate(event.target.value)} /></label>
           <label>{m.fields.commercialPlanReceivedDate}<input type="date" value={commercialPlanReceivedDate}
-            onChange={event => { setCommercialPlanReceivedDate(event.target.value); setMrpHint(""); }} />
-            {mrpHint && <small className="muted">{mrpHint}</small>}</label>
+            onChange={event => { setCommercialPlanReceivedDate(event.target.value); setMrpHint(""); }} /></label>
           <label>{t.historyFields.requester}<OperationalOptionSelect required entity="requester" value={requester} values={options}
             onChange={setRequester} /></label>
           <label>{t.approvalDate}<input type="date" value={approvalDate} onChange={event => setApprovalDate(event.target.value)} /></label>
         </div>
+        {mrpHint && <small className="muted">{mrpHint}</small>}
         {editingId && <label>{t.changeReason}<textarea required minLength={3} maxLength={1000} value={editReason}
           onChange={event => setEditReason(event.target.value)} /></label>}
         <div className="button-row">
