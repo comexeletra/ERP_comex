@@ -64,7 +64,7 @@ Dados do IP: modal SEA, FOB, porto NGB → PEC, forwarder SAVINO DEL BENE, despa
 
 - **Tela:** Carteira de POs → "Cadastrar PO" (`/purchase-orders/new`).
 - **Quem:** Comex.
-- **Preencher:** suba a planilha da PO (`022822 esse.xlsx`, export "Listagem do Browse" do Protheus; o upload mostra "(Listagem Browser)" na ajuda). Ela não traz CNPJ: escolha a importadora na tela; a SC 014213, achada para essa importadora, é ligada na hora (se ainda não existir, a tela oferece criá-la). O arquivo já traz as duas linhas, o fornecedor EX000219 e o centro de custo 1202027. Depois informe o tipo de demanda **Não MTS**, o analista GABRIELA, "Data de aprovação da PO" 2026-02-12 e "Data de envio da PO" 2026-02-10.
+- **Preencher:** suba a planilha da PO (`022822 esse.xlsx`, export "Listagem do Browse" do Protheus; o upload mostra "(Listagem Browser)" na ajuda). Ela não traz CNPJ: escolha a importadora na tela; a SC 014213, achada para essa importadora, é ligada na hora (se ainda não existir, a tela oferece criá-la). A ligação só acontece quando o fornecedor da SC é o mesmo do arquivo (EX000219); ao ligar, a PO herda número, emissão e solicitante da SC e a necessidade dos itens vem da SC (2026-04-25, editável). O arquivo já traz as duas linhas, o fornecedor EX000219 e o centro de custo 1202027. Depois informe o tipo de demanda **Não MTS**, o analista GABRIELA, "Data de aprovação da PO" 2026-02-12 e "Data de envio da PO" 2026-02-10.
 - **Conferir:** a PO aparece ativa na carteira com 2 itens e saldo 177 e 250; o fornecedor vem da SC; o T2 fecha com a data de envio.
 - **Foto:** `hml-test-snapshot.mjs take t2`
 - Esperado × obtido: ______

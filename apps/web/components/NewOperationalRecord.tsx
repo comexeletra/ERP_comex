@@ -17,7 +17,7 @@ import {
   OperationalOptionSelect,
 } from "./OperationalOptionSelect";
 import PurchaseOrderCalculatedFields from "./PurchaseOrderCalculatedFields";
-import { loadPurchaseRequests, purchaseRequestOperationalFields, PurchaseRequestChoice, PurchaseRequestSelect } from "./PurchaseRequestSelect";
+import { loadPurchaseRequests, purchaseRequestNecessityFields, purchaseRequestOperationalFields, PurchaseRequestChoice, PurchaseRequestSelect } from "./PurchaseRequestSelect";
 import { parseTotvsPoXlsx, totvsImporterResolved as totvsImporterResolvedBySheet, TotvsPoProductRow } from "../lib/totvs-po-xlsx";
 import { formatNumber } from "../lib/format-number";
 import { estimatedProductTotal, productPriceReferenceForCurrency } from "../lib/product-price-reference";
@@ -456,7 +456,8 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       if (classification.kind === "match") {
         setPurchaseRequestId(classification.request.id);
         setSupplier(classification.request.supplierText ?? result.header.supplierCode);
-        setCommonItemFields(current => ({ ...current, ...purchaseRequestOperationalFields(classification.request) }));
+        setCommonItemFields(current => ({ ...current, ...purchaseRequestOperationalFields(classification.request),
+          ...purchaseRequestNecessityFields(classification.request) }));
       } else {
         setCommonItemFields(current => ({ ...current, scNumber: result.header.scNumber }));
       }
@@ -627,7 +628,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
     const selected = purchaseRequests.find(choice => choice.id === id);
     if (selected?.supplierText) setSupplier(selected.supplierText);
     if (selected) setImporter(selected.importer);
-    setCommonItemFields(current => ({ ...current, ...purchaseRequestOperationalFields(selected),
+    setCommonItemFields(current => ({ ...current, ...purchaseRequestOperationalFields(selected), ...purchaseRequestNecessityFields(selected),
       ...(!selected && totvsHeader ? { scNumber: totvsHeader.scNumber } : {}) }));
   }
 

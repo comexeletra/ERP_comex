@@ -3,7 +3,7 @@
 import { apiFetch, readApiJson } from "../lib/api";
 import { useI18n } from "./I18nProvider";
 import { SearchableSelect } from "./SearchableSelect";
-export { purchaseRequestOperationalFields } from "../lib/purchase-request-fields";
+export { purchaseRequestNecessityFields, purchaseRequestOperationalFields } from "../lib/purchase-request-fields";
 
 export type PurchaseRequestChoice = {
   id: string;
