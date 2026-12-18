@@ -10,7 +10,7 @@ import { deletedIpInvoiceBlockMessage } from "../lib/ip-lifecycle";
 import { SearchableSelect } from "./SearchableSelect";
 import {
   blankPurchaseOrderItemFields, OperationalFieldDraft, OperationalFieldsEditor,
-  purchaseOrderCommonItemFields, purchaseOrderSpecificFields, purchaseOrderItemFieldsPayload,
+  purchaseOrderCommonFields, purchaseOrderSpecificFields, purchaseOrderItemFieldsPayload,
 } from "./PurchaseOrderItemFields";
 import {
   CatalogChoice, CatalogProductSelect, loadCatalogChoices, loadOperationalCatalog, OperationalOption,
@@ -257,6 +257,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [draftReady, setDraftReady] = useState(false);
   const specificItemFields = purchaseOrderSpecificFields(supportsGroup);
+  const sharedItemFields = purchaseOrderCommonFields(supportsGroup);
 
   useEffect(() => {
     if (kind !== "po") { setDraftReady(true); return; }
@@ -693,7 +694,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
         currency: item.currency ? item.currency.toUpperCase() : null, reason: automaticAuditReason },
       fields: {
         ...purchaseOrderItemFieldsPayload(item.operational, false, specificItemFields),
-        ...purchaseOrderItemFieldsPayload(effectiveCommonItemFields, false, purchaseOrderCommonItemFields),
+        ...purchaseOrderItemFieldsPayload(effectiveCommonItemFields, false, sharedItemFields),
       },
     }));
     const completePayload = JSON.stringify({ header: { importer, number,
@@ -798,7 +799,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
 
         const fields = {
           ...purchaseOrderItemFieldsPayload(item.operational, false, specificItemFields),
-          ...purchaseOrderItemFieldsPayload(effectiveCommonItemFields, false, purchaseOrderCommonItemFields),
+          ...purchaseOrderItemFieldsPayload(effectiveCommonItemFields, false, sharedItemFields),
         };
         expectedItems.set(createdItem.id, fields);
         if (Object.keys(fields).length > 0) {
@@ -968,7 +969,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
             onChange={event => setSiNumber(event.target.value)} /></label>
           <label>{t.orderNotes}<textarea maxLength={4000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
           <h3>{t.sharedAll}</h3>
-          <OperationalFieldsEditor fields={purchaseOrderCommonItemFields} values={commonItemFields}
+          <OperationalFieldsEditor fields={sharedItemFields} values={commonItemFields}
             options={options} setValues={setCommonItemFields} />
         </section>
 

@@ -8,7 +8,7 @@ import ShippedChangeConfirmation from "./ShippedChangeConfirmation";
 import { purchaseOrderActorLabel, purchaseOrderLifecycleActions, type PurchaseOrderLifecycleStatus } from "../lib/po-lifecycle";
 import { SearchableSelect } from "./SearchableSelect";
 import { blankPurchaseOrderItemFields, OperationalFieldDraft, OperationalFieldsEditor,
-  purchaseOrderCommonItemFields, purchaseOrderSpecificFields, purchaseOrderItemFields,
+  purchaseOrderCommonFields, purchaseOrderCommonItemFields, purchaseOrderSpecificFields, purchaseOrderItemFields,
   purchaseOrderItemFieldsPayload } from "./PurchaseOrderItemFields";
 import { CatalogChoice, CatalogProductSelect, loadCatalogChoices, loadOperationalCatalog, OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import PurchaseOrderScLink from "./PurchaseOrderScLink";
@@ -206,6 +206,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
   const [supportsGroup, setSupportsGroup] = useState(false);
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequestChoice[]>([]);
   const specificItemFields = purchaseOrderSpecificFields(supportsGroup);
+  const sharedItemFields = purchaseOrderCommonFields(supportsGroup);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -392,7 +393,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
         purchaseRequestId: purchaseRequestId || null, reason: automaticAuditReason,
         ...(importer !== data.importer ? { importer } : {}) };
       if (commonFieldsTouched.size && data.items.length) {
-        const fieldsToSave = purchaseOrderCommonItemFields.filter(field => commonFieldsTouched.has(field.key));
+        const fieldsToSave = sharedItemFields.filter(field => commonFieldsTouched.has(field.key));
         const fields = purchaseOrderItemFieldsPayload(commonOperationalDraft, true, fieldsToSave);
         const route = `/api/v1/purchase-orders/${id}/complete`;
         const response = await apiFetch(route, { method: "PATCH",
@@ -468,7 +469,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
   }
   async function saveCommonFields(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!data || !commonFieldsTouched.size) return;
-    const fieldsToSave = purchaseOrderCommonItemFields.filter(field => commonFieldsTouched.has(field.key));
+    const fieldsToSave = sharedItemFields.filter(field => commonFieldsTouched.has(field.key));
     const fields = purchaseOrderItemFieldsPayload(commonOperationalDraft, true, fieldsToSave);
     await save(async () => {
       const purchaseRequestUpdated = await applyCommonFieldsToItems(fields);
@@ -489,7 +490,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
         currency: draft.currency ? draft.currency.toUpperCase() : null, reason: automaticAuditReason };
       const operational = {
         ...purchaseOrderItemFieldsPayload(draft.operational, false, specificItemFields),
-        ...purchaseOrderItemFieldsPayload(commonOperationalDraft, false, purchaseOrderCommonItemFields),
+        ...purchaseOrderItemFieldsPayload(commonOperationalDraft, false, sharedItemFields),
       };
       const route = `/api/v1/purchase-orders/${id}/items/complete`;
       const result = await apiFetch(route, { method: "POST",
@@ -716,9 +717,9 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
         {data.purchaseRequestId && <p className="muted">{t.sharedWithSc(data.purchaseRequest?.scNumber ?? "")}</p>}
         {commonValuesDiffer && <p className="notice warning">{t.valuesDiffer}</p>}
         <form className="stack-form" onSubmit={saveCommonFields}>
-          <OperationalFieldsEditor fields={purchaseOrderCommonItemFields} values={commonOperationalDraft} options={options}
+          <OperationalFieldsEditor fields={sharedItemFields} values={commonOperationalDraft} options={options}
             readOnlyKeys={lockedSharedFieldKeys(data.purchaseRequestId)}
-            setValues={values => purchaseOrderCommonItemFields.forEach(field => {
+            setValues={values => sharedItemFields.forEach(field => {
               const value = values[field.key] ?? "";
               if (value !== commonOperationalDraft[field.key]) updateCommonField(field.key, value);
             })} />
