@@ -305,3 +305,9 @@ export async function parseTotvsPoXlsx(file: File, m: Messages): Promise<TotvsPo
   return { header: headerValues, rows: imported, spreadsheetTotal: formatUnits(spreadsheetTotal),
     calculatedTotal: formatUnits(calculatedTotal) };
 }
+
+// Campos operacionais de um item vindo do arquivo: centro de custo do arquivo e NCM do produto do cadastro (vazia se ele não tem).
+export function totvsItemOperational(row: { costCenter: string }, product: { ncmCode?: string | null } | undefined,
+  blank: Record<string, string>): Record<string, string> {
+  return { ...blank, costCenter: row.costCenter, ncm: product?.ncmCode ?? "" };
+}

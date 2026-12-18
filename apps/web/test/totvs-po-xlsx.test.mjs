@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { makeTotvsPoBrowseFile, makeTotvsPoFile, totvsPoBrowseHeaders, totvsPoHeaders } from "./fixtures/totvs-po-fixture.mjs";
-import { parseTotvsPoXlsx, totvsImporterResolved } from "../lib/totvs-po-xlsx.ts";
+import { parseTotvsPoXlsx, totvsImporterResolved, totvsItemOperational } from "../lib/totvs-po-xlsx.ts";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
 
 const parsePo = file => parseTotvsPoXlsx(file, ptBR);
@@ -90,4 +90,14 @@ test("without a CNPJ in the sheet the importer chosen on screen is enough; with 
   assert.equal(totvsImporterResolved("12115480000115", ["ELETRA MATRIZ"], "ELETRA MATRIZ"), true);
   assert.equal(totvsImporterResolved("12115480000115", ["ELETRA MATRIZ"], "OUTRA"), false);
   assert.equal(totvsImporterResolved("12115480000115", [], "ELETRA MATRIZ"), false);
+});
+
+test("an imported item takes the NCM of the catalog product, and leaves it empty when the product has none", () => {
+  const blank = { ncm: "", costCenter: "", priority: "Normal" };
+  assert.deepEqual(totvsItemOperational({ costCenter: "1202027" }, { ncmCode: "85176290" }, blank),
+    { ncm: "85176290", costCenter: "1202027", priority: "Normal" });
+  assert.deepEqual(totvsItemOperational({ costCenter: "1202027" }, { ncmCode: null }, blank),
+    { ncm: "", costCenter: "1202027", priority: "Normal" });
+  assert.deepEqual(totvsItemOperational({ costCenter: "1202027" }, undefined, blank),
+    { ncm: "", costCenter: "1202027", priority: "Normal" });
 });

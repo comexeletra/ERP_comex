@@ -18,7 +18,7 @@ import {
 } from "./OperationalOptionSelect";
 import PurchaseOrderCalculatedFields from "./PurchaseOrderCalculatedFields";
 import { loadPurchaseRequests, purchaseRequestNecessityFields, purchaseRequestOperationalFields, PurchaseRequestChoice, PurchaseRequestSelect } from "./PurchaseRequestSelect";
-import { parseTotvsPoXlsx, totvsImporterResolved as totvsImporterResolvedBySheet, TotvsPoProductRow } from "../lib/totvs-po-xlsx";
+import { parseTotvsPoXlsx, totvsImporterResolved as totvsImporterResolvedBySheet, totvsItemOperational, TotvsPoProductRow } from "../lib/totvs-po-xlsx";
 import { formatNumber } from "../lib/format-number";
 import { estimatedProductTotal, productPriceReferenceForCurrency } from "../lib/product-price-reference";
 import { formatUsDate } from "../lib/date-format";
@@ -614,7 +614,8 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       unit: row.unit,
       unitPrice: row.unitPrice,
       currency: totvsCurrency,
-      operational: { ...blankPurchaseOrderItemFields(), costCenter: row.costCenter },
+      operational: totvsItemOperational(row, products.find(choice => normalizeLookup(choice.code) === normalizeLookup(row.productCode)),
+        blankPurchaseOrderItemFields()),
     }));
     const onlyBlankStarter = items.length === 1 && !items[0].externalLineReference && !items[0].productCode
       && !items[0].description && !items[0].orderedQuantity && !items[0].unit && !items[0].unitPrice
