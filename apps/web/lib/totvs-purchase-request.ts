@@ -47,11 +47,8 @@ export function totvsPurchaseRequestPayload(options: {
   newRequest: { requester: string; scDate: string; approvalDate: string; commercialPlanReceivedDate: string };
 }, m: Messages): { choice: PurchaseRequestPayloadChoice | null; blocker: string | null } {
   const { classification, selectedPurchaseRequestId, newRequest } = options;
-  if (classification.kind === "supplier-mismatch") {
-    return { choice: null, blocker: m.scRequest.supplierExists(classification.request.scNumber,
-      classification.request.supplierText ?? m.scLink.supplierNotInformed) };
-  }
   if (selectedPurchaseRequestId) return { choice: { purchaseRequestId: selectedPurchaseRequestId }, blocker: null };
+  // Fornecedor diferente do arquivo não bloqueia: a tela avisa e a pessoa escolhe o fornecedor (scSupplierDiverges).
   if (classification.kind !== "missing") return { choice: null, blocker: null };
   const requester = newRequest.requester.trim();
   if (!requester) {
@@ -60,4 +57,32 @@ export function totvsPurchaseRequestPayload(options: {
   return { choice: { newPurchaseRequest: { scNumber: classification.scNumber, requester,
     scDate: newRequest.scDate || null, approvalDate: newRequest.approvalDate || null,
     commercialPlanReceivedDate: newRequest.commercialPlanReceivedDate || null } }, blocker: null };
+}
+
+export type ScSupplierChoice = "sc" | "file";
+
+type ScSupplierLike = { supplierText: string | null };
+
+// O fornecedor da SC difere do fornecedor do arquivo da PO.
+export function scSupplierDiverges(sc: ScSupplierLike | undefined, fileSupplierCode: string): boolean {
+  return Boolean(sc) && normalize(sc!.supplierText) !== normalize(fileSupplierCode);
+}
+
+// Fornecedor da PO conforme o lado escolhido: o da SC (padrão) ou o do arquivo.
+export function poSupplierFor(choice: ScSupplierChoice, sc: ScSupplierLike | undefined, fileSupplierCode: string): string {
+  return choice === "sc" && sc?.supplierText ? sc.supplierText : fileSupplierCode;
+}
+
+export type ScForUpdate = TotvsPurchaseRequestChoice & {
+  scDate?: string | null; necessityDate?: string | null; commercialPlanReceivedDate?: string | null;
+  requester?: string; approvalDate?: string | null;
+};
+
+// Corpo do PATCH da SC que adota o fornecedor do arquivo: leva todos os campos da SC e muda só o fornecedor.
+export function scSupplierUpdateBody(sc: ScForUpdate, supplierText: string, reason: string) {
+  return {
+    importer: sc.importer, scNumber: sc.scNumber, supplierText, scDate: sc.scDate ?? null,
+    necessityDate: sc.necessityDate ?? null, commercialPlanReceivedDate: sc.commercialPlanReceivedDate ?? null,
+    requester: sc.requester ?? "", approvalDate: sc.approvalDate ?? null, reason,
+  };
 }

@@ -27,7 +27,8 @@ import { clearInvoiceCommandKey, invoiceCommandKey } from "../lib/invoice-comman
 import { persistSessionDraft } from "../lib/po-draft-storage";
 import { purchaseOrderNumberBlockMessage } from "../lib/po-lifecycle";
 import DeletedPurchaseOrderActions, { PurchaseOrderReplacePayload } from "./DeletedPurchaseOrderActions";
-import { classifyTotvsPurchaseRequest, totvsPurchaseRequestPayload } from "../lib/totvs-purchase-request";
+import { classifyTotvsPurchaseRequest, poSupplierFor, scSupplierDiverges, scSupplierUpdateBody, ScSupplierChoice,
+  totvsPurchaseRequestPayload } from "../lib/totvs-purchase-request";
 import { getMessages, useI18n } from "./I18nProvider";
 import { fieldLabel } from "../lib/i18n/labels";
 import PageHeader from "./PageHeader";
@@ -190,6 +191,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   const [importerNames, setImporterNames] = useState<Record<string, string>>({});
   const [importer, setImporter] = useState("");
   const [purchaseRequestId, setPurchaseRequestId] = useState("");
+  const [scSupplierChoice, setScSupplierChoice] = useState<ScSupplierChoice>("sc");
   const [purchaseRequests, setPurchaseRequests] = useState<PurchaseRequestChoice[]>([]);
   const [number, setNumber] = useState("");
   const [supplier, setSupplier] = useState("");
@@ -382,13 +384,18 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   const totvsMissingCostCenters = options.length ? totvsRows.filter(row => !costCenterValues.has(normalizeLookup(row.costCenter))) : [];
   const totvsTotalIssues = totvsRows.filter(row => !row.totalWithinTolerance);
   const selectedScConflictsWithTotvs = Boolean(selectedPurchaseRequest && totvsHeader
-    && (selectedPurchaseRequest.importer !== importer
-      || normalizeLookup(selectedPurchaseRequest.supplierText) !== normalizeLookup(totvsHeader.supplierCode)));
-  const totvsImportReady = Boolean(totvsHeader && totvsImporterResolved && totvsSupplierOption
-    && normalizeLookup(supplier) === normalizeLookup(totvsHeader.supplierCode))
+    && selectedPurchaseRequest.importer !== importer);
+  // O fornecedor da SC prevalece; se diferir do arquivo, a pessoa escolhe (padrão: o da SC).
+  const scSupplierDivergence = Boolean(totvsHeader && selectedPurchaseRequest
+    && scSupplierDiverges(selectedPurchaseRequest, totvsHeader.supplierCode));
+  const supplierFromSc = scSupplierDivergence && scSupplierChoice === "sc";
+  const divergentSc = scSupplierDivergence ? selectedPurchaseRequest
+    : totvsScClassification.kind === "supplier-mismatch" ? totvsScClassification.request : undefined;
+  const totvsImportReady = Boolean(totvsHeader && totvsImporterResolved
+    && (supplierFromSc || (totvsSupplierOption && normalizeLookup(supplier) === normalizeLookup(totvsHeader.supplierCode))))
     && !catalogLoading && totvsTotalIssues.length === 0 && totvsMissingProducts.length === 0
     && totvsMissingUnits.length === 0 && totvsMissingCostCenters.length === 0 && !selectedScConflictsWithTotvs
-    && totvsScClassification.kind !== "supplier-mismatch";
+    && (totvsScClassification.kind !== "supplier-mismatch" || Boolean(purchaseRequestId));
   const compactPoItems = totvsApplied || items.length > 50;
   const poPreflightHasCatalogIssues = Boolean(poPreflight && (!poPreflight.importerAcceptsNewPurchaseOrders
     || !poPreflight.supplierFound || poPreflight.missingProducts.length || poPreflight.missingUnits.length
@@ -453,7 +460,8 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       const classification = classifyTotvsPurchaseRequest({ importer: resolvedImporter,
         scNumber: result.header.scNumber, supplierCode: result.header.supplierCode,
         purchaseRequests: loadedPurchaseRequests });
-      if (classification.kind === "match") {
+      if (classification.kind === "match" || classification.kind === "supplier-mismatch") {
+        setScSupplierChoice("sc");
         setPurchaseRequestId(classification.request.id);
         setSupplier(classification.request.supplierText ?? result.header.supplierCode);
         setCommonItemFields(current => ({ ...current, ...purchaseRequestOperationalFields(classification.request),
@@ -625,6 +633,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   function selectPurchaseRequest(id: string) {
     setPoPreflight(null);
     setPurchaseRequestId(id);
+    setScSupplierChoice("sc");
     const selected = purchaseRequests.find(choice => choice.id === id);
     if (selected?.supplierText) setSupplier(selected.supplierText);
     if (selected) setImporter(selected.importer);
@@ -659,7 +668,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       if (!totvsHeader || !totvsImporterResolved) {
         throw new Error(t.resolveCnpj);
       }
-      if (!totvsSupplierOption || normalizeLookup(supplier) !== normalizeLookup(totvsHeader.supplierCode)) {
+      if (!supplierFromSc && (!totvsSupplierOption || normalizeLookup(supplier) !== normalizeLookup(totvsHeader.supplierCode))) {
         throw new Error(t.selectSheetSupplier);
       }
       if (totvsTotalIssues.length) throw new Error(t.fixTotals);
@@ -694,6 +703,16 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       ...(preflight ? { confirmDuplicateNumber, duplicateNumberJustification: duplicateNumberJustification.trim() || undefined } : {}),
       orderDate: null, notes, demandType: demandType || null, analyst: analyst || null, siNumber: siNumber || null,
       reason: automaticAuditReason }, items: completeItems });
+    if (totvsApplied && scSupplierChoice === "file" && scSupplierDivergence && selectedPurchaseRequest && totvsHeader) {
+      // A PO herda o fornecedor da SC: para usar o do arquivo, a SC é atualizada antes (com histórico e motivo).
+      const response = await apiFetch(`/api/v1/purchase-requests/${selectedPurchaseRequest.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json", "X-Record-Version": selectedPurchaseRequest.version },
+        body: JSON.stringify(scSupplierUpdateBody(selectedPurchaseRequest, totvsHeader.supplierCode, t.scSupplierUpdateReason)),
+      });
+      const updated = await readApiJson<PurchaseRequestChoice>(response);
+      setPurchaseRequests(current => current.map(choice => choice.id === updated.id ? { ...choice, ...updated } : choice));
+    }
     let previousCommand: { payload: string; key: string } | null = null;
     try { previousCommand = JSON.parse(sessionStorage.getItem(poCommandKey) ?? "null"); } catch { /* Recria a chave. */ }
     const commandKey = previousCommand?.payload === completePayload && previousCommand.key
@@ -927,7 +946,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
               if (totvsHeader && !totvsHeader.importerCnpj) {
                 const classification = classifyTotvsPurchaseRequest({ importer: value, scNumber: totvsHeader.scNumber,
                   supplierCode: totvsHeader.supplierCode, purchaseRequests });
-                if (classification.kind === "match") selectPurchaseRequest(classification.request.id);
+                if (classification.kind === "match" || classification.kind === "supplier-mismatch") selectPurchaseRequest(classification.request.id);
               }
             }} options={(totvsHeader && totvsImporterMatches.length > 1 ? totvsImporterMatches : importers)
               .map(value => ({ value, label: t.importerOption(importerNames[value] ?? value, importerCnpjs[value] ?? "") }))} />
@@ -974,16 +993,24 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
                 {totvsImporterMatches.length > 1 && <p role="alert">{t.cnpjMultipleAbove}</p>}
                 {totvsHeader && <p>{t.sheetSupplier(totvsHeader.supplierCode, totvsHeader.supplierName)}
                   {totvsSupplierOption ? t.catalogSupplier(totvsSupplierOption.name) : importer ? t.supplierNotInCatalog : ""}</p>}
-                {totvsHeader && supplier && normalizeLookup(supplier) !== normalizeLookup(totvsHeader.supplierCode)
+                {totvsHeader && supplier && !scSupplierDivergence && normalizeLookup(supplier) !== normalizeLookup(totvsHeader.supplierCode)
                   && <p role="alert">{t.selectSupplierCode(totvsHeader.supplierCode)}</p>}
                 {totvsSupplierNameDiverges && <p>{t.checkCompanyName}</p>}
                 {totvsHeader?.scNumber && <p>{t.scNumberLine(totvsHeader.scNumber)}
                   {totvsScClassification.kind === "match"
                     ? purchaseRequestId === totvsScClassification.request.id ? t.scLinkedAuto : t.scFoundUnlinked
                     : totvsScClassification.kind === "missing" ? t.scMissing : ""}</p>}
-                {totvsScClassification.kind === "supplier-mismatch" && <p className="notice error" role="alert">
-                  {t.scSupplierBlocked(totvsScClassification.request.scNumber, totvsScClassification.request.supplierText ?? m.scLink.supplierNotInformed)}
-                </p>}
+                {divergentSc && totvsHeader && <div className="notice warning" role="status">
+                  <p>{t.scSupplierDiverges(divergentSc.scNumber, divergentSc.supplierText ?? m.scLink.supplierNotInformed, totvsHeader.supplierCode)}</p>
+                  {scSupplierDivergence && <label>{t.scSupplierChoice}<SearchableSelect ariaLabel={t.scSupplierChoice} value={scSupplierChoice}
+                    onChange={value => {
+                      const choice: ScSupplierChoice = value === "file" ? "file" : "sc";
+                      setPoPreflight(null); setScSupplierChoice(choice);
+                      setSupplier(poSupplierFor(choice, selectedPurchaseRequest, totvsHeader.supplierCode));
+                    }}
+                    options={[{ value: "sc", label: t.scSupplierUseSc(divergentSc.supplierText ?? m.scLink.supplierNotInformed) },
+                      { value: "file", label: t.scSupplierUseFile(totvsHeader.supplierCode) }]} /></label>}
+                </div>}
                 {totvsScClassification.kind === "missing" && !purchaseRequestId && totvsImporterResolved && <div className="notice totvs-sc-create">
                   <h3>{t.createScTitle(totvsScClassification.scNumber)}</h3>
                   <p>{t.createScHelp}</p>

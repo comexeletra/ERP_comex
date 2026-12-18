@@ -204,3 +204,18 @@ test("M083 only adds the optional necessity column to the SC", async () => {
   assert.match(sql, /^ALTER TABLE procurement\.purchase_request ADD COLUMN necessity_date date NULL;/u);
   assert.doesNotMatch(sql, /\b(DROP|DELETE|UPDATE|NOT NULL)\b/iu);
 });
+
+test("the SC update the web builds to adopt the file supplier is accepted and changes only the supplier", async t => {
+  const { scSupplierUpdateBody } = await import("../../web/lib/totvs-purchase-request.ts");
+  const fixture = await createApp(t, { storedNecessity: "2026-04-25" });
+  const body = scSupplierUpdateBody({ id: scId, importer: "ELETRA MATRIZ", scNumber: "SC-100", supplierText: "SUP-100", scDate: "2026-10-07",
+    necessityDate: "2026-04-25", commercialPlanReceivedDate: "2026-10-10", requester: "Ana", approvalDate: null, version: "1" },
+  "SUP-200", "Fornecedor da SC atualizado para o do arquivo ao criar a PO.");
+  const response = await fixture.app.inject({ method: "PATCH", url: `/api/v1/purchase-requests/${scId}`,
+    headers: { "x-test-subject": "pcm", "x-record-version": "1" }, payload: body });
+  assert.equal(response.statusCode, 200, response.body);
+  const update = fixture.transactionQueries.find(query => query.sql.includes("UPDATE procurement.purchase_request") && query.sql.includes("RETURNING id"));
+  assert.equal(update.values[3], "SUP-200");
+  assert.equal(update.values[8], "2026-04-25");
+  assert.equal(response.json().supplierText, "SUP-200");
+});

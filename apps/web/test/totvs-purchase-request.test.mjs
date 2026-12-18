@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { en } from "../lib/i18n/en.ts";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
-import { classifyTotvsPurchaseRequest, totvsPurchaseRequestPayload } from "../lib/totvs-purchase-request.ts";
+import { classifyTotvsPurchaseRequest, poSupplierFor, scSupplierDiverges, scSupplierUpdateBody, totvsPurchaseRequestPayload } from "../lib/totvs-purchase-request.ts";
 
 const choices = [
   { id: "sc-1", importer: "ELETRA MATRIZ", scNumber: " sc-100 ", supplierText: "SUP-1" },
@@ -57,13 +57,35 @@ test("a selected SC is linked by id, including the automatic link of a matching 
     selectedPurchaseRequestId: "sc-1", newRequest: blankRequest }, ptBR), { choice: { purchaseRequestId: "sc-1" }, blocker: null });
 });
 
-test("an SC with another supplier blocks even with another SC selected", () => {
-  const result = totvsPurchaseRequestPayload({ classification: { kind: "supplier-mismatch", request: choices[0] },
-    selectedPurchaseRequestId: "sc-2", newRequest: filledRequest }, ptBR);
-  assert.equal(result.choice, null);
-  assert.match(result.blocker, /sc-100.*SUP-1/u);
+test("an SC with another supplier no longer blocks: the chosen SC is linked and a missing SC still asks for the requester", () => {
+  const mismatch = { kind: "supplier-mismatch", request: choices[0] };
+  assert.deepEqual(totvsPurchaseRequestPayload({ classification: mismatch, selectedPurchaseRequestId: "sc-1",
+    newRequest: blankRequest }, ptBR), { choice: { purchaseRequestId: "sc-1" }, blocker: null });
+  assert.deepEqual(totvsPurchaseRequestPayload({ classification: mismatch, selectedPurchaseRequestId: "sc-2",
+    newRequest: filledRequest }, ptBR), { choice: { purchaseRequestId: "sc-2" }, blocker: null });
+  assert.deepEqual(totvsPurchaseRequestPayload({ classification: mismatch, selectedPurchaseRequestId: "",
+    newRequest: blankRequest }, ptBR), { choice: null, blocker: null });
   assert.match(totvsPurchaseRequestPayload({ classification: { kind: "missing", scNumber: "020028" },
     selectedPurchaseRequestId: "", newRequest: blankRequest }, en).blocker, /Enter the requester to create SC 020028/u);
+});
+
+test("the SC supplier diverges from the file supplier ignoring case and spaces, and the chosen side gives the PO supplier", () => {
+  assert.equal(scSupplierDiverges({ supplierText: "EX000749" }, "EX000219"), true);
+  assert.equal(scSupplierDiverges({ supplierText: " ex000219 " }, "EX000219"), false);
+  assert.equal(scSupplierDiverges({ supplierText: null }, "EX000219"), true);
+  assert.equal(scSupplierDiverges(undefined, "EX000219"), false);
+  assert.equal(poSupplierFor("sc", { supplierText: "EX000749" }, "EX000219"), "EX000749");
+  assert.equal(poSupplierFor("file", { supplierText: "EX000749" }, "EX000219"), "EX000219");
+  assert.equal(poSupplierFor("sc", { supplierText: null }, "EX000219"), "EX000219");
+});
+
+test("the SC update that adopts the file supplier carries every SC field, keeps the necessity and changes only the supplier", () => {
+  const sc = { id: "sc-1", importer: "Eletra Matriz", scNumber: "014213", supplierText: "EX000749", scDate: "2026-02-05",
+    necessityDate: "2026-04-25", commercialPlanReceivedDate: null, requester: "PCM - RUDINICK", approvalDate: "2026-02-06", version: "1" };
+  assert.deepEqual(scSupplierUpdateBody(sc, "EX000219", "Fornecedor igual ao do arquivo da PO."), {
+    importer: "Eletra Matriz", scNumber: "014213", supplierText: "EX000219", scDate: "2026-02-05", necessityDate: "2026-04-25",
+    commercialPlanReceivedDate: null, requester: "PCM - RUDINICK", approvalDate: "2026-02-06", reason: "Fornecedor igual ao do arquivo da PO." });
+  assert.equal(scSupplierUpdateBody({ ...sc, necessityDate: undefined }, "EX000219", "motivo aceito").necessityDate, null);
 });
 
 test("without SC in the spreadsheet only a manually selected SC is sent", () => {
