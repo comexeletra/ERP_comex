@@ -2608,6 +2608,9 @@ export const ptBR = {
     sea: "Marítimo",
   },
   pcm: {
+    importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
+    importerWithoutCnpj: (name: string) => `${name} · sem CNPJ cadastrado`,
+    importerNoCnpjWarning: "Esta importadora não tem CNPJ cadastrado: depois não será possível criar POs novas para as SCs dela. Escolha a importadora com CNPJ ou cadastre o CNPJ antes.",
     import: {
       title: "Importar SCs do Protheus",
       help: "Lê a listagem de Solicitações de Compra do Protheus (mata110) e cria as SCs que ainda não existem. Você escolhe o fornecedor e o solicitante cadastrado; aprovação e plano comercial são completados depois, na edição da SC.",

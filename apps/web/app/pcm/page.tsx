@@ -10,9 +10,10 @@ import { getMessages, useI18n } from "../../components/I18nProvider";
 import PageHeader from "../../components/PageHeader";
 import PurchaseRequestImport from "../../components/PurchaseRequestImport";
 import { SearchableSelect } from "../../components/SearchableSelect";
+import { importerOptionLabel, type ImporterChoice } from "../../lib/importer-options";
 import type { Messages } from "../../lib/i18n/pt-BR";
 
-type Importer = { code: string };
+type Importer = ImporterChoice;
 type PurchaseRequestHistory = {
   id: string;
   operation: string;
@@ -220,7 +221,7 @@ export default function PcmPage() {
       <form className="stack-form" onSubmit={save}>
         <div className="operational-fields">
           <label>{t.historyFields.importer}<SearchableSelect ariaLabel={t.historyFields.importer} required value={importer} onChange={setImporter}
-            options={importers.map(item => ({ value: item.code, label: item.code }))} /></label>
+            options={importers.map(item => ({ value: item.code, label: importerOptionLabel(item, m) }))} /></label>
           <label>{t.historyFields.scNumber}<input required maxLength={80} value={scNumber} onChange={event => setScNumber(event.target.value)} /></label>
           <label>{t.historyFields.supplierText}<SearchableSelect ariaLabel={t.historyFields.supplierText} required value={supplierText} onChange={setSupplierText}
             options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} /></label>
@@ -240,12 +241,12 @@ export default function PcmPage() {
         </div>
       </form>
     </section>}
-    {!loading && canManage && !editingId && <PurchaseRequestImport importers={importers.map(item => item.code)} options={options}
+    {!loading && canManage && !editingId && <PurchaseRequestImport importers={importers} options={options}
       onImported={() => setListVersion(version => version + 1)} />}
     {!loading && <section className="card">
       <h2>{t.listTitle}</h2>
       <label className="sc-list-filter">{t.historyFields.importer}<SearchableSelect ariaLabel={t.filterAria} disabled={Boolean(editingId)}
-        value={importerFilter} onChange={setImporterFilter} options={importers.map(item => ({ value: item.code, label: item.code }))} /></label>
+        value={importerFilter} onChange={setImporterFilter} options={importers.map(item => ({ value: item.code, label: importerOptionLabel(item, m) }))} /></label>
       {purchaseRequestsLoading ? <p role="status">{t.loadingList}</p> : items.length === 0 ? <p>
         {importerFilter ? t.noneForImporter : t.none}
       </p> :

@@ -4,6 +4,7 @@ import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import { apiFetch, readApiJson } from "../lib/api";
 import { automaticAuditReason } from "../lib/audit";
 import { matchRequester, parseProtheusScXlsx, purchaseRequestCreateBody, scImportStatus, ProtheusScRequest, ScImportStatus } from "../lib/protheus-sc-xlsx";
+import { importerAcceptsNewPos, importerOptionLabel, type ImporterChoice } from "../lib/importer-options";
 import { rememberChoice, rememberedChoice, ChoiceStorage } from "../lib/sc-import-memory";
 import { CatalogChoice, loadCatalogChoices, OperationalOption } from "./OperationalOptionSelect";
 import FilePickerField from "./FilePickerField";
@@ -21,7 +22,7 @@ const statusBadge: Record<ScImportStatus, string> = {
 };
 
 export default function PurchaseRequestImport({ importers, options, onImported }:
-  { importers: string[]; options: OperationalOption[]; onImported: () => void }) {
+  { importers: ImporterChoice[]; options: OperationalOption[]; onImported: () => void }) {
   const { m } = useI18n();
   const t = m.pcm.import;
   const [importer, setImporter] = useState("");
@@ -74,7 +75,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
       const registered = options.filter(option => option.entity === "requester").map(option => option.value);
       const storage = browserStorage();
       const fileFilial = parsed[0]?.filial ?? "";
-      const remembered = rememberedChoice(storage, "importer", fileFilial, importers);
+      const remembered = rememberedChoice(storage, "importer", fileFilial, importers.map(item => item.code));
       setFilial(fileFilial); setImporterRemembered(Boolean(remembered));
       if (remembered) setImporter(remembered);
       setRequesterByFile(Object.fromEntries([...new Set(parsed.map(item => item.requester))]
@@ -135,11 +136,12 @@ export default function PurchaseRequestImport({ importers, options, onImported }
       <p className="muted">{t.help}</p>
       <div className="operational-fields sc-import-fields">
         <label>{t.importer}<SearchableSelect ariaLabel={t.importer} value={importer} onChange={setImporter}
-          options={importers.map(code => ({ value: code, label: code }))} /></label>
+          options={importers.map(item => ({ value: item.code, label: importerOptionLabel(item, m) }))} /></label>
         <FilePickerField label={t.file} fileName={fileName} chooseLabel={t.chooseFile} emptyLabel={t.noFileChosen} accept=".xlsx"
           disabled={reading || busy} onSelect={event => void chooseFile(event)} />
       </div>
       {filial && requests.length > 0 && <p><strong>{t.filialLabel}:</strong> {t.filialHint(filial, importerRemembered)}</p>}
+      {importer && !importerAcceptsNewPos(importers.find(item => item.code === importer)) && <p className="notice warning" role="status">{m.pcm.importerNoCnpjWarning}</p>}
       {reading && <p role="status">{t.reading}</p>}
       {error && <p className="notice error" role="alert">{error}</p>}
       {notice && <p className={`notice ${notice.tone}`} role="status">{notice.text}</p>}

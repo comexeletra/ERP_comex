@@ -2605,6 +2605,9 @@ export const zhCN: Messages = {
     sea: "海运",
   },
   pcm: {
+    importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
+    importerWithoutCnpj: (name: string) => `${name} · 未登记 CNPJ`,
+    importerNoCnpjWarning: "该进口商未登记 CNPJ：之后无法为其采购申请创建新的 PO。请选择有 CNPJ 的进口商，或先登记 CNPJ。",
     import: {
       title: "从 Protheus 导入采购申请",
       help: "读取 Protheus 采购申请清单（mata110），创建尚不存在的采购申请。由您选择供应商和已登记的申请人；审批和商业计划稍后在编辑采购申请时补充。",

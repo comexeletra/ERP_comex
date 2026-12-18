@@ -2605,6 +2605,9 @@ export const en: Messages = {
     sea: "Sea",
   },
   pcm: {
+    importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
+    importerWithoutCnpj: (name: string) => `${name} · no CNPJ registered`,
+    importerNoCnpjWarning: "This importer has no CNPJ registered: new POs cannot be created later for its SCs. Choose the importer with a CNPJ or register the CNPJ first.",
     import: {
       title: "Import SCs from Protheus",
       help: "Reads the Protheus purchase request listing (mata110) and creates the SCs that do not exist yet. You choose the supplier and the registered requester; approval and commercial plan are completed later, when editing the SC.",
