@@ -41,7 +41,7 @@ export const purchaseOrderItemFields: OperationalField[] = [
 // Dados da PO inteira, preenchidos uma vez para todos os produtos (o analista não os repete por produto).
 const sharedItemFieldKeys = new Set([
   "necessityDate", "scNumber", "scDate", "scApprovalDate", "commercialPlanReceivedDate", "requester",
-  "purpose", "mrpCompletedDate", "poApprovalDate", "poSentDate", "priority", "demand", "draftPo", "group",
+  "purpose", "mrpCompletedDate", "poApprovalDate", "poSentDate", "priority", "demand", "draftPo", "group", "category",
 ]);
 export const purchaseOrderCommonItemFields = purchaseOrderItemFields.filter(field => sharedItemFieldKeys.has(field.key));
 export const purchaseOrderSpecificItemFields = purchaseOrderItemFields.filter(field => !sharedItemFieldKeys.has(field.key));
