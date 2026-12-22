@@ -5,7 +5,7 @@ import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
 import { loadE2eTargetSets } from "./e2e-targets.js";
 import { calculateFollowup, calculateProcess, checkShipmentDates, invoiceTotals } from "./followup-calculations.js";
-import { actorAndScopes, assertOrderDateNotFuture, assertPoActive, BusinessError, checkVersion, createPo as createPoSchema,
+import { actorAndScopes, assertOrderDateChangeNotFuture, assertOrderDateNotFuture, assertPoActive, BusinessError, checkVersion, createPo as createPoSchema,
   itemFields as basicItemSchema, keyFrom, lockedPo, problem, validatePurchaseRequest,
   receipt, record, saveReceipt, transaction, versionFrom, validateNewPurchaseOrder,
   resolvePurchaseRequestForCompletePo, syncPurchaseRequestFromPurchaseOrder, assertItemFieldsMatchPurchaseRequest,
@@ -328,7 +328,7 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
       catch (error) { if (error instanceof BusinessError) return problem(reply, error.status, error.code, error.message); throw error; }
       return transaction(pool, reply, async client => {
         const po = await lockedPo(client, poId.data, auth.scopes); assertPoActive(po); checkVersion(po, expected);
-        assertOrderDateNotFuture(parsed.data.header.orderDate);
+        assertOrderDateChangeNotFuture(parsed.data.header.orderDate, po.order_date);
         const found = await client.query<{ id: string }>(`SELECT id FROM procurement.purchase_order_item
           WHERE purchase_order_id=$1 ORDER BY line_number FOR UPDATE`, [poId.data]);
         const expectedIds = found.rows.map(item => item.id);

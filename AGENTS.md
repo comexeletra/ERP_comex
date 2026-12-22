@@ -213,6 +213,10 @@ Se algo essencial não estiver claro, pergunte antes de supor.
 - O tipo de demanda é da PO, não do produto: a HQ planeja o pedido inteiro a partir do estoque (MTS, 30 dias no T3) ou sob encomenda (Não MTS, 45 dias). Ele fica só em `procurement.purchase_order.demand_type` (M071), e todo produto da PO o herda nas leituras (`po.demand_type`). Não volte a gravá-lo no produto nem a oferecê-lo como campo do produto; as rotas de produto o recusam.
 - Ele é diferente da origem da demanda (`DEMAND`: plano comercial, pós-venda, projetos), que continua sendo campo do produto.
 
+## Data da PO
+
+- A "Data da PO" (`procurement.purchase_order.order_date`, "PO Date" do Follow Up) é a emissão da PO no Protheus, não o dia do cadastro (decisão de 2026-12-22). No cadastro ela vem da coluna "Data Emissao" da planilha "Listagem do Browse" (`issueDate` em `lib/totvs-po-xlsx.ts`, vazia se faltar, não for data ou as linhas divergirem) e fica editável no cadastro e na tela da PO. Vazia no cadastro vira o dia de hoje em São Paulo; vazia na edição mantém a data gravada, nunca a apaga. A API recusa uma data nova no futuro (`ORDER_DATE_IN_FUTURE`), mas deixa salvar a PO cuja data gravada já é futura e não mudou. Os testes antigos fixam a posição dos parâmetros dos `INSERT` e `UPDATE` da PO: acrescente parâmetros sem deslocá-los. Spec em `docs/superpowers/specs/2026-12-22-data-emissao-po-design.md`.
+
 ## Status da linha de produto (saldo sem IP)
 
 - O status de um IP vem das datas, nunca da invoice (decisão de 2026-12-14): entrega, BL e chegada, nesta ordem; sem BL, chegada nem entrega, é AGUARDANDO PRODUÇÃO quando o Status informado do IP (a coluna Status do Follow Up, `logistics_status`) é WAITING PRODUCTION, e AGUARDANDO EMBARQUE nos demais casos. `shipmentStatus` e `shipmentStatusSql` andam juntos.

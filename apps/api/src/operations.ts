@@ -249,6 +249,16 @@ export function assertOrderDateNotFuture(orderDate: string | null | undefined, n
     throw new BusinessError(400, "ORDER_DATE_IN_FUTURE", "A data da PO não pode ser futura.");
   }
 }
+/**
+ * Editing: the screen sends back the saved date on every save, so only a date that differs from the stored one is
+ * checked (the pg driver returns a `date` column as a Date at local midnight).
+ */
+export function assertOrderDateChangeNotFuture(next: string | null | undefined, stored: unknown, now: Date = new Date()): void {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const current = stored instanceof Date
+    ? `${stored.getFullYear()}-${pad(stored.getMonth() + 1)}-${pad(stored.getDate())}` : String(stored ?? "").slice(0, 10);
+  if (next !== current) assertOrderDateNotFuture(next, now);
+}
 export function problem(reply: FastifyReply, status: number, code: string, detail: string, ipNumbers?: string[]) {
   return reply.code(status).send({ type: "about:blank", title: detail, status, detail,
     instance: reply.request.url.split("?", 1)[0], traceId: reply.request.id, code,
@@ -2251,7 +2261,7 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
         const before = await lockedPo(client, id.data, auth.scopes);
         assertPoActive(before);
         checkVersion(before, expected);
-        assertOrderDateNotFuture(parsed.data.orderDate);
+        assertOrderDateChangeNotFuture(parsed.data.orderDate, before.order_date);
         const destinationImporter = parsed.data.importer ?? String(before.importer);
         const importerChanged = destinationImporter !== String(before.importer);
         if (importerChanged) {

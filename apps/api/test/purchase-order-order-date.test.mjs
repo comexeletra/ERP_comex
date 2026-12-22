@@ -18,11 +18,11 @@ const completePayload = orderDate => ({ header: header({ orderDate }),
   items: [{ base: { externalLineReference: "0001", productCode: "PROD-1", description: "Produto teste",
     orderedQuantity: "1", unit: "UN", unitPrice: "2", currency: "CNY", reason: "Validação" }, fields: {} }] });
 
-async function createApp(t) {
+async function createApp(t, { storedDate = savedDate } = {}) {
   const queries = [];
   const po = { id: poId, importer: "ELETRA MATRIZ", external_number: "030201", lifecycle_status: "ACTIVE",
     source_kind: "MANUAL_TOTVS_REFERENCE", purchase_request_id: null, supplier_text: "SUP-1", version: "7",
-    order_date: savedDate };
+    order_date: storedDate };
   const client = {
     async query(sql, params = []) {
       queries.push({ sql, params });
@@ -145,5 +145,20 @@ for (const [name, url, payloadOf] of [
     assert.equal(response.statusCode, 400, response.body);
     assert.equal(response.json().code, "ORDER_DATE_IN_FUTURE");
     assert.equal(poUpdates(refused.queries).length, 0);
+  });
+
+  test(`${name} keeps saving a PO whose stored date is already in the future when the date is not changed`, async t => {
+    const edit = payload => ({ method: "PATCH", url, payload, headers: { "x-record-version": "7" } });
+    const [year, month, day] = future.split("-").map(Number);
+    // The pg driver returns a `date` column as a Date at local midnight; the fake also covers the string form.
+    for (const storedDate of [future, new Date(year, month - 1, day)]) {
+      const fixture = await createApp(t, { storedDate });
+      const response = await fixture.app.inject(edit(payloadOf(future)));
+      assert.equal(response.statusCode, 200, response.body);
+      assert.equal(poUpdates(fixture.queries).length, 1);
+    }
+    const changed = await createApp(t, { storedDate: future });
+    const otherFuture = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    assert.equal((await changed.app.inject(edit(payloadOf(otherFuture)))).statusCode, 400);
   });
 }
