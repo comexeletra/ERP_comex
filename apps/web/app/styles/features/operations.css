@@ -178,14 +178,9 @@ details.po-entry-item:not([open]) { gap: 0; }
 .followup-grid > div { background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 10px 12px; }
 .followup-grid dt { color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: 700; }
 .followup-grid dd { margin: 4px 0 0; overflow-wrap: anywhere; }
-/* Summary cards of the IP: the value in large type, the origin under it, a colored edge on the left. */
-.ip-summary-cards { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
-.ip-summary-card { border-left: 4px solid var(--color-primary); display: grid; gap: 2px; padding: 14px 16px; }
-.ip-summary-card.is-status { background: var(--color-info-bg); border-color: var(--color-info-border); border-left-color: var(--color-primary); }
-.ip-summary-card dt { color: var(--color-text-muted); font-size: var(--fs-xs); letter-spacing: .04em; text-transform: uppercase; }
-.ip-summary-card dd { display: grid; gap: 2px; margin: 0; }
-.ip-summary-value { color: var(--color-text-strong); font-size: var(--fs-lg); font-weight: 800; line-height: 1.25; }
-.ip-summary-origin { color: var(--color-text-muted); font-size: var(--fs-xs); }
+/* Summary of the IP: the `.metric` cards in one row; the status is text, so its value is smaller than a number. */
+.ip-summary-cards { margin: 12px 0; }
+.ip-summary-cards .metric strong { font-size: var(--fs-xl); overflow-wrap: anywhere; }
 .followup-document { border-bottom: 1px solid var(--color-border); padding: 10px 0; }
 .shipment-date-form { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .shipment-date-form input { min-width: 0; width: 100%; }
