@@ -5,7 +5,7 @@ import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
 import { loadE2eTargetSets } from "./e2e-targets.js";
 import { calculateFollowup, calculateProcess, checkShipmentDates, invoiceTotals } from "./followup-calculations.js";
-import { actorAndScopes, assertPoActive, BusinessError, checkVersion, createPo as createPoSchema,
+import { actorAndScopes, assertOrderDateNotFuture, assertPoActive, BusinessError, checkVersion, createPo as createPoSchema,
   itemFields as basicItemSchema, keyFrom, lockedPo, problem, validatePurchaseRequest,
   receipt, record, saveReceipt, transaction, versionFrom, validateNewPurchaseOrder,
   resolvePurchaseRequestForCompletePo, syncPurchaseRequestFromPurchaseOrder, assertItemFieldsMatchPurchaseRequest,
@@ -155,6 +155,7 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
             purchaseRequestId: priorPo.rows[0]?.purchase_request_id ?? null, version: "1", replayed: true };
         }
         const poId = randomUUID(); const header = body.header;
+        assertOrderDateNotFuture(header.orderDate);
         const validated = await validateNewPurchaseOrder(client, header, auth.scopes);
         const resolved = header.newPurchaseRequest
           ? await resolvePurchaseRequestForCompletePo(client, {
@@ -173,10 +174,10 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
           (id,importer,external_number,normalized_number,identity_status,source_kind,version,
            supplier_text,order_date,notes,purchase_request_id,demand_type,analyst,si_number)
           VALUES ($1,$2,$3::text,upper($3::text),'MANUAL_UNVERIFIED','MANUAL_TOTVS_REFERENCE',1,$4,
-            (now() AT TIME ZONE 'America/Sao_Paulo')::date,$5,$6,$7,$8,$9)
+            COALESCE($7::date, (now() AT TIME ZONE 'America/Sao_Paulo')::date),$5,$6,$8,$9,$10)
           RETURNING order_date::text AS "orderDate"`,
           [poId, header.importer, header.number, header.supplierText, header.notes, purchaseRequestId,
-            header.demandType || null, header.analyst || null, header.siNumber || null]);
+            header.orderDate ?? null, header.demandType || null, header.analyst || null, header.siNumber || null]);
         await record(client, "PURCHASE_ORDER", poId, "PURCHASE_ORDER", poId, "CREATE",
           null, { ...header, orderDate: createdPo.rows[0].orderDate }, auth.actor, header.reason);
         const itemIds: string[] = [];

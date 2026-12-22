@@ -238,6 +238,17 @@ export class BusinessError extends Error {
   constructor(readonly status: number, readonly code: string, message: string,
     readonly ipNumbers?: string[]) { super(message); }
 }
+/** Today's date (YYYY-MM-DD) in São Paulo, the calendar the PO date follows. */
+export function saoPauloToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit",
+    day: "2-digit" }).format(now);
+}
+/** The PO date is the issue date of the PO: it cannot be after today. Empty means "not informed". */
+export function assertOrderDateNotFuture(orderDate: string | null | undefined, now: Date = new Date()): void {
+  if (orderDate && orderDate > saoPauloToday(now)) {
+    throw new BusinessError(400, "ORDER_DATE_IN_FUTURE", "A data da PO não pode ser futura.");
+  }
+}
 export function problem(reply: FastifyReply, status: number, code: string, detail: string, ipNumbers?: string[]) {
   return reply.code(status).send({ type: "about:blank", title: detail, status, detail,
     instance: reply.request.url.split("?", 1)[0], traceId: reply.request.id, code,
@@ -1998,6 +2009,7 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
         const claim = await receipt(client, auth.actor.userId, key, "PO", body);
         if (claim.existingId) return { id: claim.existingId, replayed: true };
         await knownImporter(client, body.importer);
+        assertOrderDateNotFuture(body.orderDate);
         await validateNewPurchaseOrder(client, body, auth.scopes);
         const id = randomUUID();
         const result = await client.query<Record<string, unknown>>(
@@ -2005,10 +2017,10 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
            (id,importer,external_number,normalized_number,identity_status,source_kind,version,
             supplier_text,order_date,notes,purchase_request_id,demand_type,analyst,si_number)
            VALUES ($1,$2,$3::text,upper($3::text),'MANUAL_UNVERIFIED','MANUAL_TOTVS_REFERENCE',1,$4,
-             (now() AT TIME ZONE 'America/Sao_Paulo')::date,$5,$6,$7,$8,$9)
+             COALESCE($7::date, (now() AT TIME ZONE 'America/Sao_Paulo')::date),$5,$6,$8,$9,$10)
            RETURNING id, importer, external_number AS number, order_date::text AS "orderDate", version::text`,
           [id, body.importer, body.number, body.supplierText, body.notes, body.purchaseRequestId ?? null,
-            body.demandType || null, body.analyst || null, body.siNumber || null]);
+            body.orderDate ?? null, body.demandType || null, body.analyst || null, body.siNumber || null]);
         await saveReceipt(client, auth.actor.userId, key, claim.hash, "PO", id);
         await record(client, "PURCHASE_ORDER", id, "PURCHASE_ORDER", id, "CREATE", null,
           { ...body, orderDate: result.rows[0].orderDate }, auth.actor, body.reason);
