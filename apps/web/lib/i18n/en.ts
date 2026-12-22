@@ -721,7 +721,7 @@ export const en: Messages = {
     orderHelp: "Enter the importer and the data that identify the PO in TOTVS.",
     importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
     importerFromSc: "Set by the linked SC.",
-    poDateAuto: "Automatic on save",
+    poDateHint: "Comes from the issue date in the Protheus file. When empty, the platform uses the registration date.",
     orderNotes: "Order notes",
     sharedAll: "Data shared by all products",
     productsTitle: "Products and quantities",

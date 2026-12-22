@@ -721,7 +721,7 @@ export const zhCN: Messages = {
     orderHelp: "请填写进口商以及在 TOTVS 中标识该 PO 的数据。",
     importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
     importerFromSc: "由关联的 SC 确定。",
-    poDateAuto: "保存时自动生成",
+    poDateHint: "取自 Protheus 文件中的开立日期。留空时，平台使用登记日期。",
     orderNotes: "订单备注",
     sharedAll: "所有产品共享的数据",
     productsTitle: "产品与数量",

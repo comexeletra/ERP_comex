@@ -724,7 +724,7 @@ export const ptBR = {
     orderHelp: "Informe a importadora e os dados que identificam a PO no TOTVS.",
     importerOption: (name: string, cnpj: string) => `${name} · CNPJ ${cnpj}`,
     importerFromSc: "Definida pela SC vinculada.",
-    poDateAuto: "Automática ao salvar",
+    poDateHint: "Vem da emissão da planilha do Protheus. Em branco, a plataforma usa a data do cadastro.",
     orderNotes: "Observações do pedido",
     sharedAll: "Dados compartilhados por todos os produtos",
     productsTitle: "Produtos e quantidades",

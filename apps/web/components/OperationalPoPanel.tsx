@@ -696,7 +696,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
             <label>{t.supplier}<SearchableSelect ariaLabel={t.supplier} required disabled={Boolean(purchaseRequestId)} value={supplier}
               onChange={setSupplier} options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} />
               {purchaseRequestId ? <small className="po-field-hint">{t.fromSc}</small> : null}</label>
-            <label>{t.poDate}<input type="date" value={orderDate} readOnly aria-readonly="true" /></label>
+            <label>{t.poDate}<input type="date" value={orderDate} onChange={event => setOrderDate(event.target.value)} /></label>
             <PurchaseRequestSelect importer={data.importer} value={purchaseRequestId} choices={purchaseRequests}
               onChange={selectPurchaseRequest} />
             <label>{fieldLabel(m, { key: "demandType" })}<OperationalOptionSelect entity="demand_type" value={demandType} values={options}

@@ -64,6 +64,7 @@ type PoDraft = {
   demandType?: string;
   analyst?: string;
   siNumber?: string;
+  orderDate?: string;
   items: PoItemDraft[];
   commonItemFields: OperationalFieldDraft;
   purchaseRequestId: string;
@@ -207,6 +208,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
   const [demandType, setDemandType] = useState("");
   const [analyst, setAnalyst] = useState("");
   const [siNumber, setSiNumber] = useState("");
+  const [orderDate, setOrderDate] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -278,6 +280,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
           setDemandType(typeof draft.demandType === "string" ? draft.demandType : "");
           setAnalyst(typeof draft.analyst === "string" ? draft.analyst : "");
           setSiNumber(typeof draft.siNumber === "string" ? draft.siNumber : "");
+          setOrderDate(typeof draft.orderDate === "string" ? draft.orderDate : "");
           setItems(draft.items.map((item, index) => ({ ...item,
             draftId: typeof item.draftId === "string" && item.draftId ? item.draftId : `restored:${index}` })));
           setCommonItemFields(draft.commonItemFields ?? blankPurchaseOrderItemFields);
@@ -293,14 +296,14 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
 
   useEffect(() => {
     if (kind !== "po" || !draftReady) return;
-    const draft: PoDraft = { importer, number, supplier, notes, demandType, analyst, siNumber, items, commonItemFields, purchaseRequestId, createdPoId };
+    const draft: PoDraft = { importer, number, supplier, notes, demandType, analyst, siNumber, orderDate, items, commonItemFields, purchaseRequestId, createdPoId };
     const compact = { ...draft, items: items.map(item => ({ ...item, operational: blankPurchaseOrderItemFields() })) };
     try {
       setDraftStorageWarning(persistSessionDraft(sessionStorage, poDraftKey, draft, compact, getMessages()));
     } catch {
       setDraftStorageWarning(getMessages().poDraft.failed);
     }
-  }, [kind, draftReady, importer, number, supplier, notes, demandType, analyst, siNumber, items, commonItemFields, purchaseRequestId, createdPoId]);
+  }, [kind, draftReady, importer, number, supplier, notes, demandType, analyst, siNumber, orderDate, items, commonItemFields, purchaseRequestId, createdPoId]);
 
   useEffect(() => {
     Promise.all([apiFetch("/auth/me"), apiFetch("/api/v1/importers", { cache: "no-store" }), loadOperationalCatalog()])
@@ -452,7 +455,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     if (!file) return;
-    setTotvsFileName(file.name); setTotvsRows([]); setTotvsHeader(null); setTotvsSpreadsheetTotal("");
+    setTotvsFileName(file.name); setTotvsRows([]); setTotvsHeader(null); setTotvsSpreadsheetTotal(""); setOrderDate("");
     setTotvsCalculatedTotal(""); setTotvsImporterMatches([]); setTotvsImportHash("");
     setTotvsCurrency("CNY"); setTotvsFileError(""); setTotvsApplied(false); setTotvsParsing(true);
     setNewScRequester(""); setNewScDate(""); setNewScApprovalDate(""); setNewScCommercialPlanReceivedDate(""); setMrpHint("");
@@ -464,6 +467,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       setTotvsRows(result.rows); setTotvsHeader(result.header);
       setTotvsSpreadsheetTotal(result.spreadsheetTotal); setTotvsCalculatedTotal(result.calculatedTotal);
       setNumber(result.header.number); setSupplier(result.header.supplierCode); setPurchaseRequestId("");
+      setOrderDate(result.header.issueDate);
       const cnpjMatches = importers.filter(code => importerCnpjs[code] === result.header.importerCnpj);
       setTotvsImporterMatches(cnpjMatches);
       const resolvedImporter = cnpjMatches.length === 1 ? cnpjMatches[0] : "";
@@ -727,7 +731,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       ...(preflight ? { sourceFile: totvsApplied && totvsFileName && totvsImportHash
         ? { fileName: totvsFileName, fileSha256: totvsImportHash } : null } : {}),
       ...(preflight ? { confirmDuplicateNumber, duplicateNumberJustification: duplicateNumberJustification.trim() || undefined } : {}),
-      orderDate: null, notes, demandType: demandType || null, analyst: analyst || null, siNumber: siNumber || null,
+      orderDate: orderDate || null, notes, demandType: demandType || null, analyst: analyst || null, siNumber: siNumber || null,
       reason: automaticAuditReason }, items: completeItems });
     if (totvsApplied && scSupplierChoice === "file" && scSupplierDivergence && selectedPurchaseRequest && totvsHeader) {
       // A PO herda o fornecedor da SC: para usar o do arquivo, a SC é atualizada antes (com histórico e motivo).
@@ -764,7 +768,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       if (!Array.isArray(created.itemIds) || created.itemIds.length !== completeItems.length ||
           !Array.isArray(followup.items) || followup.number !== number.trim() ||
           followup.importer !== importer.trim() || savedHeader.supplierText !== (supplier.trim() || null) ||
-          !savedHeader.orderDate || savedHeader.notes !== notes.trim() ||
+          !savedHeader.orderDate || (orderDate && savedHeader.orderDate !== orderDate) || savedHeader.notes !== notes.trim() ||
           savedHeader.demandType !== (demandType || null) ||
           savedHeader.analyst !== (analyst || null) || savedHeader.siNumber !== (siNumber.trim() || null) ||
           savedHeader.purchaseRequestId !== (created.purchaseRequestId ?? null) ||
@@ -797,7 +801,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
       method: "POST",
       headers: { "content-type": "application/json", "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify({ importer, number, supplierText: supplier || null,
-        orderDate: null, notes, demandType: demandType || null, analyst: analyst || null, siNumber: siNumber || null,
+        orderDate: orderDate || null, notes, demandType: demandType || null, analyst: analyst || null, siNumber: siNumber || null,
         purchaseRequestId: purchaseRequestId || null,
         ...(preflight ? { confirmDuplicateNumber, duplicateNumberJustification: duplicateNumberJustification.trim() || undefined } : {}),
         reason: automaticAuditReason }),
@@ -983,7 +987,8 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
             <label>{m.poPanel.supplier}<SearchableSelect ariaLabel={m.poPanel.supplier} required disabled={Boolean(purchaseRequestId)} value={supplier}
               onChange={value => { setPoPreflight(null); setSupplier(value); }} options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} />
               {purchaseRequestId ? <small className="po-field-hint">{m.poPanel.fromSc}</small> : null}</label>
-            <label>{m.poPanel.poDate}<input type="text" value={t.poDateAuto} readOnly aria-readonly="true" /></label>
+            <label>{m.poPanel.poDate}<input type="date" value={orderDate} onChange={event => setOrderDate(event.target.value)} />
+              <small className="po-field-hint">{t.poDateHint}</small></label>
           </div>
           <label>{fieldLabel(m, { key: "demandType" })}<OperationalOptionSelect entity="demand_type" value={demandType} values={options}
             onChange={setDemandType} /><small className="po-field-hint">{m.poPanel.demandTypeHint}</small></label>
