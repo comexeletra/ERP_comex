@@ -9,7 +9,7 @@ Teste manual no HML com a PO **022822**, dividida em dois IPs. O desenho e o pla
 3. Importadora: `ELETRA INDUSTRIA E COMERCIO DE MEDIDORES ELETRICOS L`. Fornecedor: NANJING HEXING (vem da SC).
 4. As fotos e o diff são rodados na VPS (peça a quem tem acesso ou avise o Claude a cada etapa).
 
-**Gabarito da PO 022822** (Não MTS, analista GABRIELA, SI 720, moeda CNY, solicitante PCM - RUDINIK, SC 014213):
+**Gabarito da PO 022822** (Não MTS, analista GABRIELA, SI 720, moeda CNY, solicitante PCM - RUDINICK, SC 014213):
 
 | | Linha 1 | Linha 2 |
 |---|---|---|
@@ -54,7 +54,7 @@ Dados do IP: modal SEA, FOB, porto NGB → PEC, forwarder SAVINO DEL BENE, despa
 
 - **Tela:** Solicitações de Compra (`/pcm`).
 - **Quem:** PCM.
-- **Preencher:** há duas vias. (1) Importar do Protheus: na seção "Importar SCs do Protheus" suba `mata110.xlsx`; a tela mostra a Filial lida, a emissão (2026-02-05) e a necessidade (2026-04-25). Escolha a importadora (da próxima vez a tela lembra por Filial), o fornecedor EX000219 (HEXING) e o solicitante PCM - RUDINIK para `rudnick.pinheiro` (também lembrado), e importe. (2) Digitar na seção "Cadastrar SC". Nas duas, depois edite a SC e informe "Data de aprovação da SC" 2026-02-05 (a importação não traz aprovação nem plano comercial).
+- **Preencher:** há duas vias. (1) Importar do Protheus: na seção "Importar SCs do Protheus" suba `mata110.xlsx`; a tela mostra a Filial lida, a emissão (2026-02-05) e a necessidade (2026-04-25). Escolha a importadora (da próxima vez a tela lembra por Filial), o fornecedor EX000219 (HEXING) e o solicitante PCM - RUDINICK para `rudnick.pinheiro` (também lembrado), e importe. (2) Digitar na seção "Cadastrar SC". Nas duas, depois edite a SC e informe "Data de aprovação da SC" 2026-02-05 (a importação não traz aprovação nem plano comercial).
 - **Conferir:** a aprovação fecha o T1; a SC aparece ligada à PO depois do T2 e passa o fornecedor (HEXING) para a PO.
 - Observação: a listagem de SC do Protheus (`mata110.xlsx`) mostra necessidade 2026-04-25, enquanto o histórico dos itens da PO tem 2026-05-01. Anote qual valor a tela mostra no T0; a necessidade da SC (2026-04-25) agora é gravada na própria SC e aparece na lista; a dos itens da PO continua separada.
 - **Foto:** `hml-test-snapshot.mjs take t1`
