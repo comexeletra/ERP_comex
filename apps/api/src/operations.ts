@@ -2251,6 +2251,7 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
         const before = await lockedPo(client, id.data, auth.scopes);
         assertPoActive(before);
         checkVersion(before, expected);
+        assertOrderDateNotFuture(parsed.data.orderDate);
         const destinationImporter = parsed.data.importer ?? String(before.importer);
         const importerChanged = destinationImporter !== String(before.importer);
         if (importerChanged) {
@@ -2280,15 +2281,16 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
             demand_type = CASE WHEN $7::boolean THEN $8::text ELSE demand_type END,
             analyst = CASE WHEN $9::boolean THEN $10::text ELSE analyst END,
             si_number = CASE WHEN $11::boolean THEN $12::text ELSE si_number END,
-            importer = $13, version = version + 1, updated_at = now()
+            importer = $13, order_date = COALESCE($14::date, order_date), version = version + 1, updated_at = now()
            WHERE id = $1 RETURNING id, version::text`,
           [id.data, parsed.data.supplierText, parsed.data.notes, parsed.data.number,
             parsed.data.purchaseRequestId !== undefined, parsed.data.purchaseRequestId ?? null,
             parsed.data.demandType !== undefined, parsed.data.demandType || null,
             parsed.data.analyst !== undefined, parsed.data.analyst || null,
-            parsed.data.siNumber !== undefined, parsed.data.siNumber || null, destinationImporter]);
+            parsed.data.siNumber !== undefined, parsed.data.siNumber || null, destinationImporter,
+            parsed.data.orderDate ?? null]);
         await record(client, "PURCHASE_ORDER", id.data, "PURCHASE_ORDER", id.data, "UPDATE",
-          before, { ...parsed.data, orderDate: before.order_date ?? null }, auth.actor, parsed.data.reason);
+          before, { ...parsed.data, orderDate: parsed.data.orderDate ?? before.order_date ?? null }, auth.actor, parsed.data.reason);
         const scFields = purchaseRequestOperationalFields(purchaseRequest);
         const scEntries = Object.entries(scFields);
         if (scEntries.length) {

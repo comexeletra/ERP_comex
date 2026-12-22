@@ -328,6 +328,7 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
       catch (error) { if (error instanceof BusinessError) return problem(reply, error.status, error.code, error.message); throw error; }
       return transaction(pool, reply, async client => {
         const po = await lockedPo(client, poId.data, auth.scopes); assertPoActive(po); checkVersion(po, expected);
+        assertOrderDateNotFuture(parsed.data.header.orderDate);
         const found = await client.query<{ id: string }>(`SELECT id FROM procurement.purchase_order_item
           WHERE purchase_order_id=$1 ORDER BY line_number FOR UPDATE`, [poId.data]);
         const expectedIds = found.rows.map(item => item.id);
@@ -364,15 +365,15 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
             demand_type=CASE WHEN $7::boolean THEN $8::text ELSE demand_type END,
             analyst=CASE WHEN $9::boolean THEN $10::text ELSE analyst END,
             si_number=CASE WHEN $11::boolean THEN $12::text ELSE si_number END,
-            importer=$13,
+            importer=$13,order_date=COALESCE($14::date,order_date),
             version=version+1,updated_at=now() WHERE id=$1 RETURNING version::text`,
           [poId.data, header.number, header.supplierText, header.notes,
             header.purchaseRequestId !== undefined, header.purchaseRequestId ?? null,
             header.demandType !== undefined, header.demandType || null,
             header.analyst !== undefined, header.analyst || null,
-            header.siNumber !== undefined, header.siNumber || null, destinationImporter]);
+            header.siNumber !== undefined, header.siNumber || null, destinationImporter, header.orderDate ?? null]);
         await record(client, "PURCHASE_ORDER", poId.data, "PURCHASE_ORDER", poId.data, "UPDATE",
-          po, { ...header, orderDate: po.order_date ?? null }, auth.actor, header.reason);
+          po, { ...header, orderDate: header.orderDate ?? po.order_date ?? null }, auth.actor, header.reason);
         const keys = Object.keys(fieldsToSave);
         if (keys.length) {
           const sql = keys.map((field, index) => `${itemFields[field][0]}=$${index + 2}`).join(",");

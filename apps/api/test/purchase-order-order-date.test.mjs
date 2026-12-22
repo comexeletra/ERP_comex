@@ -116,3 +116,34 @@ for (const [name, url, payloadOf] of [
     assert.equal(poInserts(refused.queries).length, 0);
   });
 }
+
+for (const [name, url, payloadOf] of [
+  ["PATCH /purchase-orders/:id/complete", `/api/v1/purchase-orders/${poId}/complete`,
+    orderDate => ({ header: header({ orderDate, importer: undefined }), itemIds: [itemId], fields: {} })],
+  ["PATCH /purchase-orders/:id", `/api/v1/purchase-orders/${poId}`, orderDate => header({ orderDate })],
+]) {
+  test(`${name} changes the order date only when one is informed, audits it and refuses a future date`, async t => {
+    const edit = payload => ({ method: "PATCH", url, payload, headers: { "x-record-version": "7" } });
+
+    const informed = await createApp(t);
+    const saved = await informed.app.inject(edit(payloadOf(emission)));
+    assert.equal(saved.statusCode, 200, saved.body);
+    const [update] = poUpdates(informed.queries);
+    assert.match(update.sql, /order_date\s*=\s*COALESCE\(\$\d+::date,\s*(po\.)?order_date\)/u);
+    assert.equal(update.params.at(-1), emission);
+    assert.equal(JSON.parse(auditUpdate(informed.queries).params[7]).orderDate, emission);
+    assert.equal(JSON.parse(auditUpdate(informed.queries).params[6]).order_date, savedDate);
+
+    const empty = await createApp(t);
+    const kept = await empty.app.inject(edit(payloadOf(null)));
+    assert.equal(kept.statusCode, 200, kept.body);
+    assert.equal(poUpdates(empty.queries)[0].params.at(-1), null);
+    assert.equal(JSON.parse(auditUpdate(empty.queries).params[7]).orderDate, savedDate);
+
+    const refused = await createApp(t);
+    const response = await refused.app.inject(edit(payloadOf(future)));
+    assert.equal(response.statusCode, 400, response.body);
+    assert.equal(response.json().code, "ORDER_DATE_IN_FUTURE");
+    assert.equal(poUpdates(refused.queries).length, 0);
+  });
+}
