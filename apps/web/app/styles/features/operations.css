@@ -180,6 +180,7 @@ details.po-entry-item:not([open]) { gap: 0; }
 .followup-grid dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 /* Summary of the IP: the status tiles of the dashboards in one row (the tile itself is `e2e-status-step-tile is-static`). */
 .ip-summary-cards { margin: 12px 0; }
+.ip-summary-late { color: var(--color-warning-text); font-size: var(--fs-xs); font-weight: 700; }
 .followup-document { border-bottom: 1px solid var(--color-border); padding: 10px 0; }
 .shipment-date-form { align-items: end; display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .shipment-date-form input { min-width: 0; width: 100%; }

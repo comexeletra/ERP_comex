@@ -154,7 +154,10 @@ test("the IP followup returns the IP status and ETA/ETE calculated from its own 
   const body = response.json();
   assert.deepEqual(body.calculated, { status: "AGUARDANDO CHEGADA", statusSource: "calculated",
     informedStatus: "WAITING SHIPMENT", eta: "2026-10-26", etaSource: "calculated", ete: "2026-11-05",
-    eteSource: "calculated", transitDays: 55, storageDueDate: null });
+    eteSource: "calculated", transitDays: 55, storageDueDate: null,
+    // The plan of the IP (spec 2026-12-22): the typed ETD is confirmed; the fake item has no PO sent date, so nothing is planned.
+    etd: "2026-09-01", etdSource: "confirmed", etdPlanned: null, etaPlanned: null, etePlanned: null,
+    etdDelayDays: null, etaDelayDays: null, eteDelayDays: null });
   assert.equal(body.allocations[0].calculated.billNumber, "BL-IP-1");
   assert.equal(body.allocations[0].calculated.billDate, "2026-09-03");
   assert.deepEqual(body.allocations[0].calculated.invoiceNumbers, ["INV-1"]);
@@ -177,6 +180,9 @@ test("each IP of a PO carries the same calculated summary as the IP screen", asy
   const body = response.json();
   assert.equal(body.processes[0].calculated.status, "AGUARDANDO CHEGADA");
   assert.equal(body.processes[0].calculated.eta, "2026-10-26");
+  assert.equal(body.processes[0].calculated.etd, "2026-09-01");
+  assert.equal(body.processes[0].calculated.etdSource, "confirmed");
+  assert.equal("etdDelayDays" in body.processes[0].calculated, true);
   assert.equal(body.shipments[0].calculated.status, "AGUARDANDO CHEGADA");
   assert.equal(body.shipments[0].calculated.billNumber, "BL-IP-1");
   assert.equal(body.shipments[0].process.blDate, "2026-09-03");

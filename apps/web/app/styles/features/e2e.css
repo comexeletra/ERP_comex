@@ -161,6 +161,7 @@
 .e2e-status-step-tile.is-static:hover { background: var(--color-surface-muted); transform: none; }
 .e2e-status-step-tile.is-top { background: color-mix(in srgb, var(--chart-color) 9%, var(--color-surface)); border-color: color-mix(in srgb, var(--chart-color) 30%, var(--color-surface)); }
 .e2e-status-step-tile.is-top .e2e-overview-meter { background: color-mix(in srgb, var(--chart-color) 18%, var(--color-surface)); }
+.e2e-status-step-tile.is-late, .e2e-status-step-tile.is-static.is-late:hover { background: var(--color-warning-bg); border-color: var(--color-warning-border); }
 .e2e-status-step-label { color: var(--color-text-secondary); font-size: var(--fs-sm); font-weight: 700; }
 .e2e-status-step-value { color: var(--color-text-strong); font-size: var(--fs-lg); font-variant-numeric: tabular-nums; transition: color var(--motion-chart) var(--ease-organic); }
 .e2e-status-step-value.is-empty { color: var(--color-text-muted); }

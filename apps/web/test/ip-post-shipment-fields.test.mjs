@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calculatedStatusLabel, calculatedStatusParts, ipPostShipmentFields, newProcessDocumentKinds, productLineIpFields,
-  projectedDateLabel, projectedDateParts, withDateWarnings } from "../lib/ip-post-shipment-fields.ts";
+  plannedDelayNote, projectedDateLabel, projectedDateParts, withDateWarnings } from "../lib/ip-post-shipment-fields.ts";
 import { en } from "../lib/i18n/en.ts";
 import { fieldLabel } from "../lib/i18n/labels.ts";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
@@ -64,4 +64,26 @@ test("date warnings returned by the API are shown with the success message", () 
   assert.equal(withDateWarnings("Dados do IP atualizados.", { warnings: [] }, ptBR), "Dados do IP atualizados.");
   assert.equal(withDateWarnings("Dados do IP atualizados.", { id: "x" }, ptBR), "Dados do IP atualizados.");
   assert.equal(withDateWarnings("IP data updated.", { warnings: ["W"] }, en), "IP data updated. Check the dates: W.");
+});
+
+// Spec 2026-12-22-cartao-etd-planejado-design: a confirmed ETD, ETA or ETE after the planned one is flagged on its card.
+test("the card of a confirmed date after the planned one says how many days late and the planned date", () => {
+  assert.equal(plannedDelayNote("2026-03-27", 9, ptBR), "Confirmada 9 dias depois do planejado (27/03/2026)");
+  assert.equal(plannedDelayNote("2026-03-27", 1, ptBR), "Confirmada 1 dia depois do planejado (27/03/2026)");
+  assert.equal(plannedDelayNote("2026-03-27", 9, en), "Confirmed 9 days after the planned date (27/03/2026)");
+  assert.equal(plannedDelayNote("2026-03-27", 1, en), "Confirmed 1 day after the planned date (27/03/2026)");
+  assert.equal(plannedDelayNote("2026-03-27", 9, zhCN), "已确认，比计划晚 9 天（27/03/2026）");
+});
+
+test("no note when nothing is late, nothing is planned or the delay is missing", () => {
+  assert.equal(plannedDelayNote("2026-03-27", null, ptBR), null);
+  assert.equal(plannedDelayNote("2026-03-27", 0, ptBR), null);
+  assert.equal(plannedDelayNote(null, 5, ptBR), null);
+  assert.equal(plannedDelayNote(undefined, undefined, ptBR), null);
+});
+
+test("the three dictionaries name the ETD card", () => {
+  assert.equal(ptBR.ipSummary.etd, "ETD");
+  assert.equal(en.ipSummary.etd, "ETD");
+  assert.equal(zhCN.ipSummary.etd, "ETD");
 });

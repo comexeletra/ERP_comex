@@ -327,6 +327,7 @@ export const zhCN: Messages = {
     ariaLabel: "IP 计算状态",
     status: "状态",
     informedStatus: "填报状态",
+    etd: "ETD",
     eta: "ETA",
     ete: "ETE",
     transitDays: "预计运输（天）",
@@ -335,6 +336,7 @@ export const zhCN: Messages = {
     calculatedFromDates: "根据日期计算",
     confirmed: "已确认",
     calculated: "计算值",
+    confirmedLate: (days: number, planned: string) => `已确认，比计划晚 ${days} 天（${planned}）`,
     checkDates: (message: string, warnings: string) => `${message} 请核对日期：${warnings}。`,
   },
   poCalculated: {

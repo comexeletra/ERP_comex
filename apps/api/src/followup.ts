@@ -4,7 +4,7 @@ import type { Pool } from "pg";
 import { z } from "zod";
 import { permissionConfig } from "./authorization.js";
 import { loadE2eTargetSets } from "./e2e-targets.js";
-import { calculateFollowup, calculateProcess, checkShipmentDates, invoiceTotals } from "./followup-calculations.js";
+import { calculateFollowup, calculateIpPlan, calculateProcess, checkShipmentDates, invoiceTotals } from "./followup-calculations.js";
 import { actorAndScopes, assertOrderDateChangeNotFuture, assertOrderDateNotFuture, assertPoActive, BusinessError, checkVersion, createPo as createPoSchema,
   itemFields as basicItemSchema, keyFrom, lockedPo, problem, validatePurchaseRequest,
   receipt, record, saveReceipt, transaction, versionFrom, validateNewPurchaseOrder,
@@ -477,7 +477,8 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
         FROM migration.data_issue WHERE issue_code = 'IP_SOURCE_CONFLICT' AND status = 'OPEN'
           AND upper(btrim(evidence->>'ipNumber')) = $1`, [found.rows[0].normalized_ip_number]);
       reply.header("ETag", `"${process.version}"`);
-      return { process, calculated: calculateProcess(process), purchaseOrders: purchaseOrders.rows,
+      return { process, calculated: { ...calculateProcess(process), ...calculateIpPlan(process, allocationItems.map(entry => entry.item), targetSets) },
+        purchaseOrders: purchaseOrders.rows,
         allocations: allocationItems, documents: docs, invoiceTotals: invoiceTotals(docs), events,
         openSourceConflicts: Number(conflicts.rows[0]?.open_conflicts ?? 0),
         dateWarnings: checkShipmentDates(process, {}).warnings };
@@ -560,10 +561,18 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
       ].sort((left, right) => new Date(right.occurredAt as string | Date).getTime() - new Date(left.occurredAt as string | Date).getTime());
       const itemRows = items.rows.map(camel);
       const targetSets = await loadE2eTargetSets(pool);
+      // The plan of an IP counts every PO in it, not only this one, so both screens show the same planned dates.
+      const planItems = processIds.length ? await pool.query(`SELECT a.process_id, item.po_sent_date, item.necessity_date, po.demand_type
+        FROM procurement.po_item_allocation a
+        JOIN procurement.purchase_order_item item ON item.id=a.purchase_order_item_id
+        JOIN procurement.purchase_order po ON po.id=item.purchase_order_id
+        WHERE a.process_id=ANY($1::uuid[]) AND a.status='ACTIVE' AND po.importer=ANY($2::text[])`, [processIds, scopes]) : { rows: [] };
       const processes = linked.rows.map(row => {
         const process = camel(row);
         const documents = docs.rows.filter(doc => doc.process_id === row.id).map(camel);
-        return { process, documents, invoiceTotals: invoiceTotals(documents), calculated: calculateProcess(process) };
+        const items = planItems.rows.filter(entry => entry.process_id === row.id).map(camel);
+        return { process, documents, invoiceTotals: invoiceTotals(documents),
+          calculated: { ...calculateProcess(process), ...calculateIpPlan(process, items, targetSets) } };
       });
       const shipments = links.rows.map(row => {
         const process = camel(row);

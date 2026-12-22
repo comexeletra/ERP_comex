@@ -218,6 +218,10 @@ Se algo essencial não estiver claro, pergunte antes de supor.
 
 - A "Data da PO" (`procurement.purchase_order.order_date`, "PO Date" do Follow Up) é a emissão da PO no Protheus, não o dia do cadastro (decisão de 2026-12-22). No cadastro ela vem da coluna "Data Emissao" da planilha "Listagem do Browse" (`issueDate` em `lib/totvs-po-xlsx.ts`, vazia se faltar, não for data ou as linhas divergirem) e fica editável no cadastro e na tela da PO. Vazia no cadastro vira o dia de hoje em São Paulo; vazia na edição mantém a data gravada, nunca a apaga. A API recusa uma data nova no futuro (`ORDER_DATE_IN_FUTURE`), mas deixa salvar a PO cuja data gravada já é futura e não mudou. Os testes antigos fixam a posição dos parâmetros dos `INSERT` e `UPDATE` da PO: acrescente parâmetros sem deslocá-los. Spec em `docs/superpowers/specs/2026-12-22-data-emissao-po-design.md`.
 
+## Resumo do IP: ETD calculado e aviso de atraso
+
+- O cartão ETD do resumo do IP é o prazo do T3: envio da PO + 45 dias (Não MTS) ou 30 (MTS), pelo conjunto de metas da data de necessidade, e vale o mais tardio entre os itens do IP; ETD digitado no IP é o confirmado (decisão de 2026-12-22, `docs/superpowers/specs/2026-12-22-cartao-etd-planejado-design.md`). O plano em cadeia (ETA = ETD + 55 marítimo ou + 10, ETE = ETA + 10) só serve de régua: `eta`/`ete` do resumo não mudam. ETD, ETA ou ETE **confirmado** depois do planejado destaca o cartão com os dias de atraso (`calculateIpPlan` em `apps/api/src/followup-calculations.ts`, chamada nas rotas do IP e da PO).
+
 ## Status da linha de produto (saldo sem IP)
 
 - O status de um IP vem das datas, nunca da invoice (decisão de 2026-12-14): entrega, BL e chegada, nesta ordem; sem BL, chegada nem entrega, é AGUARDANDO PRODUÇÃO quando o Status informado do IP (a coluna Status do Follow Up, `logistics_status`) é WAITING PRODUCTION, e AGUARDANDO EMBARQUE nos demais casos. `shipmentStatus` e `shipmentStatusSql` andam juntos.

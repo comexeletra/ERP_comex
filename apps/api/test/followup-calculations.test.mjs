@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateE2e, calculateFollowup, calculateProcess, checkShipmentDates, DEFAULT_E2E_TARGET_SET, e2eTargetSetFor,
+import { calculateE2e, calculateFollowup, calculateIpPlan, calculateProcess, checkShipmentDates, DEFAULT_E2E_TARGET_SET, e2eTargetSetFor,
   e2eDeadlineStatus, e2eDelayRange, E2E_DELAY_RANGES, invoiceTotals } from "../dist/followup-calculations.js";
 
 test("classifies the total delay in the Power BI delay ranges", () => {
@@ -387,4 +387,63 @@ test("the actual T3 end is the BL date: the ETD is only an estimate", () => {
     DEFAULT_E2E_TARGET_SET, null, "2026-08-01");
   assert.equal(estimated.stages.T3.actual, "2026-08-20");
   assert.equal(estimated.stages.T3.source, "forecast");
+});
+
+// Spec 2026-12-22-cartao-etd-planejado-design: the planned ETD is the T3 deadline (PO sent + 45 days Não MTS, 30 MTS), the planned
+// ETA and ETE follow it in chain, and only a confirmed value after the planned one reports a delay.
+test("the planned ETD is the PO sent date plus the T3 days, the latest one of the IP", () => {
+  const sent = (poSentDate, demandType = "Não MTS") => ({ poSentDate, demandType, necessityDate: "2026-05-01" });
+  const plan = (items, process = { transportMode: "SEA" }) => calculateIpPlan(process, items, [DEFAULT_E2E_TARGET_SET], "2026-12-22");
+  assert.equal(plan([sent("2026-02-10")]).etdPlanned, "2026-03-27");
+  assert.equal(plan([sent("2026-02-10", "MTS")]).etdPlanned, "2026-03-12");
+  assert.equal(plan([sent("2026-02-10"), sent("2026-02-20")]).etdPlanned, "2026-04-06");
+  // An item with no sent date or no demand type does not count; none that counts leaves no plan.
+  assert.equal(plan([sent("2026-02-10"), sent(null), { poSentDate: "2026-06-01", demandType: null }]).etdPlanned, "2026-03-27");
+  assert.deepEqual(plan([sent(null)]), { etd: null, etdSource: null, etdPlanned: null, etaPlanned: null, etePlanned: null,
+    etdDelayDays: null, etaDelayDays: null, eteDelayDays: null });
+  assert.equal(plan([]).etdPlanned, null);
+});
+
+test("the planned ETA and ETE follow the planned ETD in chain by the mode", () => {
+  const items = [{ poSentDate: "2026-02-10", demandType: "Não MTS", necessityDate: "2026-05-01" }];
+  const sea = calculateIpPlan({ transportMode: "SEA" }, items, [DEFAULT_E2E_TARGET_SET], "2026-12-22");
+  assert.deepEqual([sea.etdPlanned, sea.etaPlanned, sea.etePlanned], ["2026-03-27", "2026-05-21", "2026-05-31"]);
+  const air = calculateIpPlan({ transportMode: "AIR" }, items, [DEFAULT_E2E_TARGET_SET], "2026-12-22");
+  assert.deepEqual([air.etdPlanned, air.etaPlanned, air.etePlanned], ["2026-03-27", "2026-04-06", "2026-04-16"]);
+  // Without a mode the ETD is planned but the ETA is not.
+  const noMode = calculateIpPlan({}, items, [DEFAULT_E2E_TARGET_SET], "2026-12-22");
+  assert.deepEqual([noMode.etdPlanned, noMode.etaPlanned, noMode.etePlanned], ["2026-03-27", null, null]);
+});
+
+test("a typed ETD is confirmed and reports its delay only when it is after the planned one", () => {
+  const items = [{ poSentDate: "2026-02-10", demandType: "Não MTS", necessityDate: "2026-05-01" }];
+  const plan = process => calculateIpPlan({ transportMode: "SEA", ...process }, items, [DEFAULT_E2E_TARGET_SET], "2026-12-22");
+  const late = plan({ etd: "2026-04-05" });
+  assert.deepEqual([late.etd, late.etdSource, late.etdDelayDays], ["2026-04-05", "confirmed", 9]);
+  assert.equal(plan({ etd: "2026-03-27" }).etdDelayDays, null);
+  assert.equal(plan({ etd: "2026-03-20" }).etdDelayDays, null);
+  const calculated = plan({});
+  assert.deepEqual([calculated.etd, calculated.etdSource, calculated.etdDelayDays], ["2026-03-27", "calculated", null]);
+  assert.deepEqual([calculateIpPlan({}, [], [DEFAULT_E2E_TARGET_SET]).etd, calculateIpPlan({}, [], [DEFAULT_E2E_TARGET_SET]).etdSource], [null, null]);
+});
+
+test("a confirmed ETA or ETE after the planned one reports its delay; the calculated ones never do", () => {
+  const items = [{ poSentDate: "2026-02-10", demandType: "Não MTS", necessityDate: "2026-05-01" }];
+  const plan = process => calculateIpPlan({ transportMode: "SEA", ...process }, items, [DEFAULT_E2E_TARGET_SET], "2026-12-22");
+  const late = plan({ etaConfirmed: "2026-06-01", eteConfirmed: "2026-06-20" });
+  assert.deepEqual([late.etaDelayDays, late.eteDelayDays], [11, 20]);
+  const onTime = plan({ etaConfirmed: "2026-05-21", eteConfirmed: "2026-05-30" });
+  assert.deepEqual([onTime.etaDelayDays, onTime.eteDelayDays], [null, null]);
+  // A confirmed ETD that is late moves the calculated ETA, which is no confirmation: no delay is reported for it.
+  const lateEtdOnly = plan({ etd: "2026-04-05" });
+  assert.deepEqual([lateEtdOnly.etaDelayDays, lateEtdOnly.eteDelayDays], [null, null]);
+  // Nothing planned, nothing to compare with.
+  assert.equal(calculateIpPlan({ transportMode: "SEA", etaConfirmed: "2026-06-01" }, [], [DEFAULT_E2E_TARGET_SET]).etaDelayDays, null);
+});
+
+test("the summary of the IP keeps its values when the plan is added beside it", () => {
+  const process = { transportMode: "SEA", etd: "2026-09-01", logisticsStatus: "WAITING SHIPMENT" };
+  const summary = calculateProcess(process);
+  assert.equal(summary.eta, "2026-10-26");
+  assert.equal("etdPlanned" in summary, false);
 });

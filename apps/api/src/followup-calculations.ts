@@ -81,6 +81,38 @@ export function calculateProcess(process: Row) {
   return { status, statusSource, informedStatus, ...shipmentDates(process) };
 }
 
+/**
+ * The plan of the IP beside its summary (docs/superpowers/specs/2026-12-22-cartao-etd-planejado-design.md). The planned ETD is the
+ * T3 deadline of the End to End: the PO sent date plus the T3 days of the item (Não MTS or MTS, by the target set of its need
+ * date); an IP with several items takes the latest. The planned ETA and ETE follow it in chain, as `shipmentDates` does from the
+ * ETD. `etd` is the typed ETD or, without one, the planned. A delay is reported only for a value that is confirmed (typed ETD,
+ * confirmed ETA, confirmed ETE) and later than the planned one.
+ */
+export function calculateIpPlan(process: Row, items: Row[], targetSets: readonly E2eTargetSet[], today = todayInBrasilia()) {
+  const planned = items.flatMap(item => {
+    const kind = demandTypeKind(item.demandType);
+    const sent = date(item.poSentDate);
+    if (kind === "unknown" || !sent) return [];
+    const targets = e2eTargetSetFor(targetSets, item.necessityDate, today);
+    return [addDays(sent, kind === "mts" ? targets.t3MtsDays : targets.t3NotMtsDays)];
+  }).filter((value): value is string => value !== null);
+  const etdPlanned = planned.length ? planned.reduce((latest, value) => value > latest ? value : latest) : null;
+  const mode = text(process.transportMode) ?? "";
+  const sea = /^(SEA|MARITIMO|MARÍTIMO)$/i.test(mode);
+  const etaPlanned = etdPlanned && mode ? addDays(etdPlanned, sea ? 55 : 10) : null;
+  const etePlanned = addDays(etaPlanned, 10);
+  const delay = (confirmed: string | null, plannedDate: string | null) =>
+    confirmed && plannedDate && confirmed > plannedDate ? daysBetween(plannedDate, confirmed) : null;
+  const etdConfirmed = date(process.etd);
+  const etd = etdConfirmed ?? etdPlanned;
+  return {
+    etd, etdSource: etd === null ? null : etdConfirmed ? "confirmed" : "calculated",
+    etdPlanned, etaPlanned, etePlanned,
+    etdDelayDays: delay(etdConfirmed, etdPlanned), etaDelayDays: delay(date(process.etaConfirmed), etaPlanned),
+    eteDelayDays: delay(date(process.eteConfirmed), etePlanned),
+  };
+}
+
 // Effective dates that cannot happen out of order block an edit; estimates and
 // steps that may legitimately overlap (early customs registration) only warn.
 const shipmentDateRules: { earlier: string; later: string; message: string; blocking: boolean }[] = [

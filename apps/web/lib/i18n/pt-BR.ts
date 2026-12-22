@@ -330,6 +330,7 @@ export const ptBR = {
     ariaLabel: "Situação calculada do IP",
     status: "Status",
     informedStatus: "Status informado",
+    etd: "ETD",
     eta: "ETA",
     ete: "ETE",
     transitDays: "Trânsito previsto (dias)",
@@ -338,6 +339,7 @@ export const ptBR = {
     calculatedFromDates: "calculado pelas datas",
     confirmed: "confirmada",
     calculated: "calculada",
+    confirmedLate: (days: number, planned: string) => `Confirmada ${days} ${days === 1 ? "dia" : "dias"} depois do planejado (${planned})`,
     checkDates: (message: string, warnings: string) => `${message} Confira as datas: ${warnings}.`,
   },
   poCalculated: {

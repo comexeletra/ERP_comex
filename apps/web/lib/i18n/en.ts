@@ -327,6 +327,7 @@ export const en: Messages = {
     ariaLabel: "Calculated IP situation",
     status: "Status",
     informedStatus: "Informed status",
+    etd: "ETD",
     eta: "ETA",
     ete: "ETE",
     transitDays: "Expected transit (days)",
@@ -335,6 +336,7 @@ export const en: Messages = {
     calculatedFromDates: "calculated from the dates",
     confirmed: "confirmed",
     calculated: "calculated",
+    confirmedLate: (days: number, planned: string) => `Confirmed ${days} ${days === 1 ? "day" : "days"} after the planned date (${planned})`,
     checkDates: (message: string, warnings: string) => `${message} Check the dates: ${warnings}.`,
   },
   poCalculated: {

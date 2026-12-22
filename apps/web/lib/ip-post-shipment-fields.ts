@@ -69,6 +69,15 @@ export type IpCalculatedSummary = {
   eteSource: "confirmed" | "calculated" | null;
   transitDays: number | null;
   storageDueDate: string | null;
+  /** Plan of the IP (API, spec 2026-12-22): ETD, and the planned dates and days late of a confirmed ETD, ETA and ETE. */
+  etd?: string | null;
+  etdSource?: "confirmed" | "calculated" | null;
+  etdPlanned?: string | null;
+  etaPlanned?: string | null;
+  etePlanned?: string | null;
+  etdDelayDays?: number | null;
+  etaDelayDays?: number | null;
+  eteDelayDays?: number | null;
 };
 
 /** The value of a summary card and where it came from, which the card shows apart. */
@@ -89,6 +98,13 @@ export function projectedDateParts(value: string | null, source: IpCalculatedSum
   if (!value) return { value: "—", origin: null };
   const date = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
   return { value: date ? `${date[3]}/${date[2]}/${date[1]}` : value, origin: source === "confirmed" ? m.ipSummary.confirmed : m.ipSummary.calculated };
+}
+
+/** "Confirmed N days after the planned date (dd/mm/yyyy)" for a confirmed date later than the plan; null when it is not late. */
+export function plannedDelayNote(planned: string | null | undefined, delayDays: number | null | undefined, m: Messages): string | null {
+  if (!planned || !delayDays || delayDays <= 0) return null;
+  const date = /^(\d{4})-(\d{2})-(\d{2})/u.exec(planned);
+  return m.ipSummary.confirmedLate(delayDays, date ? `${date[3]}/${date[2]}/${date[1]}` : planned);
 }
 
 export function projectedDateLabel(value: string | null, source: IpCalculatedSummary["etaSource"], m: Messages): string {
