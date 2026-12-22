@@ -31,7 +31,6 @@ td .button + .button { margin-left: 6px; }
 .metric::before { background: var(--brand-blue); content: ""; inset: 0 auto 0 0; position: absolute; width: 4px; }
 .metric span { color: var(--color-text-muted); display: block; font-size: var(--fs-sm); font-weight: 700; letter-spacing: .025em; line-height: 1.4; }
 .metric strong { color: var(--color-text-strong); display: block; font-size: var(--fs-metric); font-variant-numeric: tabular-nums; letter-spacing: -.035em; margin-top: 7px; }
-.metric small { color: var(--color-text-muted); display: block; font-size: var(--fs-xs); margin-top: 4px; }
 
 /* Notices: info (default), warning, error, success */
 .notice {
