@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculatedStatusLabel, ipPostShipmentFields, newProcessDocumentKinds, productLineIpFields,
-  projectedDateLabel, withDateWarnings } from "../lib/ip-post-shipment-fields.ts";
+import { calculatedStatusLabel, calculatedStatusParts, ipPostShipmentFields, newProcessDocumentKinds, productLineIpFields,
+  projectedDateLabel, projectedDateParts, withDateWarnings } from "../lib/ip-post-shipment-fields.ts";
 import { en } from "../lib/i18n/en.ts";
 import { fieldLabel } from "../lib/i18n/labels.ts";
 import { ptBR } from "../lib/i18n/pt-BR.ts";
@@ -39,12 +39,23 @@ test("the IP summary tells whether status and dates were calculated or informed"
   assert.equal(calculatedStatusLabel({ status: "AGUARDANDO CHEGADA", statusSource: "calculated" }, ptBR),
     "AGUARDANDO CHEGADA · calculado pelas datas");
   assert.equal(calculatedStatusLabel({ status: "CANCELADO", statusSource: "informed" }, ptBR), "CANCELADO · informado no IP");
-  assert.equal(projectedDateLabel("2026-10-26", "calculated", ptBR), "2026-10-26 · calculada");
-  assert.equal(projectedDateLabel("2026-10-26", "confirmed", ptBR), "2026-10-26 · confirmada");
+  // The date is written dd/mm/yyyy like every date of the platform.
+  assert.equal(projectedDateLabel("2026-10-26", "calculated", ptBR), "26/10/2026 · calculada");
+  assert.equal(projectedDateLabel("2026-10-26", "confirmed", ptBR), "26/10/2026 · confirmada");
   assert.equal(projectedDateLabel(null, null, ptBR), "—");
   assert.equal(calculatedStatusLabel({ status: "AGUARDANDO CHEGADA", statusSource: "calculated" }, en),
     "AWAITING ARRIVAL · calculated from the dates");
   assert.equal(calculatedStatusLabel({ status: "STATUS NOVO", statusSource: "informed" }, zhCN), "STATUS NOVO · 在 IP 中填报");
+});
+
+test("the IP summary cards split the value from where it came from", () => {
+  assert.deepEqual(calculatedStatusParts({ status: "AGUARDANDO CHEGADA", statusSource: "calculated" }, ptBR),
+    { value: "AGUARDANDO CHEGADA", origin: "calculado pelas datas" });
+  assert.deepEqual(calculatedStatusParts({ status: "CANCELADO", statusSource: "informed" }, ptBR),
+    { value: "CANCELADO", origin: "informado no IP" });
+  assert.deepEqual(projectedDateParts("2026-05-21", "calculated", ptBR), { value: "21/05/2026", origin: "calculada" });
+  assert.deepEqual(projectedDateParts("2026-05-31", "confirmed", en), { value: "31/05/2026", origin: en.ipSummary.confirmed });
+  assert.deepEqual(projectedDateParts(null, null, ptBR), { value: "—", origin: null });
 });
 
 test("date warnings returned by the API are shown with the success message", () => {

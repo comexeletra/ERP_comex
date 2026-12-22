@@ -71,15 +71,29 @@ export type IpCalculatedSummary = {
   storageDueDate: string | null;
 };
 
+/** The value of a summary card and where it came from, which the card shows apart. */
+export type SummaryCardParts = { value: string; origin: string | null };
+
+export function calculatedStatusParts(summary: Pick<IpCalculatedSummary, "status" | "statusSource">, m: Messages): SummaryCardParts {
+  const origin = summary.statusSource === "informed" ? m.ipSummary.informedInIp : m.ipSummary.calculatedFromDates;
+  return { value: (m.statuses as Record<string, string>)[summary.status] ?? summary.status, origin };
+}
+
 export function calculatedStatusLabel(summary: Pick<IpCalculatedSummary, "status" | "statusSource">, m: Messages): string {
-  const source = summary.statusSource === "informed" ? m.ipSummary.informedInIp : m.ipSummary.calculatedFromDates;
-  const status = (m.statuses as Record<string, string>)[summary.status] ?? summary.status;
-  return `${status} · ${source}`;
+  const { value, origin } = calculatedStatusParts(summary, m);
+  return `${value} · ${origin}`;
+}
+
+/** A projected date as dd/mm/yyyy with whether it is confirmed or calculated; no date is "—". */
+export function projectedDateParts(value: string | null, source: IpCalculatedSummary["etaSource"], m: Messages): SummaryCardParts {
+  if (!value) return { value: "—", origin: null };
+  const date = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value);
+  return { value: date ? `${date[3]}/${date[2]}/${date[1]}` : value, origin: source === "confirmed" ? m.ipSummary.confirmed : m.ipSummary.calculated };
 }
 
 export function projectedDateLabel(value: string | null, source: IpCalculatedSummary["etaSource"], m: Messages): string {
-  if (!value) return "—";
-  return `${value} · ${source === "confirmed" ? m.ipSummary.confirmed : m.ipSummary.calculated}`;
+  const { value: date, origin } = projectedDateParts(value, source, m);
+  return origin ? `${date} · ${origin}` : date;
 }
 
 /** Appends the date warnings returned by PATCH /processes/:id/followup to the success message. */
