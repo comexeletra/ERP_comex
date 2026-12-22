@@ -9,7 +9,7 @@ import { Tooltip } from "../../components/Tooltip";
 import { useDebouncedValue } from "../../components/useDebouncedValue";
 import { apiFetch } from "../../lib/api";
 import { activeColumnFilters, readColumnFilters, type ColumnFilters } from "../../lib/column-filters";
-import { formatUsDate } from "../../lib/date-format";
+import { formatDate } from "../../lib/date-format";
 import type { DateItemsFilter } from "../../lib/date-tree";
 import { e2eToday } from "../../lib/e2e-analysis";
 import { FOLLOW_UP_SHEETS, followUpCellLink, followUpOptionsQuery, followUpRowsQuery, followUpUrlQuery,
@@ -33,7 +33,7 @@ function effectiveFilters(filters: ColumnFilters, options: FollowUpOptions | und
 }
 
 const displayValue = (value: string | null, type: FollowUpCellType | undefined) =>
-  value === null ? "" : type === "date" ? formatUsDate(value) : value;
+  value === null ? "" : type === "date" ? formatDate(value) : value;
 const withActiveFilters = (view: FollowUpView): FollowUpView => ({ ...view, filters: activeColumnFilters(view.filters) });
 
 /**

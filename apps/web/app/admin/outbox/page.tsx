@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import PageHeader from "../../../components/PageHeader";
 import { apiFetch } from "../../../lib/api";
 import { getMessages, useI18n } from "../../../components/I18nProvider";
-import { formatUsDateTime } from "../../../lib/date-format";
+import { formatDateTime } from "../../../lib/date-format";
 
 type OutboxSummary = {
   counts: { published: number; deadLettered: number; leased: number;
@@ -81,16 +81,16 @@ export default function OutboxPage() {
           <div className="metric"><span>{t.published}</span><strong>{summary.counts.published}</strong></div>
         </div>
         <p className="muted">{t.oldest(summary.counts.oldestUnpublishedAt
-          ? formatUsDateTime(summary.counts.oldestUnpublishedAt) : t.noneOldest)}</p>
+          ? formatDateTime(summary.counts.oldestUnpublishedAt) : t.noneOldest)}</p>
         <p className="muted">{t.noConsumer}</p>
         <h2>{t.listTitle}</h2>
         {summary.items.length === 0 ? <p>{t.empty}</p>
           : <div className="table-scroll"><table>
             <thead><tr><th>{t.occurredAt}</th><th>{t.event}</th><th>{t.entity}</th><th>{t.status}</th><th>{t.attempts}</th><th>{t.nextAttempt}</th></tr></thead>
             <tbody>{summary.items.map(item => <tr key={item.id}>
-              <td>{formatUsDateTime(item.occurredAt)}</td><td>{item.eventType}</td>
+              <td>{formatDateTime(item.occurredAt)}</td><td>{item.eventType}</td>
               <td>{item.aggregateType}</td><td>{(t.statuses as Record<string, string>)[item.status] ?? item.status}</td>
-              <td>{item.attempts}</td><td>{item.nextAttemptAt ? formatUsDateTime(item.nextAttemptAt) : "—"}</td>
+              <td>{item.attempts}</td><td>{item.nextAttemptAt ? formatDateTime(item.nextAttemptAt) : "—"}</td>
             </tr>)}</tbody>
           </table></div>}
       </>}

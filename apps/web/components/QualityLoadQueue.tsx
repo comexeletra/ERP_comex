@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { formatUsDateTime } from "../lib/date-format";
+import { formatDateTime } from "../lib/date-format";
 import { canResolveQuality } from "../lib/quality-permissions";
 import { qualityEvidenceFields, qualityIssueText, qualityOutcomeLabel, qualityResolutionPayload, qualitySeverityLabel,
   qualityStatusLabel } from "../lib/quality-issues";
@@ -128,7 +128,7 @@ export default function QualityLoadQueue() {
             <dl className="source-field-grid">{Object.entries(item.sourceValues).map(([name, value]) => <div className="source-field" key={name}><dt>{item.sourceColumnHeaders?.[name] || m.processWorkspace.noHeader}<small>{name}{item.sourceRowNumber}</small></dt><dd>{formatFieldValue(value)}</dd></div>)}</dl>
           </details>
           {reviews.length > 0 && <section className="review-history"><h3>{t.reviewHistory(reviews.length)}</h3><ol className="request-history-list">{reviews.map(review => <li key={review.id}>
-            <strong>{qualityOutcomeLabel(m, review.outcome)}</strong><span className="muted">{review.reviewer} · {formatUsDateTime(review.recordedAt)}</span>
+            <strong>{qualityOutcomeLabel(m, review.outcome)}</strong><span className="muted">{review.reviewer} · {formatDateTime(review.recordedAt)}</span>
             <p>{review.notes}</p><p className="muted">{t.proposals(review.proposedPurchaseOrder ?? "—", review.proposedIpNumber ?? "—")}</p>
             <details><summary>{t.recordedEvidence}</summary><pre>{JSON.stringify(review.evidence, null, 2)}</pre></details>
           </li>)}</ol></section>}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { automaticAuditReason } from "../../lib/audit";
-import { formatUsDate, formatUsDateTime, parseUsDate } from "../../lib/date-format";
+import { formatDate, formatDateTime, parseDate } from "../../lib/date-format";
 import type { ProductPriceReference } from "../../lib/product-price-reference";
 import { getMessages, useI18n } from "../../components/I18nProvider";
 import PageHeader from "../../components/PageHeader";
@@ -91,7 +91,7 @@ export default function CatalogPage() {
   }
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(undefined); setMessage(undefined);
-    const validFrom = resource === "ncms" ? parseUsDate(draft.validFrom) : null;
+    const validFrom = resource === "ncms" ? parseDate(draft.validFrom) : null;
     if (resource === "ncms" && !validFrom) {
       setError(t.invalidDate); setSaving(false); return;
     }
@@ -187,7 +187,7 @@ export default function CatalogPage() {
               ? entry.referencePrices.map(reference => `${formatNumber(reference.unitPrice)} ${reference.currency}`).join(" · ")
               : <span className="muted">{t.noReference}</span>}</td>}
             <td>{entry.status === "ACTIVE" ? t.active : t.inactive}</td>
-            <td>{formatUsDate(entry.validFrom) || "—"}{entry.validTo ? t.validTo(formatUsDate(entry.validTo)) : ""}</td><td>{entry.version}</td>
+            <td>{formatDate(entry.validFrom) || "—"}{entry.validTo ? t.validTo(formatDate(entry.validTo)) : ""}</td><td>{entry.version}</td>
             <td><button className="button secondary" type="button" aria-label={t.historyAria(labels[resource].toLowerCase(), entry.code)} disabled={historyLoading} onClick={() => void loadHistory(entry)}>{t.history}</button>
               {resource === "products" && <button className="button secondary" type="button" aria-label={t.pricesAria(entry.code)} disabled={priceHistoryLoading} onClick={() => void loadPriceHistory(entry)}>{t.prices}</button>}
               {canWrite && <button className="button secondary" type="button" aria-label={t.editAria(labels[resource].toLowerCase(), entry.code)} onClick={() => startEdit(entry)}>{t.edit}</button>}</td></tr>)}
@@ -202,7 +202,7 @@ export default function CatalogPage() {
           {priceHistory.items.length === 0 && <p className="muted">{t.noPrices}</p>}
           {!!priceHistory.items.length && <div className="table-scroll"><table><thead><tr><th>{t.unitPrice}</th><th>{t.currency}</th><th>PO</th><th>{t.date}</th><th>{t.actor}</th></tr></thead><tbody>
             {priceHistory.items.map(item => <tr key={item.id}><td>{formatNumber(item.unitPrice)}</td><td>{item.currency}</td>
-              <td>{item.purchaseOrderNumber}</td><td>{formatUsDateTime(item.observedAt)}</td><td>{item.actor ?? t.system}</td></tr>)}
+              <td>{item.purchaseOrderNumber}</td><td>{formatDateTime(item.observedAt)}</td><td>{item.actor ?? t.system}</td></tr>)}
           </tbody></table></div>}
           {priceHistory.totalCount > priceHistory.pageSize && <nav className="pagination" aria-label={t.priceHistoryPages}>
             <button className="button secondary" disabled={priceHistory.page <= 1} onClick={() => void loadPriceHistory(priceHistoryEntry, priceHistory.page - 1)}>{m.common.previous}</button>
@@ -220,7 +220,7 @@ export default function CatalogPage() {
           {history.items.length === 0 && <p className="muted">{t.noHistory}</p>}
           <ol className="request-history-list">{history.items.map(event => <li key={event.id}>
             <strong>{event.fieldName ?? event.operation}</strong>
-            <span className="muted">{event.actor} · {formatUsDateTime(event.occurredAt)}</span>
+            <span className="muted">{event.actor} · {formatDateTime(event.occurredAt)}</span>
             <p>{t.beforeAfter(formatAuditValue(event.oldValue), formatAuditValue(event.newValue))}</p>
           </li>)}</ol>
           {history.totalCount > history.pageSize && <nav className="pagination" aria-label={t.historyPages}>

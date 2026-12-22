@@ -8,7 +8,7 @@ import { emptyInvoiceAuditDecisions, invoiceAssignmentsFromLines, invoiceAuditPa
 import { followUpAuditSource, followUpImporters, followUpSameIps, parseFollowUpXlsx,
   type FollowUpWorkbook } from "../lib/audit-reference-xlsx";
 import type { AuditReference } from "../lib/reference-loads";
-import { formatUsDateTime } from "../lib/date-format";
+import { formatDateTime } from "../lib/date-format";
 import { getMessages, useI18n } from "./I18nProvider";
 import FilePickerField from "./FilePickerField";
 import InvoiceAuditReview, { type InvoiceAuditDecisionsUpdate } from "./InvoiceAuditReview";
@@ -97,9 +97,9 @@ export default function InvoiceAuditWorkbench() {
       {!reference && !referenceFailed && <p role="status">{t.referenceLoading}</p>}
       {referenceFailed && <p className="notice error" role="alert">{t.referenceError}</p>}
       {database && <p className="muted">{t.databaseRead(database.fileName, database.products.length,
-        formatUsDateTime(database.loadedAt), database.loadedBy)}</p>}
+        formatDateTime(database.loadedAt), database.loadedBy)}</p>}
       {manufacturerList && <p className="muted">{t.manufacturerRead(manufacturerList.fileName,
-        manufacturerList.manufacturers.length, formatUsDateTime(manufacturerList.loadedAt), manufacturerList.loadedBy)}</p>}
+        manufacturerList.manufacturers.length, formatDateTime(manufacturerList.loadedAt), manufacturerList.loadedBy)}</p>}
       {draft && followUp && importers.length === 0 && <p className="notice error" role="alert">{t.noImporter}</p>}
       {draft && followUp && importers.length > 1 && <label className="invoice-audit-importer">{t.importer}
         <select value={importer} onChange={event => { setImporterChoice(event.target.value); setDecisions(invoiceAuditPathReset); }}>

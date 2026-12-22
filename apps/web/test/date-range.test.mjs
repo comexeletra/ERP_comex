@@ -23,7 +23,8 @@ test("the calendar shows whole weeks from Sunday and picks a period in two click
 test("a date is checked and shown in the language of the screen", () => {
   assert.equal(isIsoDate("2026-02-28"), true);
   for (const value of ["", "28/02/2026", "2026-13-01", "2026-2-1"]) assert.equal(isIsoDate(value), false, value);
-  assert.equal(formatDateRangeDay("2026-04-01", "pt-BR"), "01/04/2026");
-  assert.equal(formatDateRangeDay("2026-04-01", "en-US"), "04/01/2026");
-  assert.equal(formatDateRangeDay("not a date", "pt-BR"), "");
+  // dd/mm/yyyy in every language (spec 2026-12-22-datas-dd-mm-aaaa).
+  assert.equal(formatDateRangeDay("2026-04-01"), "01/04/2026");
+  assert.equal(formatDateRangeDay("2026-12-31"), "31/12/2026");
+  assert.equal(formatDateRangeDay("not a date"), "");
 });

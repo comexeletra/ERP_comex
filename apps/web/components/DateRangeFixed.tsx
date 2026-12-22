@@ -66,7 +66,7 @@ export default function DateRangeFixed({ value, today, onChange, calendarOpen = 
             onClick={() => onChange(pickCalendarDay(value, day.date))}>{Number(day.date.slice(8))}</button>;
         })}
       </div>
-      {value.from && !value.to && <p className="date-range-hint">{t.since(formatDateRangeDay(value.from, locale))}</p>}
+      {value.from && !value.to && <p className="date-range-hint">{t.since(formatDateRangeDay(value.from))}</p>}
     </div>}
   </div>;
 }

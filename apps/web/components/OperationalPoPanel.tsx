@@ -15,7 +15,7 @@ import PurchaseOrderScLink from "./PurchaseOrderScLink";
 import { lockedSharedFieldKeys, sharedFieldsSavedMessage } from "../lib/po-sc-link";
 import { loadPurchaseRequests, purchaseRequestOperationalFields, PurchaseRequestChoice, PurchaseRequestSelect } from "./PurchaseRequestSelect";
 import PurchaseOrderCalculatedFields from "./PurchaseOrderCalculatedFields";
-import { formatUsDate, formatUsDateTime } from "../lib/date-format";
+import { formatDate, formatDateTime } from "../lib/date-format";
 import { formatNumber } from "../lib/format-number";
 import type { Messages } from "../lib/i18n/pt-BR";
 import { useConfirmDialog } from "./ConfirmDialog";
@@ -614,9 +614,9 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
     {notice && <p className="notice success" role="status">{notice}</p>}
     {!loading && data && <>
       {(data.createdAt || data.lastRestore) && <p className="muted">
-        {data.createdAt && <>{t.createdAt(formatUsDateTime(data.createdAt))}</>}
+        {data.createdAt && <>{t.createdAt(formatDateTime(data.createdAt))}</>}
         {data.createdAt && data.lastRestore && " · "}
-        {data.lastRestore && <>{t.restoredAt(formatUsDateTime(data.lastRestore.at), purchaseOrderActorLabel(data.lastRestore.by))}
+        {data.lastRestore && <>{t.restoredAt(formatDateTime(data.lastRestore.at), purchaseOrderActorLabel(data.lastRestore.by))}
           {data.lastRestore.reason && <> — {data.lastRestore.reason}</>}</>}
       </p>}
       {!lifecycleSupported && <p className="notice warning" role="status">{t.noLifecycle}</p>}
@@ -760,11 +760,11 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
             <div className="po-item-details">
               <div><span>{t.unitPrice}</span><strong>{price}</strong></div>
               <div><span>{t.totalValue}</span><strong>{totalPrice}</strong></div>
-              <div><span>{t.needDate}</span><strong>{formatUsDate(item.necessityDate) || t.notInformedFeminine}</strong></div>
+              <div><span>{t.needDate}</span><strong>{formatDate(item.necessityDate) || t.notInformedFeminine}</strong></div>
             </div>
             {item.unitPrice !== null && Number(item.unitPrice) === 0 && <p className="muted">
               {reference ? <>{t.referencePrice(formatNumber(reference.unitPrice), reference.currency,
-                reference.purchaseOrderNumber, formatUsDate(reference.observedAt))}
+                reference.purchaseOrderNumber, formatDate(reference.observedAt))}
                 {estimate !== null && t.estimated(formatNumber(estimate), reference.currency)}
               </> : t.noRealPrice}
             </p>}

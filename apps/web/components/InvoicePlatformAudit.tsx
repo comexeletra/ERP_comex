@@ -7,7 +7,7 @@ import { emptyInvoiceAuditDecisions, invoiceAuditPathReset, invoiceExporterAlias
   invoicePlatformAuditSource, invoicePlatformRequests, invoiceSystemIp, type InvoiceAuditDecisions, type InvoiceAuditedFile,
   type InvoicePlatformCandidate, type InvoicePlatformItem, type InvoicePlatformPurchaseOrder } from "../lib/china-invoice-mapping";
 import type { AuditReference } from "../lib/reference-loads";
-import { formatUsDateTime } from "../lib/date-format";
+import { formatDateTime } from "../lib/date-format";
 import { getMessages, useI18n } from "./I18nProvider";
 import InvoiceAuditReview, { type InvoiceAuditDownload } from "./InvoiceAuditReview";
 import { createExporterAlias } from "./SupplierExporterAliases";
@@ -145,9 +145,9 @@ export default function InvoicePlatformAudit({ draft, bytes, importer, user, imp
     {!referenceSettled && <p role="status">{m.invoiceAudit.referenceLoading}</p>}
     {referenceFailed && <p className="notice error" role="alert">{m.invoiceAudit.referenceError}</p>}
     {database && <p className="muted">{m.invoiceAudit.databaseRead(database.fileName, database.products.length,
-      formatUsDateTime(database.loadedAt), database.loadedBy)}</p>}
+      formatDateTime(database.loadedAt), database.loadedBy)}</p>}
     {manufacturerList && <p className="muted">{m.invoiceAudit.manufacturerRead(manufacturerList.fileName,
-      manufacturerList.manufacturers.length, formatUsDateTime(manufacturerList.loadedAt), manufacturerList.loadedBy)}</p>}
+      manufacturerList.manufacturers.length, formatDateTime(manufacturerList.loadedAt), manufacturerList.loadedBy)}</p>}
     {!candidates && !error && <p role="status">{t.loading}</p>}
     {candidates && candidates.systemIp.toLocaleUpperCase("en-US") !== ipNumber.toLocaleUpperCase("en-US")
       && <p className="muted">{t.systemIp(candidates.systemIp, ipNumber)}</p>}

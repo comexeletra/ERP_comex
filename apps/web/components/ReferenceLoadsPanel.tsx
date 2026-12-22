@@ -3,7 +3,7 @@
 import { type ChangeEvent, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
 import { parseManufacturerListXlsx, parseMrpPlanXlsx, parseProductDatabaseXlsx } from "../lib/audit-reference-xlsx";
-import { formatUsDateTime } from "../lib/date-format";
+import { formatDateTime } from "../lib/date-format";
 import type { Messages } from "../lib/i18n/pt-BR";
 import { manufacturerListPayload, mrpPlanPayload, productDatabasePayload, registrableNcms, type ManufacturerLoadSummary,
   type MrpPlanLoadSummary, type PendingNcm,
@@ -134,7 +134,7 @@ export default function ReferenceLoadsPanel() {
       return <section className="card reference-load" key={kind}>
         <h2>{t.kinds[kind].title}</h2>
         <p className="muted">{t.kinds[kind].help}</p>
-        <p>{load ? t.latest(load.fileName, formatUsDateTime(load.loadedAt), load.loadedBy, load.rowCount) : t.noLoad}</p>
+        <p>{load ? t.latest(load.fileName, formatDateTime(load.loadedAt), load.loadedBy, load.rowCount) : t.noLoad}</p>
         <FilePickerField label={t.kinds[kind].file} fileName={current?.payload.fileName ?? null} chooseLabel={t.chooseFile}
           emptyLabel={t.noFileChosen} accept=".xlsx" disabled={Boolean(busy)} onSelect={event => void select(kind, event)} />
         {busy === "reading" && <p role="status">{t.reading}</p>}

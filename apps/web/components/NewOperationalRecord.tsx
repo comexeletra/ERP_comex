@@ -21,7 +21,7 @@ import { loadPurchaseRequests, purchaseRequestNecessityFields, purchaseRequestOp
 import { parseTotvsPoXlsx, totvsImporterResolved as totvsImporterResolvedBySheet, totvsItemOperational, TotvsPoProductRow } from "../lib/totvs-po-xlsx";
 import { formatNumber } from "../lib/format-number";
 import { estimatedProductTotal, productPriceReferenceForCurrency } from "../lib/product-price-reference";
-import { formatUsDate } from "../lib/date-format";
+import { formatDate } from "../lib/date-format";
 import { loadMrpPlanLookup, mrpPlanDateFor, type MrpPlanSuggestion } from "../lib/mrp-plan";
 import { ChinaInvoiceDraft, parseChinaInvoiceXlsx } from "../lib/china-invoice-xlsx";
 import { clearInvoiceCommandKey, invoiceCommandKey } from "../lib/invoice-command-key";
@@ -1087,7 +1087,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
                     <td>{formatNumber(row.orderedQuantity)}</td><td>{row.unit}</td><td>{formatNumber(row.unitPrice)} {totvsCurrency}</td>
                     <td>{formatNumber(row.spreadsheetLineTotal)} {totvsCurrency}</td>
                     <td>{Number(row.unitPrice) === 0 ? reference
-                      ? <>{m.poPanel.referencePrice(formatNumber(reference.unitPrice), reference.currency, reference.purchaseOrderNumber, formatUsDate(reference.observedAt))}
+                      ? <>{m.poPanel.referencePrice(formatNumber(reference.unitPrice), reference.currency, reference.purchaseOrderNumber, formatDate(reference.observedAt))}
                         {estimate !== null && m.poPanel.estimated(formatNumber(estimate), reference.currency)}</>
                       : t.noRealPriceShort : "—"}</td>
                     <td>{row.costCenter}</td><td>{pending || "—"}</td>
@@ -1145,7 +1145,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
                 onChange={currency => updateItem(index, { currency })} /></label>
             </div>
             {reference && <p className="muted">{m.poPanel.referencePrice(formatNumber(reference.unitPrice), reference.currency,
-              reference.purchaseOrderNumber, formatUsDate(reference.observedAt))}
+              reference.purchaseOrderNumber, formatDate(reference.observedAt))}
               {estimate !== null && m.poPanel.estimated(formatNumber(estimate), reference.currency)}</p>}
             <h4>{t.productPlanning}</h4>
             <OperationalFieldsEditor fields={specificItemFields} values={item.operational} options={options}

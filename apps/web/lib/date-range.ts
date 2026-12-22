@@ -11,9 +11,9 @@ const toDate = (value: string) => new Date(`${value}T00:00:00Z`);
 const toIso = (date: Date) => date.toISOString().slice(0, 10);
 const fromParts = (year: number, month: number, day: number) => toIso(new Date(Date.UTC(year, month, day)));
 
-export function formatDateRangeDay(value: string, locale: string): string {
-  return isIsoDate(value) ? new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })
-    .format(toDate(value)) : "";
+/** dd/mm/yyyy in every language; empty for what is not an ISO date. */
+export function formatDateRangeDay(value: string): string {
+  return isIsoDate(value) ? `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}` : "";
 }
 
 /** Days of the month view, Sunday first, in whole weeks; days of the neighbour months are marked. */

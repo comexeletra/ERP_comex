@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
-import { formatUsDate } from "../../lib/date-format";
+import { formatDate } from "../../lib/date-format";
 import { formatCount } from "../../lib/format-count";
 import { getMessages, useI18n } from "../../components/I18nProvider";
 import ColumnFilterPopover, { columnFilterPosition, type FilterPosition } from "../../components/ColumnFilterPopover";
@@ -60,7 +60,7 @@ function displayCell(sheetName: string, column: string, value: string | null): s
   const raw = display(value);
   if (value == null) return raw;
   const dateColumns = dateColumnsBySheet[sheetName as Exclude<Sheet, "all">];
-  return dateColumns?.has(column) ? formatUsDate(value) : raw;
+  return dateColumns?.has(column) ? formatDate(value) : raw;
 }
 
 function readLocation() {

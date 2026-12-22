@@ -19,8 +19,8 @@ export type DateItems = { dates: string[]; blank: boolean } | null;
 export type DateItemsFilter = { dates?: string[]; blank?: boolean; from?: string; to?: string };
 
 const isoDay = /^\d{4}-\d{2}-\d{2}$/u;
-/** MM/DD/YYYY, the date of the tables of the platform. */
-const usDay = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(8, 10)}/${iso.slice(0, 4)}`;
+/** dd/mm/yyyy, the date of the whole platform in every language. */
+const dayLabel = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 const fold = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/gu, "").toLocaleLowerCase();
 
 const monthFormats = new Map<string, Intl.DateTimeFormat>();
@@ -47,17 +47,17 @@ export function buildDateTree(options: readonly DateOption[], locale: string): D
       month = { key: monthKey, level: "month", label: monthName(locale, Number(yearKey), Number(value.slice(5, 7))), count: 0, dates: [], children: [] };
       year.children.push(month);
     }
-    month.children.push({ key: value, level: "day", label: usDay(value), count: rowCount, dates: [value], children: [] });
+    month.children.push({ key: value, level: "day", label: dayLabel(value), count: rowCount, dates: [value], children: [] });
     for (const node of [year, month]) { node.count += rowCount; node.dates.push(value); }
     leaves.push(value);
   }
   return { years, blankCount, leaves };
 }
 
-/** What the search text of a date is matched against: the ISO date, the date as the tables show it, the month and year, the month name. */
+/** What the search text of a date is matched against: the ISO date, the date as dd/mm/yyyy, the month and year, the month name. */
 function searchText(value: string, locale: string): string {
-  const us = usDay(value);
-  return fold(`${value} ${us} ${us.slice(0, 2)}/${us.slice(6)} ${monthName(locale, Number(value.slice(0, 4)), Number(value.slice(5, 7)))}`);
+  const day = dayLabel(value);
+  return fold(`${value} ${day} ${day.slice(3)} ${monthName(locale, Number(value.slice(0, 4)), Number(value.slice(5, 7)))}`);
 }
 
 /** The options that match the search (day, month, year, month and year); no text keeps them all and a text drops the blank. */
@@ -117,14 +117,9 @@ export function toggleDateItems(items: DateItems, tree: DateTree, change: { date
     ? null : { dates, blank };
 }
 
-function formatDay(value: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" })
-    .format(new Date(`${value}T00:00:00Z`));
-}
-
 /** Text of one chosen prefix: the year, the month and its year, or the day as the tables show it. */
 function prefixLabel(prefix: string, locale: string): string {
-  if (prefix.length === 10) return usDay(prefix);
+  if (prefix.length === 10) return dayLabel(prefix);
   if (prefix.length === 7) return `${monthName(locale, Number(prefix.slice(0, 4)), Number(prefix.slice(5)))} ${prefix.slice(0, 4)}`;
   return prefix;
 }
@@ -132,7 +127,7 @@ function prefixLabel(prefix: string, locale: string): string {
 /** Text of the button of the filter: the period, the chosen items or "all dates". */
 export function dateTreeLabel(m: Messages, filter: DateItemsFilter, locale: string): string {
   const t = m.dateTree;
-  const from = filter.from ? formatDay(filter.from, locale) : ""; const to = filter.to ? formatDay(filter.to, locale) : "";
+  const from = filter.from ? dayLabel(filter.from) : ""; const to = filter.to ? dayLabel(filter.to) : "";
   const period = from && to ? `${from} – ${to}` : from ? m.dateRange.since(from) : to ? m.dateRange.until(to) : "";
   const items = dateItemsOf(filter);
   const count = items ? items.dates.length + (items.blank ? 1 : 0) : 0;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { apiFetch } from "../lib/api";
-import { formatUsDateTime } from "../lib/date-format";
+import { formatDateTime } from "../lib/date-format";
 import { canFixQuality, canResolveQuality } from "../lib/quality-permissions";
 import { qualityEvidenceFields, qualityFixAction, qualityGroupLabel, qualityRuleCodes, qualityRuleSummary, qualityRuleText,
   qualityStatusLabel, qualityWaiverPayload, type QualityRuleCount } from "../lib/quality-issues";
@@ -164,7 +164,7 @@ export default function QualityCurrentRules() {
             {item.links.processId && <Link className="button secondary" href={`/processes/${item.links.processId}`}>{t.openIp}</Link>}
           </p>}
           {!item.waiver && <QualityFixPanel rule={item.rule} items={[item]} roles={roles ?? []} onDone={fixed} />}
-          {item.waiver && <p className="muted">{t.waiverBy(item.waiver.createdBy, formatUsDateTime(item.waiver.createdAt))} {item.waiver.reason}</p>}
+          {item.waiver && <p className="muted">{t.waiverBy(item.waiver.createdBy, formatDateTime(item.waiver.createdAt))} {item.waiver.reason}</p>}
           {reviewer && (item.waiver
             ? <button className="button secondary" type="button" onClick={() => { setReason(""); setRevoking({ waiverId: item.waiver!.id }); }}>{t.revoke}</button>
             : <button className="button" type="button" onClick={() => { setReason(""); setWaiving({ item, key: crypto.randomUUID() }); }}>{t.waive}</button>)}

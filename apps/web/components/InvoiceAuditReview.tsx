@@ -12,7 +12,7 @@ import { invoiceAuditSheet, invoiceAuditSplitText, invoiceAuditTexts, type Invoi
 import { invoiceChangedCells, invoiceCorrectedTotals, invoiceLineCorrections, invoiceNcmFlagCells,
   writeCorrectedInvoice } from "../lib/invoice-correction-xlsx";
 import type { AuditReference } from "../lib/reference-loads";
-import { formatUsDateTime } from "../lib/date-format";
+import { formatDateTime } from "../lib/date-format";
 import { formatDecimal, formatNumber, formatPercentChange } from "../lib/format-number";
 import type { Messages } from "../lib/i18n/pt-BR";
 import { getMessages, useI18n } from "./I18nProvider";
@@ -85,7 +85,7 @@ export default function InvoiceAuditReview<T extends InvoiceAuditCandidate>({ dr
       const written = await writeCorrectedInvoice(bytes, draft.layout, corrections, invoiceCorrectedTotals(corrections),
         invoiceAuditSheet(messages, { draft, model, decisions, corrections, changedCells, database, manufacturerList, importer, user,
           source: summary, ncmFlagCells: row => invoiceNcmFlagCells(draft.layout, row) },
-        { number: value => formatNumber(value), percent: formatPercentChange, dateTime: formatUsDateTime }),
+        { number: value => formatNumber(value), percent: formatPercentChange, dateTime: formatDateTime }),
         messages.invoiceAudit.noteOriginal, draft.packingList, origin.corrected,
         { rows: input.ncmFlagRows, text: messages.invoiceAudit.ncmFlagCell });
       const link = document.createElement("a");

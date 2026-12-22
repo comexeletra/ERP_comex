@@ -17,7 +17,7 @@ test("the tree groups the dates by year, month and day with the rows of each lev
   assert.deepEqual(tree.years.map(year => [year.key, year.count, year.children.map(month => [month.key, month.count])]),
     [["2026", 71, [["2026-03", 31], ["2026-04", 40]]], ["2027", 23, [["2027-01", 23]]]]);
   assert.deepEqual(tree.years[0].children[0].children.map(day => [day.key, day.label, day.count]),
-    [["2026-03-03", "03/03/2026", 4], ["2026-03-10", "03/10/2026", 12], ["2026-03-17", "03/17/2026", 15]]);
+    [["2026-03-03", "03/03/2026", 4], ["2026-03-10", "10/03/2026", 12], ["2026-03-17", "17/03/2026", 15]]);
   assert.equal(tree.blankCount, 6);
   assert.deepEqual(tree.leaves, ["2026-03-03", "2026-03-10", "2026-03-17", "2026-04-07", "2027-01-05"]);
   // The month name follows the language; the calendar is the same.
@@ -39,8 +39,8 @@ test("the search keeps the dates that match the day, the month, the year or the 
   assert.deepEqual(found("2027"), ["2027-01-05"]);
   assert.deepEqual(found("03/2026"), ["2026-03-03", "2026-03-10", "2026-03-17"]);
   assert.deepEqual(found("2026-04"), ["2026-04-07"]);
-  assert.deepEqual(found("03/10"), ["2026-03-10"]);
-  assert.deepEqual(found("04/07/2026"), ["2026-04-07"]);
+  assert.deepEqual(found("10/03"), ["2026-03-10"]);
+  assert.deepEqual(found("07/04/2026"), ["2026-04-07"]);
   assert.deepEqual(found("3月", "zh-CN"), ["2026-03-03", "2026-03-10", "2026-03-17"]);
   assert.deepEqual(found("nada"), []);
   // A search never lists the blank: it has no date to match.
@@ -122,9 +122,10 @@ test("the selection of a search is the dates it lists", () => {
   assert.deepEqual(shown.leaves, ["2026-03-03", "2026-03-10", "2026-03-17"]);
   const chosen = toggleDateItems({ dates: [], blank: false }, tree, { dates: shown.leaves, blank: false }, true);
   assert.deepEqual(chosen, { dates: ["2026-03"], blank: false });
-  const some = buildDateTree(filterDateOptions(options, "03/1", "pt-BR"), "pt-BR");
+  // Part of the month: the search by the day (dd/mm) keeps the day, not the month prefix.
+  const some = buildDateTree(filterDateOptions(options, "10/03", "pt-BR"), "pt-BR");
   assert.deepEqual(toggleDateItems({ dates: [], blank: false }, tree, { dates: some.leaves, blank: false }, true),
-    { dates: ["2026-03-10", "2026-03-17"], blank: false });
+    { dates: ["2026-03-10"], blank: false });
 });
 
 test("the options of a column follow the period before it is applied", () => {
@@ -141,13 +142,13 @@ test("the button says what is chosen, in the three languages", () => {
   assert.equal(dateTreeLabel(ptBR, { from: "2026-03-01" }, "pt-BR"), ptBR.dateRange.since("01/03/2026"));
   assert.equal(dateTreeLabel(ptBR, { dates: ["2026-03"] }, "pt-BR").toLowerCase().startsWith("mar"), true);
   assert.equal(dateTreeLabel(en, { dates: ["2026"] }, "en"), "2026");
-  assert.equal(dateTreeLabel(en, { dates: ["2026-03-10"] }, "en"), "03/10/2026");
+  assert.equal(dateTreeLabel(en, { dates: ["2026-03-10"] }, "en"), "10/03/2026");
   assert.equal(dateTreeLabel(en, { dates: ["2026", "2027"] }, "en"), "2 items");
   assert.equal(dateTreeLabel(ptBR, { dates: ["2026", "2027"], blank: true }, "pt-BR"), "3 itens");
   assert.equal(dateTreeLabel(en, { blank: true }, "en"), en.dateTree.blank);
   assert.equal(dateTreeLabel(en, { dates: [] }, "en"), en.dateTree.noneChosen);
   assert.equal(dateTreeLabel(en, { from: "2026-03-01", to: "2026-03-31", dates: ["2026-03-10", "2026-03-17"] }, "en"),
-    "03/01/2026 – 03/31/2026 · 2 items");
+    "01/03/2026 – 31/03/2026 · 2 items");
   assert.equal(dateTreeLabel(zhCN, { dates: ["2026", "2027"] }, "zh-CN"), zhCN.dateTree.items(2));
 });
 
