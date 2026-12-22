@@ -208,7 +208,8 @@ table :is(input, select, textarea, [contenteditable]) { cursor: auto; }
 /* Date field: dd/mm/yyyy text with a calendar button; the native date input only opens the picker and stays out of sight. */
 .date-field { display: block; min-width: 0; position: relative; width: 100%; }
 .date-field > input:not(.date-field-native) { padding-right: 44px; width: 100%; }
-.date-field > input[aria-invalid="true"] { border-color: var(--color-danger); }
+.date-field > input[aria-invalid="true"], .date-field > input[aria-invalid="true"]:focus { border-color: var(--color-danger); }
+.date-field > input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px var(--color-danger-bg); }
 .date-field-button {
   align-items: center; background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--color-primary-strong); cursor: pointer;
   display: inline-flex; height: 32px; justify-content: center; position: absolute; right: 6px; top: 6px; width: 32px;
