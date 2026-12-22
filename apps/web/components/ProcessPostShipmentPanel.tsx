@@ -229,7 +229,7 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
         <form className="stack-form" onSubmit={event => void save(event, () =>
           send(`/api/v1/processes/${id}/followup`, "PATCH", { fields: makePayload(draft), reason: automaticAuditReason }, data.process.version),
         result => withDateWarnings(t.updated, result, m))}>
-          <div className="operational-fields">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
+          <div className="operational-fields operational-fields-aligned">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
             {field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={String(draft[field.key] ?? "")}
               onChange={value => setDraft({ ...draft, [field.key]: value })}
               options={booleanOptions(m)} /> :
@@ -289,7 +289,7 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
         await send(`/api/v1/processes/${id}/documents`, "POST", documentBody(docDraft));
       }, m.followup.documentCreated)}>
         <h4>{editingDoc ? t.editSelected : t.addToIp}</h4>
-        {!editingDoc && <><div className="operational-fields">
+        {!editingDoc && <><div className="operational-fields operational-fields-aligned">
           <label>{m.followup.type}<SearchableSelect ariaLabel={m.followup.documentType} placeholder="" value={docDraft.kind}
             onChange={kind => setDocDraft({ ...docDraft, kind: kind as DocDraft["kind"] })}
             options={documentKindOptions} /></label>

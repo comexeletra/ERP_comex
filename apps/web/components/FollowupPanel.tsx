@@ -57,7 +57,7 @@ function payload(fields: Field[], values: Draft) {
 }
 function FieldEditor({ fields, values, setValues, options }: { fields: Field[]; values: Draft; setValues: (value: Draft) => void; options: OperationalOption[] }) {
   const { m } = useI18n();
-  return <div className="operational-fields">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
+  return <div className="operational-fields operational-fields-aligned">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
     {field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={values[field.key] ?? ""}
       onChange={value => setValues({ ...values, [field.key]: value })}
       options={booleanOptions(m)} /> :
@@ -305,7 +305,7 @@ export default function FollowupPanel({ id }: { id: string }) {
             </div>)}
             {editable && <form className="stack-form" onSubmit={event => saveDoc(event, p.id, entry.documents)}>
               <h4>{editingDoc[p.id] ? t.editDocument : t.addDocument}</h4>
-              {!editingDoc[p.id] && <div className="operational-fields">
+              {!editingDoc[p.id] && <div className="operational-fields operational-fields-aligned">
                 <label>{t.type}<SearchableSelect ariaLabel={t.documentType} placeholder="" value={documentDraft.kind}
                   onChange={kind => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, kind: kind as DocDraft["kind"] } }))}
                   options={documentKindOptions} /></label>
@@ -317,7 +317,7 @@ export default function FollowupPanel({ id }: { id: string }) {
                       searchText: item.description == null ? "" : String(item.description) }] : [];
                   })} /></label>
               </div>}
-              <div className="operational-fields">
+              <div className="operational-fields operational-fields-aligned">
                 <label>{t.number}<input required maxLength={120} value={documentDraft.number} onChange={event => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, number: event.target.value } }))} /></label>
                 <label>{t.issue}<DateField value={documentDraft.issueDate} onChange={iso => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, issueDate: iso } }))} /></label>
                 {documentDraft.kind === "NF" && <label>{t.homologationLabel}<DateField value={documentDraft.homologationDate} onChange={iso => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, homologationDate: iso } }))} /></label>}
