@@ -4,7 +4,8 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { apiFetch } from "../../lib/api";
 import { automaticAuditReason } from "../../lib/audit";
-import { formatDate, formatDateTime, parseDate } from "../../lib/date-format";
+import { formatDate, formatDateTime } from "../../lib/date-format";
+import DateField from "../../components/DateField";
 import type { ProductPriceReference } from "../../lib/product-price-reference";
 import { getMessages, useI18n } from "../../components/I18nProvider";
 import PageHeader from "../../components/PageHeader";
@@ -91,7 +92,7 @@ export default function CatalogPage() {
   }
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSaving(true); setError(undefined); setMessage(undefined);
-    const validFrom = resource === "ncms" ? parseDate(draft.validFrom) : null;
+    const validFrom = resource === "ncms" ? draft.validFrom || null : null;
     if (resource === "ncms" && !validFrom) {
       setError(t.invalidDate); setSaving(false); return;
     }
@@ -244,7 +245,7 @@ export default function CatalogPage() {
       <form className="stack-form" onSubmit={event => void create(event)}>
         <label>{resource === "products" ? t.productCode : t.ncmCode}<input required maxLength={resource === "products" ? 120 : 8} pattern={resource === "ncms" ? "[0-9]{8}" : undefined} value={draft.code} onChange={event => setDraft(value => ({ ...value, code: event.target.value }))} /></label>
         <label>{resource === "products" ? t.productDescription : t.ncmDescription}<input required maxLength={2000} value={draft.name} onChange={event => setDraft(value => ({ ...value, name: event.target.value }))} /></label>
-        {resource === "ncms" && <label>{t.validFrom}<input required type="text" inputMode="numeric" maxLength={10} pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" placeholder="MM/DD/YYYY" value={draft.validFrom} onChange={event => setDraft(value => ({ ...value, validFrom: event.target.value }))} /></label>}
+        {resource === "ncms" && <label>{t.validFrom}<DateField required value={draft.validFrom} onChange={iso => setDraft(value => ({ ...value, validFrom: iso }))} /></label>}
         {resource === "ncms" && <label>{t.reviewEvidence}<textarea required minLength={8} maxLength={2000} value={draft.evidence} onChange={event => setDraft(value => ({ ...value, evidence: event.target.value }))} placeholder={t.evidencePlaceholder} /></label>}
         <button className="button" disabled={saving} type="submit">{saving ? t.saving : t.registerEntry}</button>
       </form>

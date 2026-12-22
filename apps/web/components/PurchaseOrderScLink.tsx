@@ -5,6 +5,7 @@ import { useI18n } from "./I18nProvider";
 import { OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import { suggestedPurchaseRequestNumber } from "../lib/po-sc-link";
 import { classifyTotvsPurchaseRequest, TotvsPurchaseRequestChoice } from "../lib/totvs-purchase-request";
+import DateField from "./DateField";
 
 export type PurchaseOrderScLinkBody = { scNumber: string; requester: string; scDate: string | null;
   approvalDate: string | null; commercialPlanReceivedDate: string | null };
@@ -46,10 +47,10 @@ export default function PurchaseOrderScLink({ importer, supplierCode, items, pur
       {classification.kind === "missing" && <>
         <label>{m.fields.requester}<OperationalOptionSelect required entity="requester" value={requester} values={options}
           onChange={setRequester} /></label>
-        <label>{m.fields.scDate}<input type="date" value={scDate} onChange={event => setScDate(event.target.value)} /></label>
-        <label>{m.fields.scApprovalDate}<input type="date" value={approvalDate} onChange={event => setApprovalDate(event.target.value)} /></label>
-        <label>{m.fields.commercialPlanReceivedDate}<input type="date" value={commercialPlanReceivedDate}
-          onChange={event => setCommercialPlanReceivedDate(event.target.value)} /></label>
+        <label>{m.fields.scDate}<DateField value={scDate} onChange={iso => setScDate(iso)} /></label>
+        <label>{m.fields.scApprovalDate}<DateField value={approvalDate} onChange={iso => setApprovalDate(iso)} /></label>
+        <label>{m.fields.commercialPlanReceivedDate}<DateField value={commercialPlanReceivedDate}
+          onChange={iso => setCommercialPlanReceivedDate(iso)} /></label>
         <button className="button" disabled={saving || !supplierCode || !requester.trim()}>{t.create}</button>
       </>}
     </form>

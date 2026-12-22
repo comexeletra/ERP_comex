@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getMessages, useI18n } from "../../../components/I18nProvider";
 import { IcmsRatesPanel } from "../../../components/IcmsRatesPanel";
+import DateField from "../../../components/DateField";
+import { formatDateTime } from "../../../lib/date-format";
 import { NcmRateDetail } from "../../../components/NcmRateDetail";
 import PageHeader from "../../../components/PageHeader";
 import { apiFetch } from "../../../lib/api";
@@ -15,9 +17,8 @@ type RateStatus = { sources: SourceStatus[]; nextAutomaticAt: string | null;
   manualRefresh: { status: "running" | "succeeded" | "failed"; startedAt: string; completedAt: string | null;
     error: string | null } | null };
 
-function formatDateTime(value: string | null, empty: string): string {
-  return value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short",
-    timeZone: "America/Sao_Paulo" }).format(new Date(value)) : empty;
+function formatBrasiliaDateTime(value: string | null, empty: string): string {
+  return value ? formatDateTime(value, "America/Sao_Paulo") : empty;
 }
 
 export default function NcmRatesPage() {
@@ -121,14 +122,14 @@ export default function NcmRatesPage() {
         {status.sources.map(item => <li key={item.source}>
           <strong>{t.sources[item.source]}</strong>
           {item.version ? <span className="muted">{t.versionLine(item.version.sourceReference.slice(0, 200),
-            formatDateTime(item.version.fetchedAt, t.never), formatDateTime(item.version.checkedAt, t.never))}</span>
+            formatBrasiliaDateTime(item.version.fetchedAt, t.never), formatBrasiliaDateTime(item.version.checkedAt, t.never))}</span>
             : <span className="muted">{t.sourceMissing(t.sources[item.source])}</span>}
-          {item.lastError && <span className="notice warning">{t.lastError(item.lastError, formatDateTime(item.lastAttemptAt, t.never))}</span>}
+          {item.lastError && <span className="notice warning">{t.lastError(item.lastError, formatBrasiliaDateTime(item.lastAttemptAt, t.never))}</span>}
         </li>)}
       </ul>}
       {status?.manualRefresh?.status === "failed" && status.manualRefresh.error
         && <p className="notice warning">{status.manualRefresh.error}</p>}
-      {status?.nextAutomaticAt && <p className="muted">{t.nextAutomatic(formatDateTime(status.nextAutomaticAt, t.never))}</p>}
+      {status?.nextAutomaticAt && <p className="muted">{t.nextAutomatic(formatBrasiliaDateTime(status.nextAutomaticAt, t.never))}</p>}
     </section>
     <IcmsRatesPanel canManage={canManageIcms} />
     <section className="card" aria-labelledby="ncm-rate-list-title">
@@ -138,8 +139,8 @@ export default function NcmRatesPage() {
           onChange={event => { setSearch(event.target.value); setPage(1); }} /></label>
         <label>{t.chapter}<input inputMode="numeric" maxLength={2} pattern="[0-9]{2}" value={chapter}
           placeholder={t.chapterPlaceholder} onChange={event => { setChapter(event.target.value.replace(/\D/gu, "")); setPage(1); }} /></label>
-        <label>{t.referenceDate}<input type="date" value={date}
-          onChange={event => { setDate(event.target.value); setPage(1); }} /></label>
+        <label>{t.referenceDate}<DateField value={date}
+          onChange={iso => { setDate(iso); setPage(1); }} /></label>
       </div>
       {selected && <section className="ncm-rate-selected" aria-label={t.detailTitle(formatNcmCode(selected.code))}>
         <div className="ncm-rate-selected-header">

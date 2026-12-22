@@ -4,6 +4,7 @@
  */
 const dayPattern = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u;
 const isoDatePattern = /^(\d{4})-(\d{2})-(\d{2})(?:$|T)/u;
+const shortDayPattern = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/u;
 const isoDay = /^\d{4}-\d{2}-\d{2}$/u;
 
 function isValidCalendarDate(iso: string): boolean {
@@ -33,12 +34,12 @@ export function formatDate(value: string | null | undefined): string {
   return written ? `${written.slice(8)}/${written.slice(5, 7)}/${written.slice(0, 4)}` : value;
 }
 
-/** dd/mm/yyyy hh:mm, in the time zone of the browser. */
-export function formatDateTime(value: string): string {
+/** dd/mm/yyyy hh:mm, in the time zone of the browser or in the one given. */
+export function formatDateTime(value: string, timeZone?: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.valueOf())) return value;
   const parts = new Intl.DateTimeFormat("en-GB", {
-    day: "2-digit", month: "2-digit", year: "numeric",
+    timeZone, day: "2-digit", month: "2-digit", year: "numeric",
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find(value => value.type === type)?.value ?? "";
@@ -49,7 +50,9 @@ export function formatDateTime(value: string): string {
 export function maskDateInput(raw: string): string {
   const text = raw.trim();
   const iso = isoDatePattern.exec(text);
-  const digits = iso ? `${iso[3]}${iso[2]}${iso[1]}` : text.replace(/\D/gu, "").slice(0, 8);
+  const short = shortDayPattern.exec(text);
+  const digits = iso ? `${iso[3]}${iso[2]}${iso[1]}`
+    : short ? `${short[1].padStart(2, "0")}${short[2].padStart(2, "0")}${short[3]}` : text.replace(/\D/gu, "").slice(0, 8);
   if (digits.length <= 2) return digits;
   if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
   return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;

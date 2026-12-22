@@ -51,11 +51,10 @@ export function e2eDaysBetween(from: string | null | undefined, to: string | nul
   const start = isoDate(from); const end = isoDate(to);
   return start === null || end === null ? null : Math.round((time(end) - time(start)) / dayMs);
 }
-/** Short date in the reader's language (dd/mm/aa in pt-BR); the API dates carry no time zone. */
-export function formatE2eDate(value: string | null | undefined, locale: string): string {
+/** dd/mm/yyyy in every language; the API dates carry no time zone. */
+export function formatE2eDate(value: string | null | undefined): string {
   const date = isoDate(value);
-  return date === null ? "—" : new Intl.DateTimeFormat(locale, { day: "2-digit", month: "2-digit", year: "2-digit", timeZone: "UTC" })
-    .format(new Date(time(date)));
+  return date === null ? "—" : `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 }
 /**
  * Class of a stage's actual date: italic when forecast, blue up to the deadline shown beside it and red after it,

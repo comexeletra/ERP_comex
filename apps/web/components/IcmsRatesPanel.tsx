@@ -5,6 +5,7 @@ import { apiFetch } from "../lib/api";
 import { ICMS_RATES_CHANGED, ICMS_STATES, type IcmsState } from "../lib/import-estimate";
 import { formatNcmCode, formatRate, normalizeRateInput } from "../lib/ncm-rates";
 import { getMessages, useI18n } from "./I18nProvider";
+import DateField from "./DateField";
 
 type RateRow = { id: string; uf: IcmsState; rate: string; fcpRate: string; legalBasis: string; validFrom: string;
   validTo: string | null; reviewed: boolean; version: string };
@@ -149,9 +150,9 @@ export function IcmsRatesPanel({ canManage }: { canManage: boolean }) {
       <label>{t.percent}<input inputMode="decimal" required value={draft.percent} onChange={event => set("percent", event.target.value)} /></label>
     </>}
     {(editing.kind === "rate" || editing.kind === "benefit") && <>
-      <label>{m.ncmRates.validFrom}<input type="date" required value={draft.validFrom} onChange={event => set("validFrom", event.target.value)} /></label>
-      <label>{m.ncmRates.validTo}<input type="date" min={draft.validFrom || undefined} value={draft.validTo}
-        onChange={event => set("validTo", event.target.value)} /></label>
+      <label>{m.ncmRates.validFrom}<DateField required value={draft.validFrom} onChange={iso => set("validFrom", iso)} /></label>
+      <label>{m.ncmRates.validTo}<DateField min={draft.validFrom || undefined} value={draft.validTo}
+        onChange={iso => set("validTo", iso)} /></label>
       <label className="ncm-rate-form-wide">{m.ncmRates.legalBasis}<input required minLength={3} maxLength={500} value={draft.legalBasis}
         onChange={event => set("legalBasis", event.target.value)} /></label>
     </>}

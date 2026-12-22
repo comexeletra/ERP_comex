@@ -23,7 +23,7 @@ const pct = (value: number) => `${value.toFixed(3)}%`;
 
 /** End to End of one PO, aggregated by IP from the stages the API calculates for each product line. */
 export default function E2ePoAnalysis({ id }: { id: string }) {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const t = m.e2eAnalysis;
   const [data, setData] = useState<PurchaseOrderFollowup>();
   const [error, setError] = useState("");
@@ -48,7 +48,7 @@ export default function E2ePoAnalysis({ id }: { id: string }) {
   }, [id, retry]);
 
   const analysis = useMemo(() => data ? analyzePurchaseOrderE2e(data, e2eToday()) : undefined, [data]);
-  const date = (value: string | null | undefined) => formatE2eDate(value, locale);
+  const date = (value: string | null | undefined) => formatE2eDate(value);
   const back = { href: "/reports/end-to-end/po", label: t.backToModel };
 
   if (error || !data || !analysis) return <main className="shell e2e-flow">

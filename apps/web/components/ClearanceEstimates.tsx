@@ -54,7 +54,7 @@ export default function ClearanceEstimates() {
 
   const current = loaded?.query === query ? loaded : undefined;
   const data = current?.data;
-  const date = (value: string | null) => formatE2eDate(value, locale);
+  const date = (value: string | null) => formatE2eDate(value);
   // Every value of a list checked is the same as none, so the query stays short.
   function effective(filters: ClearanceFilters): ClearanceFilters {
     return { ...filters, status: effectiveSelection(filters.status, clearanceStatuses) as ClearanceStatus[],

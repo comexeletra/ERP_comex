@@ -205,6 +205,17 @@ table :is(input, select, textarea, [contenteditable]) { cursor: auto; }
   color: var(--color-primary-strong); cursor: pointer; display: inline-flex; height: 32px; justify-content: center; width: 32px;
 }
 .date-range-nav:hover { background: var(--color-primary-soft); border-color: var(--color-primary-border); }
+/* Date field: dd/mm/yyyy text with a calendar button; the native date input only opens the picker and stays out of sight. */
+.date-field { display: block; min-width: 0; position: relative; width: 100%; }
+.date-field > input:not(.date-field-native) { padding-right: 44px; width: 100%; }
+.date-field > input[aria-invalid="true"] { border-color: var(--color-danger); }
+.date-field-button {
+  align-items: center; background: transparent; border: 0; border-radius: var(--radius-sm); color: var(--color-primary-strong); cursor: pointer;
+  display: inline-flex; height: 32px; justify-content: center; position: absolute; right: 6px; top: 6px; width: 32px;
+}
+.date-field-button:hover { background: var(--color-primary-soft); }
+.date-field-native { height: 1px; opacity: 0; pointer-events: none; position: absolute; right: 6px; top: 36px; width: 1px; }
+.date-field-error { color: var(--color-danger-text); display: block; font-size: var(--fs-xs); font-weight: 400; margin-top: 4px; }
 .date-range-month { display: grid; gap: 2px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .date-range-weekday { color: var(--color-text-muted); font-size: var(--fs-xs); font-weight: 700; padding: 4px 0; text-align: center; text-transform: capitalize; }
 .date-range-day {

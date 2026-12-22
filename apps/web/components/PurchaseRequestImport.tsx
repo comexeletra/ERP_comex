@@ -11,6 +11,7 @@ import { CatalogChoice, loadCatalogChoices, OperationalOption } from "./Operatio
 import FilePickerField from "./FilePickerField";
 import { getMessages, useI18n } from "./I18nProvider";
 import { SearchableSelect } from "./SearchableSelect";
+import { formatDate } from "../lib/date-format";
 
 function browserStorage(): ChoiceStorage | null {
   try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; }
@@ -181,7 +182,7 @@ export default function PurchaseRequestImport({ importers, options, onImported }
             : status === "new" ? t.status.new : status === "exists" ? t.status.exists
             : status === "needs-requester" ? t.status.needsRequester : t.status.needsSupplier;
           return <tr key={request.scNumber}>
-            <td>{request.scNumber}</td><td>{request.scDate ?? "—"}</td><td>{request.necessityDate ?? "—"}</td><td>{planBySc[request.scNumber]?.receivedDate ?? "—"}</td><td>{request.requester || "—"}</td>
+            <td>{request.scNumber}</td><td>{formatDate(request.scDate) || "—"}</td><td>{formatDate(request.necessityDate) || "—"}</td><td>{formatDate(planBySc[request.scNumber]?.receivedDate) || "—"}</td><td>{request.requester || "—"}</td>
             <td>{request.poNumbers.join(", ") || "—"}</td><td>{request.itemCount}</td>
             <td>{status === "exists" ? "—" : <SearchableSelect ariaLabel={`${t.columns.supplier} ${request.scNumber}`}
               value={supplierBySc[request.scNumber] ?? ""} placeholder={t.supplierPlaceholder} options={supplierOptions}

@@ -6,6 +6,7 @@ import { describeIiSource, describeIpi, formatNcmCode, formatRate, pisCofinsPayl
   type NcmRateDetail as Detail, type PisCofinsDraft, type PisCofinsException } from "../lib/ncm-rates";
 import { getMessages, useI18n } from "./I18nProvider";
 import { ImportTaxEstimate } from "./ImportTaxEstimate";
+import DateField from "./DateField";
 
 const emptyDraft: PisCofinsDraft = { pisRate: "", cofinsRate: "", legalBasis: "", validFrom: "", validTo: "" };
 
@@ -151,10 +152,10 @@ export function NcmRateDetail({ code, date = "", canManage = false, collapsible 
             onChange={event => setDraft(current => ({ ...current, pisRate: event.target.value }))} /></label>
           <label>{t.cofins}<input inputMode="decimal" required value={draft.cofinsRate} placeholder={t.ratePlaceholder}
             onChange={event => setDraft(current => ({ ...current, cofinsRate: event.target.value }))} /></label>
-          <label>{t.validFrom}<input type="date" required value={draft.validFrom}
-            onChange={event => setDraft(current => ({ ...current, validFrom: event.target.value }))} /></label>
-          <label>{t.validTo}<input type="date" min={draft.validFrom || undefined} value={draft.validTo}
-            onChange={event => setDraft(current => ({ ...current, validTo: event.target.value }))} /></label>
+          <label>{t.validFrom}<DateField required value={draft.validFrom}
+            onChange={iso => setDraft(current => ({ ...current, validFrom: iso }))} /></label>
+          <label>{t.validTo}<DateField min={draft.validFrom || undefined} value={draft.validTo}
+            onChange={iso => setDraft(current => ({ ...current, validTo: iso }))} /></label>
           <label className="ncm-rate-form-wide">{t.legalBasis}<input required minLength={3} maxLength={500} value={draft.legalBasis}
             placeholder={t.legalBasisPlaceholder} onChange={event => setDraft(current => ({ ...current, legalBasis: event.target.value }))} /></label>
           <label className="ncm-rate-form-wide">{t.reason}<input required minLength={3} maxLength={1000} value={reason}

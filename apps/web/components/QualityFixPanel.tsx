@@ -9,6 +9,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import { getMessages, useI18n } from "./I18nProvider";
 import { loadCatalogChoices, loadOperationalOptions } from "./OperationalOptionSelect";
 import { SearchableSelect } from "./SearchableSelect";
+import { formatDate } from "../lib/date-format";
 
 export type FixableItem = { entityId: string; importer: string | null; labels: Record<string, unknown>; values: Record<string, unknown> };
 type FixEntry = { entityId: string; before: Record<string, unknown>; after: Record<string, unknown> };
@@ -53,7 +54,7 @@ export default function QualityFixPanel({ rule, items, roles, bulk = false, onDo
   const ids = items.map(item => item.entityId);
   const importer = items[0].importer ?? "";
   const labels = m.quality.evidenceLabels as Record<string, string | undefined>;
-  const show = (value: unknown) => value == null || value === "" ? "—" : String(value);
+  const show = (value: unknown) => value == null || value === "" ? "—" : formatDate(String(value));
   const describe = (entry: FixEntry) => Object.keys(entry.after).map(key => `${labels[key] ?? key}: ${t.change(show(entry.before[key]), show(entry.after[key]))}`).join(" · ");
   const identify = (entityId: string) => {
     const found = items.find(item => item.entityId === entityId);

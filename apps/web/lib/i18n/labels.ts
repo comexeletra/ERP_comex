@@ -28,6 +28,8 @@ export function displayValue(m: Messages, value: unknown): string {
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
   if (value == null || value === "") return "—";
   if (typeof value === "boolean") return value ? m.common.yes : m.common.no;
+  // A date that came from the API as `yyyy-mm-dd` is shown dd/mm/yyyy, as every date of the platform.
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value)) return `${value.slice(8)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
   return String(value);
 }
 

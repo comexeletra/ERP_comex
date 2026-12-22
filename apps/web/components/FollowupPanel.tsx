@@ -16,6 +16,8 @@ import { loadOperationalOptions, OperationalOption, OperationalOptionSelect } fr
 import { purchaseOrderItemFields } from "./PurchaseOrderItemFields";
 import { calculatedTotal } from "./PurchaseOrderCalculatedFields";
 import { SearchableSelect } from "./SearchableSelect";
+import DateField from "./DateField";
+import { formatDateTime } from "../lib/date-format";
 
 type Field = IpPostShipmentField;
 const processFields: Field[] = ipPostShipmentFields;
@@ -61,7 +63,8 @@ function FieldEditor({ fields, values, setValues, options }: { fields: Field[]; 
       options={booleanOptions(m)} /> :
       field.type === "select" ? <OperationalOptionSelect entity={field.entity ?? ""} value={values[field.key] ?? ""} values={options}
         onChange={value => setValues({ ...values, [field.key]: value })} /> :
-      <input type={field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+      field.type === "date" ? <DateField value={values[field.key] ?? ""} onChange={iso => setValues({ ...values, [field.key]: iso })} /> :
+      <input type={field.type === "number" ? "number" : "text"}
         min={field.type === "number" ? 0 : undefined} maxLength={field.max}
         inputMode={field.type === "money" ? "decimal" : undefined}
         value={values[field.key] ?? ""} onChange={event => setValues({ ...values, [field.key]: event.target.value })} />}</label>)}</div>;
@@ -84,8 +87,7 @@ const numericCalculatedFields = new Set(["totalPrice", "transitDays", "leadTimeD
 const balanceStatus = "AGUARDANDO PRODUÇÃO"; // i18n-ignore: API status value
 const e2eOf = (shipment: Shipment) => (shipment.calculated as { e2e?: E2eResult | null }).e2e ?? null;
 function eventSnapshot(value: unknown, m: Messages) { return value == null ? m.events.noPrevious : JSON.stringify(value, null, 2); }
-function eventDate(value: string) { return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short",
-  timeZone: "America/Sao_Paulo" }).format(new Date(value)); }
+function eventDate(value: string) { return formatDateTime(value, "America/Sao_Paulo"); }
 function shipmentLines(data: Followup) {
   return data.items.flatMap<{ item: Followup["items"][number]; shipment: Shipment | null }>(item => {
     const allocations = data.shipments.filter(shipment => shipment.itemId === item.id);
@@ -245,8 +247,8 @@ export default function FollowupPanel({ id }: { id: string }) {
                 </dl>
                 {shipment.legacyFactoryShipDate && <p className="notice">{t.legacyFactoryShip(value(shipment.legacyFactoryShipDate))}</p>}
                 {canWriteProcess && typeof shipment.allocationVersion === "string" && <form className="shipment-date-form" onSubmit={event => saveFactoryShipDate(event, shipment)}>
-                  <label>{t.factoryShipForIp}<input type="date" value={factoryShipDrafts[shipment.allocationId] ?? ""}
-                    onChange={event => setFactoryShipDrafts(current => ({ ...current, [shipment.allocationId]: event.target.value }))} /></label>
+                  <label>{t.factoryShipForIp}<DateField value={factoryShipDrafts[shipment.allocationId] ?? ""}
+                    onChange={iso => setFactoryShipDrafts(current => ({ ...current, [shipment.allocationId]: iso }))} /></label>
                   <button className="button secondary" disabled={busy || (factoryShipDrafts[shipment.allocationId] ?? "") === (shipment.factoryShipDate ?? "")}>{t.saveDate}</button>
                 </form>}
                 <h4>{t.ipDocuments}</h4>
@@ -317,8 +319,8 @@ export default function FollowupPanel({ id }: { id: string }) {
               </div>}
               <div className="operational-fields">
                 <label>{t.number}<input required maxLength={120} value={documentDraft.number} onChange={event => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, number: event.target.value } }))} /></label>
-                <label>{t.issue}<input type="date" value={documentDraft.issueDate} onChange={event => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, issueDate: event.target.value } }))} /></label>
-                {documentDraft.kind === "NF" && <label>{t.homologationLabel}<input type="date" value={documentDraft.homologationDate} onChange={event => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, homologationDate: event.target.value } }))} /></label>}
+                <label>{t.issue}<DateField value={documentDraft.issueDate} onChange={iso => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, issueDate: iso } }))} /></label>
+                {documentDraft.kind === "NF" && <label>{t.homologationLabel}<DateField value={documentDraft.homologationDate} onChange={iso => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, homologationDate: iso } }))} /></label>}
                 {documentDraft.kind === "INVOICE" && <>
                   <label>{t.quantity}<input inputMode="decimal" value={documentDraft.quantity} onChange={event => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, quantity: event.target.value } }))} /></label>
                   <label>{t.unitPrice}<input inputMode="decimal" value={documentDraft.unitPrice} onChange={event => setDocDrafts(current => ({ ...current, [p.id]: { ...documentDraft, unitPrice: event.target.value } }))} /></label>

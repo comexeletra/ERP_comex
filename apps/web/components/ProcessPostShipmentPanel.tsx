@@ -13,6 +13,8 @@ import { getMessages, useI18n } from "./I18nProvider";
 import IpCalculatedSummary from "./IpCalculatedSummary";
 import { loadOperationalOptions, OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import { SearchableSelect } from "./SearchableSelect";
+import DateField from "./DateField";
+import { formatDate } from "../lib/date-format";
 
 type Value = string | number | boolean | null;
 type Row = Record<string, Value>;
@@ -233,7 +235,8 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
               options={booleanOptions(m)} /> :
               field.type === "select" ? <OperationalOptionSelect entity={field.entity ?? ""} value={draft[field.key] ?? ""} values={options}
                 onChange={value => setDraft({ ...draft, [field.key]: value })} /> :
-                <input type={field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+                field.type === "date" ? <DateField value={draft[field.key] ?? ""} onChange={iso => setDraft({ ...draft, [field.key]: iso })} /> :
+                <input type={field.type === "number" ? "number" : "text"}
                   min={field.type === "number" ? 0 : undefined} maxLength={field.max}
                   inputMode={field.type === "money" ? "decimal" : undefined} value={draft[field.key] ?? ""}
                   onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />}
@@ -247,17 +250,17 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
           {data.allocations.map(allocation => <tr key={allocation.id}><td><Link className="text-link" href={`/purchase-orders/${allocation.purchaseOrder.id}`}>{allocation.purchaseOrder.number}</Link></td>
             <td>{allocation.item.productCode} · {allocation.item.description}</td>
             <td>{formatNumber(allocation.item.orderedQuantity)} {allocation.item.unit}</td><td>{formatNumber(allocation.allocationQuantity)} {allocation.item.unit}</td>
-            <td>{allocation.factoryShipDate ?? "—"}</td>
+            <td>{formatDate(allocation.factoryShipDate) || "—"}</td>
             <td>{formatList(allocation.calculated.invoiceNumbers)}</td>
             <td>{format(statusLabel(m, allocation.calculated.status) || null)}</td><td>{format(allocation.calculated.alert as Value)}</td></tr>)}
         </tbody></table></div>}
       <h3>{t.documentsTitle}</h3>
       <p>{t.invoiceTotals(currencyTotals, data.invoiceTotals.incompleteLines)}</p>
       {data.documents.map(document => <div className="followup-document" key={document.id}>
-        <strong>{document.kind} {document.number}</strong> · {document.issueDate ?? t.noDate} · {document.purchaseOrderItemId
+        <strong>{document.kind} {document.number}</strong> · {formatDate(document.issueDate) || t.noDate} · {document.purchaseOrderItemId
           ? data.allocations.find(item => item.item.id === document.purchaseOrderItemId)?.item.productCode ?? t.poItem : t.generalIp}
         {document.kind === "INVOICE" && <> · {formatNumber(document.quantity)} × {formatNumber(document.unitPrice)} · {formatNumber(document.amount, t.calculatedValue)} {document.currencyCode ?? ""}</>}
-        {document.kind === "NF" && <> · {t.homologation(document.homologationDate ?? "—")}</>}
+        {document.kind === "NF" && <> · {t.homologation(formatDate(document.homologationDate) || "—")}</>}
         {canWrite && <div className="operational-actions">{document.kind !== "BL" && <button type="button" className="button secondary" onClick={() => {
           setEditingDoc(document.id); setDocDraft({ kind: document.kind, purchaseOrderItemId: document.purchaseOrderItemId ?? "",
             number: document.number, issueDate: document.issueDate ?? "", homologationDate: document.homologationDate ?? "",
@@ -272,8 +275,8 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
           await send(`/api/v1/processes/${id}/documents/${document.id}`, "PATCH", { ...documentBody(docDraft), kind: undefined, purchaseOrderItemId: undefined }, document.version);
         }, m.followup.documentUpdated)}>
           <label>{m.followup.number}<input required maxLength={120} value={docDraft.number} onChange={event => setDocDraft({ ...docDraft, number: event.target.value })} /></label>
-          <label>{m.followup.issue}<input type="date" value={docDraft.issueDate} onChange={event => setDocDraft({ ...docDraft, issueDate: event.target.value })} /></label>
-          {docDraft.kind === "NF" && <label>{m.followup.homologationLabel}<input type="date" value={docDraft.homologationDate} onChange={event => setDocDraft({ ...docDraft, homologationDate: event.target.value })} /></label>}
+          <label>{m.followup.issue}<DateField value={docDraft.issueDate} onChange={iso => setDocDraft({ ...docDraft, issueDate: iso })} /></label>
+          {docDraft.kind === "NF" && <label>{m.followup.homologationLabel}<DateField value={docDraft.homologationDate} onChange={iso => setDocDraft({ ...docDraft, homologationDate: iso })} /></label>}
           {docDraft.kind === "INVOICE" && <><label>{m.followup.quantity}<input inputMode="decimal" value={docDraft.quantity} onChange={event => setDocDraft({ ...docDraft, quantity: event.target.value })} /></label>
             <label>{m.followup.unitPrice}<input inputMode="decimal" value={docDraft.unitPrice} onChange={event => setDocDraft({ ...docDraft, unitPrice: event.target.value })} /></label>
             <label>{t.informedValue}<input inputMode="decimal" value={docDraft.amount} onChange={event => setDocDraft({ ...docDraft, amount: event.target.value })} /></label>
@@ -296,8 +299,8 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
               label: t.itemOption(allocation.purchaseOrder.number, allocation.item.productCode, allocation.item.lineNumber),
               searchText: allocation.item.description }))} /></label>
           <label>{m.followup.number}<input required maxLength={120} value={docDraft.number} onChange={event => setDocDraft({ ...docDraft, number: event.target.value })} /></label>
-          <label>{m.followup.issue}<input type="date" value={docDraft.issueDate} onChange={event => setDocDraft({ ...docDraft, issueDate: event.target.value })} /></label>
-          {docDraft.kind === "NF" && <label>{m.followup.homologationLabel}<input type="date" value={docDraft.homologationDate} onChange={event => setDocDraft({ ...docDraft, homologationDate: event.target.value })} /></label>}
+          <label>{m.followup.issue}<DateField value={docDraft.issueDate} onChange={iso => setDocDraft({ ...docDraft, issueDate: iso })} /></label>
+          {docDraft.kind === "NF" && <label>{m.followup.homologationLabel}<DateField value={docDraft.homologationDate} onChange={iso => setDocDraft({ ...docDraft, homologationDate: iso })} /></label>}
           {docDraft.kind === "INVOICE" && <><label>{m.followup.quantity}<input inputMode="decimal" value={docDraft.quantity} onChange={event => setDocDraft({ ...docDraft, quantity: event.target.value })} /></label>
             <label>{m.followup.unitPrice}<input inputMode="decimal" value={docDraft.unitPrice} onChange={event => setDocDraft({ ...docDraft, unitPrice: event.target.value })} /></label>
             <label>{t.informedValue}<input inputMode="decimal" value={docDraft.amount} onChange={event => setDocDraft({ ...docDraft, amount: event.target.value })} /></label>

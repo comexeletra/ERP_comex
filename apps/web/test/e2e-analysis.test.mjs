@@ -40,8 +40,9 @@ test("days and dates are read from the API values", () => {
   assert.equal(e2eDaysBetween("2026-08-03", "2026-12-01"), 120);
   assert.equal(e2eDaysBetween("2026-10-17T00:00:00.000Z", "2026-12-01"), 45);
   assert.equal(e2eDaysBetween(null, "2026-12-01"), null);
-  assert.equal(formatE2eDate("2026-12-01", "pt-BR"), "01/12/26");
-  assert.equal(formatE2eDate(null, "pt-BR"), "—");
+  // dd/mm/yyyy in every language (spec 2026-12-22-datas-dd-mm-aaaa).
+  assert.equal(formatE2eDate("2026-12-01"), "01/12/2026");
+  assert.equal(formatE2eDate(null), "—");
   assert.equal(e2eToday(new Date("2026-10-27T02:30:00Z")), "2026-10-26");
 });
 

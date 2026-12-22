@@ -23,6 +23,7 @@ import { getMessages, useI18n } from "./I18nProvider";
 import { fieldLabel } from "../lib/i18n/labels";
 import { estimatedProductTotal, productPriceReferenceForCurrency, type ProductPriceReference } from "../lib/product-price-reference";
 import { parseTotvsPoXlsx } from "../lib/totvs-po-xlsx";
+import DateField from "./DateField";
 
 type Item = { id: string; lineNumber: number; externalLineReference: string | null;
   productCode: string; description: string; orderedQuantity: string; unit: string | null;
@@ -696,7 +697,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
             <label>{t.supplier}<SearchableSelect ariaLabel={t.supplier} required disabled={Boolean(purchaseRequestId)} value={supplier}
               onChange={setSupplier} options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} />
               {purchaseRequestId ? <small className="po-field-hint">{t.fromSc}</small> : null}</label>
-            <label>{t.poDate}<input type="date" value={orderDate} onChange={event => setOrderDate(event.target.value)} /></label>
+            <label>{t.poDate}<DateField value={orderDate} onChange={iso => setOrderDate(iso)} /></label>
             <PurchaseRequestSelect importer={data.importer} value={purchaseRequestId} choices={purchaseRequests}
               onChange={selectPurchaseRequest} />
             <label>{fieldLabel(m, { key: "demandType" })}<OperationalOptionSelect entity="demand_type" value={demandType} values={options}
@@ -852,7 +853,7 @@ export default function OperationalPoPanel({ id, onChanged }: { id: string; onCh
               <td>{formatItemQuantity(allocation.quantity)} {item?.unit ?? ""}</td>
               <td>{item ? formatItemQuantity(item.orderedQuantity) : "—"}{item?.unit ? ` ${item.unit}` : ""}</td>
               <td>{item ? formatItemQuantity(item.remainingQuantity) : "—"}{item?.unit ? ` ${item.unit}` : ""}</td>
-              <td>{allocation.factoryShipDate ?? "—"}</td>
+              <td>{formatDate(allocation.factoryShipDate) || "—"}</td>
               <td>{canAllocate && <button className="button secondary" type="button" onClick={() => {
                 setEditingAllocation(allocation); setItemId(allocation.itemId); setProcessId(allocation.processId);
                 setAllocationQuantity(allocation.quantity); setAllocationNotes(allocation.notes);

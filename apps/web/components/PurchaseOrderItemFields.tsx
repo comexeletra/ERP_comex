@@ -5,6 +5,7 @@ import type { OperationalField, OperationalFieldDraft } from "../lib/po-item-fie
 import { useI18n } from "./I18nProvider";
 import { OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import { SearchableSelect } from "./SearchableSelect";
+import DateField from "./DateField";
 
 export type { OperationalField, OperationalFieldDraft } from "../lib/po-item-fields";
 export { blankPurchaseOrderItemFields, purchaseOrderCommonFields, purchaseOrderCommonItemFields, purchaseOrderItemFields,
@@ -20,7 +21,9 @@ export function OperationalFieldsEditor({ fields, values, setValues, options, re
       options={booleanOptions(m)} /> :
       field.type === "select" ? <OperationalOptionSelect entity={field.entity ?? ""} value={values[field.key] ?? ""} values={options}
         onChange={value => setValues({ ...values, [field.key]: value })} /> :
-      <input type={field.type === "date" ? "date" : field.type === "number" ? "number" : "text"}
+      field.type === "date" ? <DateField value={values[field.key] ?? ""} readOnly={readOnlyKeys?.has(field.key)}
+        onChange={iso => setValues({ ...values, [field.key]: iso })} /> :
+      <input type={field.type === "number" ? "number" : "text"}
         min={field.type === "number" ? 0 : undefined} maxLength={field.max}
         inputMode={field.type === "money" ? "decimal" : undefined}
         readOnly={readOnlyKeys?.has(field.key)} aria-readonly={readOnlyKeys?.has(field.key) || undefined}

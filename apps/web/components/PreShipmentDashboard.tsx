@@ -151,7 +151,7 @@ export default function PreShipmentDashboard({ initialQuery }: { initialQuery: s
   }
   function clearStatus() { setDraft({ ...draft, status: [] }); apply({ ...applied, status: [] }); }
 
-  const date = (value: string | null) => formatE2eDate(value, locale);
+  const date = (value: string | null) => formatE2eDate(value);
   const all = d.allOption;
   const p = m.productLines;
   // Only the categories that still have a line, and the ones already chosen so that they can be unticked.

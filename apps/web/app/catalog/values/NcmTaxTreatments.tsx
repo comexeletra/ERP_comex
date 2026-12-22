@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useI18n } from "../../../components/I18nProvider";
 import { apiFetch } from "../../../lib/api";
+import DateField from "../../../components/DateField";
 
 type Treatment = {
   tax: { code: string; name: string };
@@ -53,8 +54,8 @@ export function NcmTaxTreatments({ id, code }: { id: string; code: string }) {
     <summary>{t.summary(code)}</summary>
     <p className="muted">{t.help}</p>
     <form className="ncm-tax-form" onSubmit={event => void consult(event)}>
-      <label>{t.date}<input type="date" required value={date}
-        onChange={event => setDate(event.target.value)} /></label>
+      <label>{t.date}<DateField required value={date}
+        onChange={iso => setDate(iso)} /></label>
       <label>{t.country}<input inputMode="numeric" pattern="[0-9]{1,3}"
         maxLength={3} required value={country} onChange={event => setCountry(event.target.value)}
         placeholder={t.countryPlaceholder} /></label>

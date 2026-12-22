@@ -11,7 +11,7 @@ const [panel, newRecord] = await Promise.all([
 
 test("the PO date of a new PO is an editable date field filled from the issue date of the file", () => {
   assert.match(newRecord, /const \[orderDate, setOrderDate\] = useState\(""\)/u);
-  assert.match(newRecord, /<input type="date" value=\{orderDate\} onChange=\{event => setOrderDate\(event\.target\.value\)\}/u);
+  assert.match(newRecord, /<DateField value=\{orderDate\} onChange=\{iso => setOrderDate\(iso\)\}/u);
   assert.doesNotMatch(newRecord, /poDateAuto/u);
   assert.match(newRecord, /setOrderDate\(result\.header\.issueDate\)/u);
 });
@@ -29,8 +29,8 @@ test("the saved PO date is compared with the informed one after the PO is create
 });
 
 test("the PO screen lets the PO date be edited", () => {
-  assert.match(panel, /<input type="date" value=\{orderDate\} onChange=\{event => setOrderDate\(event\.target\.value\)\} \/>/u);
-  assert.doesNotMatch(panel, /type="date" value=\{orderDate\} readOnly/u);
+  assert.match(panel, /<DateField value=\{orderDate\} onChange=\{iso => setOrderDate\(iso\)\} \/>/u);
+  assert.doesNotMatch(panel, /<DateField value=\{orderDate\} readOnly/u);
 });
 
 test("the PO date hint exists in the three languages and the old automatic text is gone", () => {

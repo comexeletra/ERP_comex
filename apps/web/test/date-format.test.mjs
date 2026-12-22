@@ -53,6 +53,12 @@ test("maskDateInput turns a pasted ISO date into dd/mm/yyyy", () => {
   assert.equal(maskDateInput(" 2026-02-10T00:00:00Z"), "10/02/2026");
 });
 
+test("maskDateInput pads a pasted date written with one-digit day or month", () => {
+  assert.equal(maskDateInput("1/2/2026"), "01/02/2026");
+  assert.equal(maskDateInput("9-12-2026"), "09/12/2026");
+  assert.equal(maskDateInput("10.02.2026"), "10/02/2026");
+});
+
 test("isoToDateInput shows the stored ISO date in the field, empty for anything else", () => {
   assert.equal(isoToDateInput("2026-02-10"), "10/02/2026");
   assert.equal(isoToDateInput(""), "");

@@ -18,6 +18,8 @@ import { describeNcmAttributeCondition, describeNcmCreationAct, describeNcmDomai
   describeNcmFillType, type NcmCreationAct, type NcmDomainOption } from "../../../lib/catalog-ncm-attributes";
 import { NcmTaxTreatments } from "./NcmTaxTreatments";
 import { NcmRateDetail } from "../../../components/NcmRateDetail";
+import DateField from "../../../components/DateField";
+import { formatDateTime } from "../../../lib/date-format";
 
 const entities = ["importer", "incoterm", "transport_mode", "port_loading", "port_discharge", "currency", "category",
   "product_group", "group", "purpose", "demand", "demand_type", "logistics_status", "customs_channel", "container_type", "priority",
@@ -56,8 +58,7 @@ function formatNcmDate(value: string | null) {
 }
 
 function formatNcmDateTime(value: string | null, m: Messages) {
-  return value ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short",
-    timeZone: "America/Sao_Paulo" }).format(new Date(value)) : m.entityValues.notRegisteredYet;
+  return value ? formatDateTime(value, "America/Sao_Paulo") : m.entityValues.notRegisteredYet;
 }
 
 function NcmValidityDates({ validFrom, validTo }: { validFrom: string | null; validTo: string | null }) {
@@ -806,10 +807,10 @@ export default function OperationalValuesPage() {
               onChange={status => setNcmDraft(current => ({ ...current, status: status as NcmDraft["status"] }))}
               options={[{ value: "ACTIVE", label: m.catalog.active }, { value: "INACTIVE", label: m.catalog.inactive }]} /></label>
             <div className="catalog-validity-fields">
-              <label>{t.validFrom}<input type="date" required={ncmDraft.status === "ACTIVE"} value={ncmDraft.validFrom}
-                onChange={event => setNcmDraft(current => ({ ...current, validFrom: event.target.value }))} /></label>
-              <label>{t.validTo}<input type="date" min={ncmDraft.validFrom || undefined} value={ncmDraft.validTo}
-                onChange={event => setNcmDraft(current => ({ ...current, validTo: event.target.value }))} /></label>
+              <label>{t.validFrom}<DateField required={ncmDraft.status === "ACTIVE"} value={ncmDraft.validFrom}
+                onChange={iso => setNcmDraft(current => ({ ...current, validFrom: iso }))} /></label>
+              <label>{t.validTo}<DateField min={ncmDraft.validFrom || undefined} value={ncmDraft.validTo}
+                onChange={iso => setNcmDraft(current => ({ ...current, validTo: iso }))} /></label>
             </div>
             <label>{t.reviewEvidence}<textarea required minLength={8} maxLength={2000} rows={3} value={ncmDraft.evidence}
               onChange={event => setNcmDraft(current => ({ ...current, evidence: event.target.value }))}
@@ -858,8 +859,7 @@ export default function OperationalValuesPage() {
           <p className="muted">{t.officialResults(officialNcmTotalCount, officialNcmSearch)}</p>
           <p className="muted">{t.source(officialNcmSourceReference ?? (officialNcmSource === "SISCOMEX" ? t.portalSiscomex : t.syncedCatalog))}</p>
           <p className="muted">{t.lastSync(officialNcmSnapshotSyncedAt
-            ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short",
-              timeZone: "America/Sao_Paulo" }).format(new Date(officialNcmSnapshotSyncedAt))
+            ? formatDateTime(officialNcmSnapshotSyncedAt, "America/Sao_Paulo")
             : t.notRecorded)}</p>
           {officialNcmResults.length ? <ul className="product-catalog-list ncm-official-search-list">
             {officialNcmResults.map(item => <li className="product-catalog-item" key={item.code}>
@@ -894,8 +894,8 @@ export default function OperationalValuesPage() {
           onChange={event => setNcmDraft(current => ({ ...current, code: event.target.value }))} /></label>
         <label>{t.ncmDescription}<textarea required maxLength={2000} rows={3} value={ncmDraft.description}
           onChange={event => setNcmDraft(current => ({ ...current, description: event.target.value }))} /></label>
-        <label>{t.validFrom}<input required type="date" value={ncmDraft.validFrom}
-          onChange={event => setNcmDraft(current => ({ ...current, validFrom: event.target.value }))} /></label>
+        <label>{t.validFrom}<DateField required value={ncmDraft.validFrom}
+          onChange={iso => setNcmDraft(current => ({ ...current, validFrom: iso }))} /></label>
         <label>{t.reviewEvidence}<textarea required minLength={8} maxLength={2000} rows={3} value={ncmDraft.evidence}
           onChange={event => setNcmDraft(current => ({ ...current, evidence: event.target.value }))}
           placeholder={t.evidencePlaceholder} /></label>

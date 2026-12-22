@@ -20,7 +20,7 @@ test("a new SC in /pcm gets the plan date when the number is left, only while th
   // dropped when another SC is opened meanwhile.
   assert.match(page, /if \(!item\.commercialPlanReceivedDate\) void suggestPlanDate\(item\.scNumber, item\.id\);/u);
   assert.match(page, /useEffect\(\(\) => \{ editingIdRef\.current = editingId; \}, \[editingId\]\);/u);
-  assert.match(page, /onChange=\{event => \{ setCommercialPlanReceivedDate\(event\.target\.value\); setMrpHint\(""\); \}\}/u);
+  assert.match(page, /onChange=\{iso => \{ setCommercialPlanReceivedDate\(iso\); setMrpHint\(""\); \}\}/u);
 });
 
 test("the SC import asks the MRP load once, shows the date in the preview and sends it only when there is one", async () => {

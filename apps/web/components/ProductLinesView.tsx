@@ -5,6 +5,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { apiFetch, readApiJson } from "../lib/api";
 import { formatNumber } from "../lib/format-number";
 import { statusLabel } from "../lib/i18n/labels";
+import DateField from "./DateField";
+import { formatDate } from "../lib/date-format";
 import ExportColumnsDialog from "./ExportColumnsDialog";
 import { getMessages, useI18n } from "./I18nProvider";
 import { useProductLineExport } from "./useProductLineExport";
@@ -26,7 +28,7 @@ const pageSize = 50;
 
 function show(value: Value | string[]): string {
   if (Array.isArray(value)) return value.length ? value.join(", ") : "—";
-  return value == null || value === "" ? "—" : String(value);
+  return value == null || value === "" ? "—" : formatDate(String(value));
 }
 
 /** Every PO product line with the shipment data of its IP: the system view of the Pré Embarque sheet. */
@@ -90,8 +92,8 @@ export default function ProductLinesView({ initialQuery }: { initialQuery: strin
           <option value="with">{t.withIp}</option>
           <option value="without">{t.withoutIp}</option>
         </select></label>
-        <label>{t.etaFrom}<input type="date" value={draft.etaFrom} onChange={event => setDraft({ ...draft, etaFrom: event.target.value })} /></label>
-        <label>{t.etaTo}<input type="date" value={draft.etaTo} onChange={event => setDraft({ ...draft, etaTo: event.target.value })} /></label>
+        <label>{t.etaFrom}<DateField value={draft.etaFrom} onChange={iso => setDraft({ ...draft, etaFrom: iso })} /></label>
+        <label>{t.etaTo}<DateField value={draft.etaTo} onChange={iso => setDraft({ ...draft, etaTo: iso })} /></label>
         <label>{t.situation}<select value={draft.situation} onChange={event => setDraft({ ...draft, situation: event.target.value as ProductLineFilters["situation"] })}>
           <option value="open">{t.open}</option>
           <option value="all">{t.all}</option>

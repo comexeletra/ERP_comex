@@ -4,6 +4,7 @@ import { useState } from "react";
 import { calendarWeeks, formatDateRangeDay, isIsoDate, pickCalendarDay } from "../lib/date-range";
 import { Icon } from "./E2eFlowParts";
 import { useI18n } from "./I18nProvider";
+import DateField from "./DateField";
 
 const monthOf = (value: string) => ({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) - 1 });
 
@@ -37,10 +38,10 @@ export default function DateRangeFixed({ value, today, onChange, calendarOpen = 
 
   return <div className="date-range-editor">
     <div className="date-range-bounds">
-      <label>{t.from}<input type="date" value={value.from} max={value.to || undefined}
-        onChange={event => typed({ ...value, from: event.target.value }, event.target.value)} /></label>
-      <label>{t.to}<input type="date" value={value.to} min={value.from || undefined}
-        onChange={event => typed({ ...value, to: event.target.value }, event.target.value)} /></label>
+      <label>{t.from}<DateField value={value.from} max={value.to || undefined}
+        onChange={iso => typed({ ...value, from: iso }, iso)} /></label>
+      <label>{t.to}<DateField value={value.to} min={value.from || undefined}
+        onChange={iso => typed({ ...value, to: iso }, iso)} /></label>
     </div>
     {onToggleCalendar && <button type="button" className="date-range-collapse" aria-expanded={calendarOpen} onClick={onToggleCalendar}>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4"

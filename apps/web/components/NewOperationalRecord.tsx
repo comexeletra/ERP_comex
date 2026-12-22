@@ -37,6 +37,7 @@ import { invoiceAuditProductFills, invoiceAuditSavePayload, invoiceBeforeAfterRo
   invoiceProductFillCount, invoiceProductFillSelection, invoiceSaveIpNumber } from "../lib/china-invoice-mapping";
 import { invoiceProcessPort } from "../lib/invoice-ports";
 import InvoicePlatformAudit, { type InvoicePlatformAuditedFile } from "./InvoicePlatformAudit";
+import DateField from "./DateField";
 
 const poRoles = new Set(["Master", "Administrador", "Importação", "Compras"]);
 const ipRoles = new Set(["Master", "Administrador", "Importação"]);
@@ -987,7 +988,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
             <label>{m.poPanel.supplier}<SearchableSelect ariaLabel={m.poPanel.supplier} required disabled={Boolean(purchaseRequestId)} value={supplier}
               onChange={value => { setPoPreflight(null); setSupplier(value); }} options={suppliers.map(item => ({ value: item.code, label: `${item.code} · ${item.name}` }))} />
               {purchaseRequestId ? <small className="po-field-hint">{m.poPanel.fromSc}</small> : null}</label>
-            <label>{m.poPanel.poDate}<input type="date" value={orderDate} onChange={event => setOrderDate(event.target.value)} />
+            <label>{m.poPanel.poDate}<DateField value={orderDate} onChange={iso => setOrderDate(iso)} />
               <small className="po-field-hint">{t.poDateHint}</small></label>
           </div>
           <label>{fieldLabel(m, { key: "demandType" })}<OperationalOptionSelect entity="demand_type" value={demandType} values={options}
@@ -1051,11 +1052,11 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
                     <label>{m.poPanel.supplier}<input readOnly aria-readonly="true" value={totvsHeader?.supplierCode ?? ""} /></label>
                     <label>{m.fields.requester}<OperationalOptionSelect required entity="requester" value={newScRequester} values={options}
                       onChange={setNewScRequester} /></label>
-                    <label>{m.fields.scDate}<input type="date" value={newScDate} onChange={event => setNewScDate(event.target.value)} /></label>
-                    <label>{t.approvalDate}<input type="date" value={newScApprovalDate}
-                      onChange={event => setNewScApprovalDate(event.target.value)} /></label>
-                    <label>{t.commercialPlan}<input type="date" value={newScCommercialPlanReceivedDate}
-                      onChange={event => setNewScCommercialPlanReceivedDate(event.target.value)} /></label>
+                    <label>{m.fields.scDate}<DateField value={newScDate} onChange={iso => setNewScDate(iso)} /></label>
+                    <label>{t.approvalDate}<DateField value={newScApprovalDate}
+                      onChange={iso => setNewScApprovalDate(iso)} /></label>
+                    <label>{t.commercialPlan}<DateField value={newScCommercialPlanReceivedDate}
+                      onChange={iso => setNewScCommercialPlanReceivedDate(iso)} /></label>
                   </div>
                 </div>}
                 {mrpHint && <p className="muted" role="status">{mrpHint}</p>}
@@ -1219,7 +1220,7 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
             {/* The header of the invoice comes from the file: the IP never saves a value the downloaded file does not have. */}
             <div className="operational-fields invoice-header-fields">
               <label>{t.invoiceNumber}<input readOnly value={invoiceDraft.invoiceNumber} /></label>
-              <label>{t.invoiceDate}<input readOnly type="date"
+              <label>{t.invoiceDate}<DateField readOnly
                 value={/^\d{4}-\d{2}-\d{2}$/u.test(invoiceDraft.invoiceDate) ? invoiceDraft.invoiceDate : ""} /></label>
               <label>{t.invoiceTotal}<input readOnly value={auditedInvoice?.totals.amount ?? invoiceDraft.totalAmount} /></label>
             </div>

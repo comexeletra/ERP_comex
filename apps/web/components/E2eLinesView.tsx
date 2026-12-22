@@ -260,7 +260,7 @@ export default function E2eLinesView({ initialQuery }: { initialQuery: string })
   function toggleLate() { setLate(!late); syncUrl(applied, { ...stage, late: !late }, 1); }
   function goToPage(next: number) { setPaging({ key: stageKey, page: next }); syncUrl(applied, stage, next); }
 
-  const date = (value: string | null | undefined) => formatE2eDate(value, locale);
+  const date = (value: string | null | undefined) => formatE2eDate(value);
   const days = (value: number | null | undefined) => value === null || value === undefined ? "—" : String(value);
   const delay = (value: number | null | undefined) => value === null || value === undefined ? <span>—</span>
     : <span className={`e2e-deviation${value > 0 ? " is-late" : " is-ok"}`}>{value > 0 ? `+${value}` : value}</span>;

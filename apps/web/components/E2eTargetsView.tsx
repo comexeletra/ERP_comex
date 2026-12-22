@@ -7,6 +7,7 @@ import E2eTabs from "./E2eTabs";
 import { getMessages, useI18n } from "./I18nProvider";
 import PageHeader from "./PageHeader";
 import ReportTabs from "./ReportTabs";
+import DateField from "./DateField";
 
 const fieldKeys = ["t0Days", "t1Days", "t2Days", "t3MtsDays", "t3NotMtsDays", "t4SeaDays", "t4AirDays", "t5Days"] as const;
 type FieldKey = typeof fieldKeys[number];
@@ -21,7 +22,7 @@ const draftFrom = (base: TargetSet | undefined, editing: boolean): Draft => ({
 
 /** Target days of each End to End stage, kept by the administrator per necessity date. */
 export default function E2eTargetsView() {
-  const { m, locale } = useI18n();
+  const { m } = useI18n();
   const t = m.e2eTargets;
   const [sets, setSets] = useState<TargetSet[]>();
   const [canManage, setCanManage] = useState(false);
@@ -79,7 +80,7 @@ export default function E2eTargetsView() {
       {sets && <div className="table-scroll"><table>
         <thead><tr><th>{t.validFrom}</th>{fieldKeys.map(key => <th key={key}>{t.fields[key]}</th>)}<th /></tr></thead>
         <tbody>{sets.map(set => <tr key={set.id}>
-          <td>{formatE2eDate(set.validFrom, locale)}{set.id === inForce && <> <span className="badge badge-success">{t.inForce}</span></>}</td>
+          <td>{formatE2eDate(set.validFrom)}{set.id === inForce && <> <span className="badge badge-success">{t.inForce}</span></>}</td>
           {fieldKeys.map(key => <td key={key}>{t.days(set[key])}</td>)}
           <td>{canManage && <button className="button secondary" type="button" onClick={() => setDraft(draftFrom(set, true))}>{t.edit}</button>}</td>
         </tr>)}</tbody>
@@ -88,8 +89,8 @@ export default function E2eTargetsView() {
     </section>
     {draft && <section className="card">
       <form className="e2e-targets-form" onSubmit={save}>
-        <label>{t.validFrom}<input type="date" required value={draft.validFrom}
-          onChange={event => setDraft({ ...draft, validFrom: event.target.value })} /></label>
+        <label>{t.validFrom}<DateField required value={draft.validFrom}
+          onChange={iso => setDraft({ ...draft, validFrom: iso })} /></label>
         {fieldKeys.map(key => <label key={key}>{t.fields[key]}<input type="number" required min={0} max={365} step={1}
           value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })} /></label>)}
         <label className="e2e-targets-reason">{t.reason}<textarea required minLength={3} maxLength={1000} value={draft.reason}

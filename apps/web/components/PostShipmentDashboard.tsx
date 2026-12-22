@@ -77,7 +77,7 @@ function DaysBadge({ days, onTarget, tip }: { days: number | null; onTarget: boo
 function LineRow({ line }: { line: PostShipmentLine }) {
   const { m, locale } = useI18n();
   const p = m.reports.postDashboard;
-  const date = (value: string | null) => formatE2eDate(value, locale);
+  const date = (value: string | null) => formatE2eDate(value);
   const ltDocTip = line.ltDocTarget === null ? p.ltDocNoTarget
     : line.ltDocOnTarget ? p.ltDocOnTarget(String(line.ltDocTarget)) : p.ltDocLate(String(line.ltDocTarget));
   const target = String(postShipmentLeadTimeTarget);
