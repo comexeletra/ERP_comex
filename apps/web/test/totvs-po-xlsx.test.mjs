@@ -16,7 +16,7 @@ test("derives unit prices from Valor Total and returns the PO header and totals"
 
   assert.deepEqual(result.header, {
     number: "030201", importerCnpj: "12345678000190", supplierCode: "EX000135",
-    supplierName: "FORNECEDOR SINTÉTICO", scNumber: "020028",
+    supplierName: "FORNECEDOR SINTÉTICO", scNumber: "020028", issueDate: "",
   });
   assert.deepEqual(result.rows.map(row => [row.externalLineReference, row.productCode, row.unitPrice]), [
     ["0001", "0000000123", "5.06172839"],
@@ -57,7 +57,7 @@ test("reads the Protheus Browse export: title row, no CNPJ, Unidade, Vlr.Total, 
   const result = await parsePo(await makeTotvsPoBrowseFile());
   assert.deepEqual(result.header, {
     number: "022822", importerCnpj: "", supplierCode: "EX000219",
-    supplierName: "NANJING HEXING GRID TECHNOLOGIES CO., LTD", scNumber: "014213",
+    supplierName: "NANJING HEXING GRID TECHNOLOGIES CO., LTD", scNumber: "014213", issueDate: "2026-02-10",
   });
   assert.deepEqual(result.rows.map(row => [row.externalLineReference, row.productCode, row.orderedQuantity, row.unit,
     row.unitPrice, row.spreadsheetLineTotal, row.costCenter, row.totalWithinTolerance]), [
@@ -100,4 +100,30 @@ test("an imported item takes the NCM of the catalog product, and leaves it empty
     { ncm: "", costCenter: "1202027", priority: "Normal" });
   assert.deepEqual(totvsItemOperational({ costCenter: "1202027" }, undefined, blank),
     { ncm: "", costCenter: "1202027", priority: "Normal" });
+});
+
+test("the Browse export keeps issueDate empty when the cell is not a date, is blank, or the rows disagree", async () => {
+  const cases = [
+    [[{ item: "0001", issueDate: "não é data" }], 1],
+    [[{ item: "0001", issueDate: null }], 1],
+    [[{ item: "0001", issueDate: new Date(Date.UTC(2026, 1, 10)) },
+      { item: "0002", issueDate: new Date(Date.UTC(2026, 1, 11)) }], 2],
+  ];
+  for (const [rows, count] of cases) {
+    const result = await parsePo(await makeTotvsPoBrowseFile({ rows }));
+    assert.equal(result.header.issueDate, "");
+    assert.equal(result.rows.length, count);
+  }
+});
+
+test("the Browse export without the Data Emissao column still imports", async () => {
+  const result = await parsePo(await makeTotvsPoBrowseFile({
+    columnHeaders: totvsPoBrowseHeaders.filter(header => header !== "Data Emissao") }));
+  assert.equal(result.header.issueDate, "");
+  assert.equal(result.rows.length, 2);
+});
+
+test("reads a text emission date dd/mm/yyyy", async () => {
+  const result = await parsePo(await makeTotvsPoBrowseFile({ rows: [{ item: "0001", issueDate: "10/02/2026" }] }));
+  assert.equal(result.header.issueDate, "2026-02-10");
 });

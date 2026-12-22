@@ -21,6 +21,8 @@ export type TotvsPoHeader = {
   supplierCode: string;
   supplierName: string;
   scNumber: string;
+  // Emissão da PO no Protheus (YYYY-MM-DD); vazia quando a planilha não a traz, não é data ou as linhas divergem.
+  issueDate: string;
 };
 
 export type TotvsPoParseResult = {
@@ -43,7 +45,7 @@ type HeaderKey = (typeof requiredHeaders)[number];
  * of each key in that layout (null: the layout does not have it). The Browse export ("Listagem do Browse", a title
  * row above the headers) has no importer CNPJ: the person chooses the importer on screen.
  */
-type Layout = { headers: Record<HeaderKey, string | null>; labels: Record<HeaderKey, string> };
+type Layout = { headers: Record<HeaderKey, string | null>; labels: Record<HeaderKey, string>; issueDate: string | null };
 const standardLayout: Layout = {
   headers: { item: "item", produto: "produto", descricao: "descricao", um: "um", quantidade: "quantidade",
     "valor total": "valor total", cc: "cc", "pc ae": "pc ae", "cnpj cpf": "cnpj cpf", codigo: "codigo",
@@ -51,6 +53,7 @@ const standardLayout: Layout = {
   labels: { item: "Item", produto: "Produto", descricao: "Descrição", um: "UM", quantidade: "Quantidade",
     "valor total": "Valor Total", cc: "CC", "pc ae": "PC / AE", "cnpj cpf": "CNPJ/CPF",
     codigo: "Codigo", "razao social": "Razao Social", "nro sc": "Nro.SC" },
+  issueDate: null,
 };
 const browseLayout: Layout = {
   headers: { item: "item", produto: "produto", descricao: "descricao", um: "unidade", quantidade: "quantidade",
@@ -59,6 +62,7 @@ const browseLayout: Layout = {
   labels: { item: "Item", produto: "Produto", descricao: "Descricao", um: "Unidade", quantidade: "Quantidade",
     "valor total": "Vlr.Total", cc: "Centro Custo", "pc ae": "Numero", "cnpj cpf": "CNPJ/CPF",
     codigo: "Fornecedor", "razao social": "Desc Fornec", "nro sc": "Numero da SC" },
+  issueDate: "data emissao",
 };
 const layouts: readonly Layout[] = [standardLayout, browseLayout];
 
@@ -192,6 +196,35 @@ function singleHeaderValue(worksheet: Worksheet, rows: readonly number[], column
   return value;
 }
 
+// "" quando vazia, null quando não é data, ou YYYY-MM-DD. Cópia de `cellDate` de protheus-sc-xlsx.ts: lib/ não importa valores de lib/.
+function issueDateCell(cell: Cell): string | null {
+  // `cellValue` descarta objetos que não são fórmula nem texto formatado, como a data da célula.
+  const value = cell.value instanceof Date ? cell.value : cellValue(cell);
+  if (value === null || value === undefined || value === "") return "";
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
+  const text = String(value).trim();
+  if (!text) return "";
+  const brazilian = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/u.exec(text);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/u.exec(text);
+  const [year, month, day] = brazilian ? [Number(brazilian[3]), Number(brazilian[2]), Number(brazilian[1])]
+    : iso ? [Number(iso[1]), Number(iso[2]), Number(iso[3])] : [0, 0, 0];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (!year || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+// A emissão é uma só por PO: com várias datas, alguma inválida ou sem a coluna, devolve "" e a importação segue.
+function singleIssueDate(worksheet: Worksheet, rows: readonly number[], column: number | undefined): string {
+  if (!column) return "";
+  const dates = new Set<string>();
+  for (const rowNumber of rows) {
+    const date = issueDateCell(worksheet.getRow(rowNumber).getCell(column));
+    if (date === null) return "";
+    if (date) dates.add(date);
+  }
+  return dates.size === 1 ? [...dates][0] : "";
+}
+
 function normalizeCnpj(value: string): string {
   const digits = value.replace(/\D/gu, "");
   return digits.length > 0 && digits.length <= 14 ? digits.padStart(14, "0") : digits;
@@ -251,6 +284,7 @@ export async function parseTotvsPoXlsx(file: File, m: Messages): Promise<TotvsPo
     supplierCode: singleHeaderValue(worksheet, dataRows, column("codigo"), "Codigo", m),
     supplierName: singleHeaderValue(worksheet, dataRows, column("razao social"), "Razao Social", m),
     scNumber: singleHeaderValue(worksheet, dataRows, column("nro sc"), "Nro.SC", m, false),
+    issueDate: singleIssueDate(worksheet, dataRows, layout.issueDate ? header.columns.get(layout.issueDate) : undefined),
   };
   if (hasCnpj && !/^\d{14}$/u.test(headerValues.importerCnpj)) {
     throw new Error(t.cnpjDigits);

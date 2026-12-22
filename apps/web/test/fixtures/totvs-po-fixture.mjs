@@ -61,7 +61,7 @@ export async function makeTotvsPoBrowseFile({ rows = browseRows, columnHeaders =
     const values = {
       Filial: "010101-ELETRA ENERGY SOLUTIONS - MATRIZ",
       Numero: entry.poNumber ?? "022822",
-      "Data Emissao": new Date(Date.UTC(2026, 1, 10)),
+      "Data Emissao": entry.issueDate === undefined ? new Date(Date.UTC(2026, 1, 10)) : entry.issueDate,
       Fornecedor: entry.supplierCode ?? "EX000219",
       Tipo: 1,
       Item: entry.item ?? "0001",
