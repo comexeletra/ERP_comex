@@ -2017,10 +2017,10 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
            (id,importer,external_number,normalized_number,identity_status,source_kind,version,
             supplier_text,order_date,notes,purchase_request_id,demand_type,analyst,si_number)
            VALUES ($1,$2,$3::text,upper($3::text),'MANUAL_UNVERIFIED','MANUAL_TOTVS_REFERENCE',1,$4,
-             COALESCE($7::date, (now() AT TIME ZONE 'America/Sao_Paulo')::date),$5,$6,$8,$9,$10)
+             COALESCE($10::date, (now() AT TIME ZONE 'America/Sao_Paulo')::date),$5,$6,$7,$8,$9)
            RETURNING id, importer, external_number AS number, order_date::text AS "orderDate", version::text`,
           [id, body.importer, body.number, body.supplierText, body.notes, body.purchaseRequestId ?? null,
-            body.orderDate ?? null, body.demandType || null, body.analyst || null, body.siNumber || null]);
+            body.demandType || null, body.analyst || null, body.siNumber || null, body.orderDate ?? null]);
         await saveReceipt(client, auth.actor.userId, key, claim.hash, "PO", id);
         await record(client, "PURCHASE_ORDER", id, "PURCHASE_ORDER", id, "CREATE", null,
           { ...body, orderDate: result.rows[0].orderDate }, auth.actor, body.reason);
@@ -2281,14 +2281,14 @@ export async function registerOperationalRoutes(app: FastifyInstance, pool: Pool
             demand_type = CASE WHEN $7::boolean THEN $8::text ELSE demand_type END,
             analyst = CASE WHEN $9::boolean THEN $10::text ELSE analyst END,
             si_number = CASE WHEN $11::boolean THEN $12::text ELSE si_number END,
-            importer = $13, order_date = COALESCE($14::date, order_date), version = version + 1, updated_at = now()
+            order_date = COALESCE($13::date, order_date), importer = $14, version = version + 1, updated_at = now()
            WHERE id = $1 RETURNING id, version::text`,
           [id.data, parsed.data.supplierText, parsed.data.notes, parsed.data.number,
             parsed.data.purchaseRequestId !== undefined, parsed.data.purchaseRequestId ?? null,
             parsed.data.demandType !== undefined, parsed.data.demandType || null,
             parsed.data.analyst !== undefined, parsed.data.analyst || null,
-            parsed.data.siNumber !== undefined, parsed.data.siNumber || null, destinationImporter,
-            parsed.data.orderDate ?? null]);
+            parsed.data.siNumber !== undefined, parsed.data.siNumber || null, parsed.data.orderDate ?? null,
+            destinationImporter]);
         await record(client, "PURCHASE_ORDER", id.data, "PURCHASE_ORDER", id.data, "UPDATE",
           before, { ...parsed.data, orderDate: parsed.data.orderDate ?? before.order_date ?? null }, auth.actor, parsed.data.reason);
         const scFields = purchaseRequestOperationalFields(purchaseRequest);

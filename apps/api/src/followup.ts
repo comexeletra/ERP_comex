@@ -365,13 +365,13 @@ export async function registerFollowupRoutes(app: FastifyInstance, pool: Pool) {
             demand_type=CASE WHEN $7::boolean THEN $8::text ELSE demand_type END,
             analyst=CASE WHEN $9::boolean THEN $10::text ELSE analyst END,
             si_number=CASE WHEN $11::boolean THEN $12::text ELSE si_number END,
-            importer=$13,order_date=COALESCE($14::date,order_date),
+            order_date=COALESCE($13::date,order_date),importer=$14,
             version=version+1,updated_at=now() WHERE id=$1 RETURNING version::text`,
           [poId.data, header.number, header.supplierText, header.notes,
             header.purchaseRequestId !== undefined, header.purchaseRequestId ?? null,
             header.demandType !== undefined, header.demandType || null,
             header.analyst !== undefined, header.analyst || null,
-            header.siNumber !== undefined, header.siNumber || null, destinationImporter, header.orderDate ?? null]);
+            header.siNumber !== undefined, header.siNumber || null, header.orderDate ?? null, destinationImporter]);
         await record(client, "PURCHASE_ORDER", poId.data, "PURCHASE_ORDER", poId.data, "UPDATE",
           po, { ...header, orderDate: header.orderDate ?? po.order_date ?? null }, auth.actor, header.reason);
         const keys = Object.keys(fieldsToSave);

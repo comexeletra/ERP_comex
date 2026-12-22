@@ -41,7 +41,7 @@ async function createApp(t) {
       if (sql.includes("SELECT id FROM procurement.purchase_order_item")) return { rows: [{ id: itemId }], rowCount: 1 };
       if (sql.includes("INSERT INTO procurement.purchase_order\n") || /INSERT INTO procurement\.purchase_order\s*\(/u.test(sql)) {
         return { rows: [{ id: poId, importer: "ELETRA MATRIZ", number: "030201", version: "1",
-          orderDate: params[6] ?? "2026-12-22" }], rowCount: 1 };
+          orderDate: params.find(value => /^\d{4}-\d{2}-\d{2}$/u.test(String(value))) ?? "2026-12-22" }], rowCount: 1 };
       }
       if (sql.includes("UPDATE procurement.purchase_order_item")) return { rows: [], rowCount: 1 };
       if (sql.includes("UPDATE procurement.purchase_order")) return { rows: [{ id: poId, version: "8" }], rowCount: 1 };
@@ -89,9 +89,9 @@ test("assertOrderDateNotFuture refuses only dates after today in São Paulo", ()
   assert.throws(() => assertOrderDateNotFuture("2026-12-22", new Date("2026-12-22T02:30:00Z")));
 });
 
-for (const [name, url, payloadOf] of [
-  ["POST /purchase-orders/complete", "/api/v1/purchase-orders/complete", orderDate => completePayload(orderDate)],
-  ["POST /purchase-orders", "/api/v1/purchase-orders", orderDate => header({ orderDate })],
+for (const [name, url, payloadOf, orderDateIndex] of [
+  ["POST /purchase-orders/complete", "/api/v1/purchase-orders/complete", orderDate => completePayload(orderDate), 6],
+  ["POST /purchase-orders", "/api/v1/purchase-orders", orderDate => header({ orderDate }), 9],
 ]) {
   test(`${name} stores the informed order date, defaults to today when empty and refuses a future date`, async t => {
     const informed = await createApp(t);
@@ -99,14 +99,14 @@ for (const [name, url, payloadOf] of [
       headers: { "content-type": "application/json", "idempotency-key": `informed-${url}` } });
     assert.equal(created.statusCode, 201, created.body);
     const [insert] = poInserts(informed.queries);
-    assert.equal(insert.params[6], emission);
+    assert.equal(insert.params[orderDateIndex], emission);
     assert.match(insert.sql, /COALESCE\(\$\d+::date, \(now\(\) AT TIME ZONE 'America\/Sao_Paulo'\)::date\)/u);
 
     const empty = await createApp(t);
     const defaulted = await empty.app.inject({ method: "POST", url, payload: payloadOf(null),
       headers: { "content-type": "application/json", "idempotency-key": `empty-${url}` } });
     assert.equal(defaulted.statusCode, 201, defaulted.body);
-    assert.equal(poInserts(empty.queries)[0].params[6], null);
+    assert.equal(poInserts(empty.queries)[0].params[orderDateIndex], null);
 
     const refused = await createApp(t);
     const response = await refused.app.inject({ method: "POST", url, payload: payloadOf(future),
@@ -130,14 +130,14 @@ for (const [name, url, payloadOf] of [
     assert.equal(saved.statusCode, 200, saved.body);
     const [update] = poUpdates(informed.queries);
     assert.match(update.sql, /order_date\s*=\s*COALESCE\(\$\d+::date,\s*(po\.)?order_date\)/u);
-    assert.equal(update.params.at(-1), emission);
+    assert.equal(update.params.at(-2), emission);
     assert.equal(JSON.parse(auditUpdate(informed.queries).params[7]).orderDate, emission);
     assert.equal(JSON.parse(auditUpdate(informed.queries).params[6]).order_date, savedDate);
 
     const empty = await createApp(t);
     const kept = await empty.app.inject(edit(payloadOf(null)));
     assert.equal(kept.statusCode, 200, kept.body);
-    assert.equal(poUpdates(empty.queries)[0].params.at(-1), null);
+    assert.equal(poUpdates(empty.queries)[0].params.at(-2), null);
     assert.equal(JSON.parse(auditUpdate(empty.queries).params[7]).orderDate, savedDate);
 
     const refused = await createApp(t);
