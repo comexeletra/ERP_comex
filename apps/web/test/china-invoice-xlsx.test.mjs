@@ -371,3 +371,91 @@ test("reads the real IPH037A INV and PKL sheets", { skip: !existsSync(realIph037
   const checks = conference.invoiceLineChecks(result.lines);
   assert.deepEqual([checks.lines, checks.totalFailures, checks.weightFailures], [62, [], []]);
 });
+
+// Previous invoice model (NH-003/NH-004, 2026-03): four headers have other names and the PO cell carries the year.
+const previousModelHeaders = sheet => {
+  // The fixture writes the header row from column B: quantity I, unit J, net weight L, gross weight M.
+  sheet.getCell("I15").value = "QTY (PCS/KGS)";
+  sheet.getCell("J15").value = "QTD Unit";
+  sheet.getCell("L15").value = "NET Weight (KG TOTAL)";
+  sheet.getCell("M15").value = "Gross Weight (KG total)";
+};
+const previousModelPackingList = sheet => {
+  sheet.getCell("I12").value = "Net Weight TOTAL (KG)";
+  sheet.getCell("J12").value = "Gross Weight TOTAL (KG)";
+};
+
+test("reads the previous invoice model headers (INV and PKL) like the current ones", async () => {
+  const current = await parseInvoice(await fixtureWorkbook({ packingList: true }));
+  const previous = await parseInvoice(await fixtureWorkbook({ packingList: previousModelPackingList, mutate: previousModelHeaders }));
+  assert.equal(previous.lines.length, 2);
+  assert.deepEqual(previous.lines, current.lines);
+  assert.deepEqual(previous.declaredTotals, current.declaredTotals);
+  assert.equal(previous.packingList.status, "READ");
+  assert.deepEqual(previous.packingList, current.packingList);
+});
+
+test("reads a invoice with some previous-model headers and some current ones", async () => {
+  const mixed = await parseInvoice(await fixtureWorkbook({ mutate: sheet => {
+    sheet.getCell("J15").value = "QTD Unit";
+    sheet.getCell("M15").value = "Gross Weight (KG total)";
+  } }));
+  assert.deepEqual(mixed.lines, (await parseInvoice(await fixtureWorkbook())).lines);
+});
+
+test("a column that is really absent is still refused and named", async () => {
+  await assert.rejects(parseInvoice(await fixtureWorkbook({ mutate: sheet => {
+    previousModelHeaders(sheet);
+    sheet.getCell("L15").value = "Weight";
+  } })), /net weight kg/iu);
+});
+
+test("reads the year after the PO number and the quantity written without the equal sign", () => {
+  assert.deepEqual(parseInvoicePoAssignments("PO 022822-2026 ", "177", ptBR),
+    [{ poNumber: "022822", quantity: "177", explicitQuantity: false }]);
+  assert.deepEqual(parseInvoicePoAssignments("PO 022822-2026 = 20 UNIT", "20", ptBR),
+    [{ poNumber: "022822", quantity: "20", explicitQuantity: true }]);
+  assert.deepEqual(parseInvoicePoAssignments("PO 022659-2026 21 UNID\nPO 022822-2026 250 UNID", "271", ptBR), [
+    { poNumber: "022659", quantity: "21", explicitQuantity: true },
+    { poNumber: "022822", quantity: "250", explicitQuantity: true },
+  ]);
+  assert.deepEqual(parseInvoicePoAssignments("PO 030321 = 4 UNIDS\nPO 032025 = 8 UN", "12", ptBR).map(item => item.quantity), ["4", "8"]);
+  // Only a four-digit year (20aa) is ignored; anything else after the number is still unreadable.
+  assert.throws(() => parseInvoicePoAssignments("PO 022822-12", "10", ptBR), /interpretar a PO/);
+  assert.throws(() => parseInvoicePoAssignments("PO 022822-20267", "10", ptBR), /interpretar a PO/);
+  assert.throws(() => parseInvoicePoAssignments("PO 022659-2026 21 UNID\nPO 022822-2026", "271", ptBR), /quantidade para cada PO/);
+  assert.throws(() => parseInvoicePoAssignments("PO 022659-2026 21 UNID\nPO 022822-2026 200 UNID", "271", ptBR), /soma das quantidades/);
+});
+
+// The real NH-003 and NH-004 invoices (2026-03, previous model) stay out of Git (*.xlsx); the tests run where the files exist.
+const realNh003 = new URL("../../../NH-003.2026  - Invoice + PL - Gabi 02.03.26.xlsx", import.meta.url);
+const realNh004 = new URL("../../../NH-004.2026  - Invoice + PL - GABI 23.03.26.xlsx", import.meta.url);
+const poParts = line => line.poAssignments.map(part => `${part.poNumber}=${part.quantity}`);
+
+test("reads the real NH-003 invoice (previous model)", { skip: !existsSync(realNh003) }, async () => {
+  const result = await parseInvoice(new File([await readFile(realNh003)], "NH-003.xlsx"));
+  assert.equal(result.ipNumber, "NH-003/2026");
+  assert.deepEqual(result.lines.map(line => [line.productCode, line.quantity, poParts(line)]), [
+    ["5134001820", "177", ["022822=177"]], ["5134001820", "71", ["021067=71"]], ["5901017704", "200", ["021881=200"]],
+  ]);
+  assert.deepEqual(result.issues, []);
+  assert.equal(result.declaredTotals.quantity, "448");
+  assert.equal(result.declaredTotals.amount, "77798.16");
+  assert.equal(result.packingList.status, "READ");
+  assert.equal(result.packingList.lines.length, 3);
+  assert.deepEqual(result.packingList.totals, { quantity: "448", netWeightKg: "154.4", grossWeightKg: "192.4" });
+});
+
+test("reads the real NH-004 invoice (previous model) with the line split between two POs", { skip: !existsSync(realNh004) }, async () => {
+  const result = await parseInvoice(new File([await readFile(realNh004)], "NH-004.xlsx"));
+  assert.equal(result.ipNumber, "NH-004/2026");
+  assert.equal(result.lines.length, 6);
+  assert.deepEqual(poParts(result.lines[3]), ["022659=21", "022822=250"]);
+  assert.equal(result.lines[3].productCode, "5901017704");
+  assert.equal(result.lines[3].quantity, "271");
+  assert.equal(result.declaredTotals.quantity, "828");
+  assert.equal(result.declaredTotals.amount, "1826953.69");
+  assert.equal(result.packingList.status, "READ");
+  assert.deepEqual(result.issues, []);
+});
+

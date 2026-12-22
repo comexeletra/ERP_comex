@@ -1,11 +1,11 @@
-// The PO cell of a China invoice line cites one PO ("PO030201") or splits the line among
-// POs with a quantity each ("PO 030321 = 412 unit\nPO 032025 = 8 unit"). The web reads the
+// The PO cell of a China invoice line cites one PO ("PO030201"; the previous model adds the year, "PO 022822-2026") or splits
+// the line among POs with a quantity each ("PO 030321 = 412 unit\nPO 032025 = 8 unit", or "PO 022659-2026 21 UNID"). The web reads the
 // same cell when the file is loaded: parseInvoicePoAssignments in apps/web/lib/china-invoice-xlsx.ts,
 // kept equal by test/invoice-po-cell.test.mjs.
 
 export type InvoicePoCellPart = { poNumber: string; quantity: string | null };
 
-const partPattern = /\bPO\s*([0-9]{3,})(?:\s*=\s*([0-9][0-9,.]*)\s*(?:units?|pcs?)\b)?/giu;
+const partPattern = /\bPO\s*([0-9]{3,})(?:-20[0-9]{2})?(?:(?:\s*=\s*|\s+)([0-9][0-9,.]*)\s*(?:units?|pcs?|unids?|un)\b)?/giu;
 /** `1,000` and `12,500.5` group thousands with commas. */
 const commaThousands = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u;
 

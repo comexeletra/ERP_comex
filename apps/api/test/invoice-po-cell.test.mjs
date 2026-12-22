@@ -14,6 +14,10 @@ const examples = [
   ["PO030201=12,500.5 pcs", "12500.5"],
   ["PO030201=1.234,5 pcs", "1234.5"],
   ["PO030201=1,5 pcs", "1.5"],
+  ["PO 022822-2026 ", "177"],
+  ["PO 022822-2026 = 20 UNIT", "20"],
+  ["PO 022659-2026 21 UNID\nPO 022822-2026 250 UNID", "271"],
+  ["PO 030321 = 4 UNIDS\nPO 032025 = 8 UN", "12"],
 ];
 
 test("reads the PO parts and comma thousands of an invoice PO cell", () => {
@@ -30,4 +34,10 @@ test("the API reads each PO cell as the web does", () => {
       .map(part => ({ poNumber: part.poNumber, quantity: part.explicitQuantity ? part.quantity : null }));
     assert.deepEqual(parseInvoicePoCell(cell), web, cell);
   }
+});
+
+test("the API reads the year after the PO number and the quantity without the equal sign", () => {
+  assert.deepEqual(parseInvoicePoCell("PO 022659-2026 21 UNID\nPO 022822-2026 250 UNID"),
+    [{ poNumber: "022659", quantity: "21" }, { poNumber: "022822", quantity: "250" }]);
+  assert.deepEqual(parseInvoicePoCell("PO 022822-2026 "), [{ poNumber: "022822", quantity: null }]);
 });

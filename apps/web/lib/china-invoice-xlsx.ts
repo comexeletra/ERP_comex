@@ -103,6 +103,20 @@ function normalizeHeader(value: string): string {
     .toLocaleLowerCase("en").replace(/[^a-z0-9]+/gu, " ").trim().replace(/\s+/gu, " ");
 }
 
+/**
+ * The previous invoice model (NH-003/NH-004, 2026-03) names four columns differently, and its PKL writes the weights as
+ * TOTAL (KG). Each of those names reads as the name the current model uses; the current names are unchanged.
+ */
+const invoiceHeaderAliases: Readonly<Record<string, string>> = {
+  "qty pcs kgs": "qty pcs kgs mts", "qtd unit": "qty unit",
+  "net weight kg total": "net weight kg", "net weight total kg": "net weight kg",
+  "gross weight kg total": "gross weight kg", "gross weight total kg": "gross weight kg",
+};
+function invoiceHeader(value: string): string {
+  const name = normalizeHeader(value);
+  return invoiceHeaderAliases[name] ?? name;
+}
+
 /** Same rule as apps/api/src/invoice-po-cell.ts: `1,000` and `12,500.5` group thousands with commas. */
 const commaThousands = /^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u;
 
@@ -167,7 +181,7 @@ export function parseInvoicePoAssignments(value: string, lineQuantity: string, m
   const quantity = decimalValue(lineQuantity);
   if (quantity === null || quantity <= 0) throw new Error(t.invalidLineQuantity);
 
-  const pattern = /\bPO\s*([0-9]{3,})(?:\s*=\s*([0-9][0-9,.]*)\s*(?:units?|pcs?)\b)?/giu;
+  const pattern = /\bPO\s*([0-9]{3,})(?:-20[0-9]{2})?(?:(?:\s*=\s*|\s+)([0-9][0-9,.]*)\s*(?:units?|pcs?|unids?|un)\b)?/giu;
   const matches = [...value.matchAll(pattern)];
   const residue = value.replace(pattern, "").replace(/[\s,;]+/gu, "");
   if (!matches.length || residue) throw new Error(t.poUnreadable);
@@ -192,7 +206,7 @@ function headerColumns(sheet: Worksheet): { row: number; columns: Map<string, nu
   for (let row = 1; row <= Math.min(sheet.rowCount, 30); row += 1) {
     const columns = new Map<string, number>();
     sheet.getRow(row).eachCell({ includeEmpty: false }, (cell, column) => {
-      const name = normalizeHeader(textOf(cell));
+      const name = invoiceHeader(textOf(cell));
       if (name && !columns.has(name)) columns.set(name, column);
     });
     if (["no", "ncm", "material code", "product description", "qty unit", "po"]
@@ -329,7 +343,7 @@ function parsePackingList(workbook: Workbook): InvoicePackingList {
   for (let row = 1; row <= Math.min(sheet.rowCount, 30) && !header; row += 1) {
     const columns = new Map<string, number>();
     sheet.getRow(row).eachCell({ includeEmpty: false }, (cell, column) => {
-      const name = normalizeHeader(textOf(cell));
+      const name = invoiceHeader(textOf(cell));
       const key = name === "no" ? "no" : name.startsWith("qty") ? "quantity"
         : name === "net weight kg" ? "net" : name === "gross weight kg" ? "gross"
           : name === "ncm" ? "ncm" : name === "product description" ? "description" : "";
