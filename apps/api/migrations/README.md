@@ -284,3 +284,9 @@ screen. It is additive and nullable; the API accepts `necessityDate` as an optio
 `catalog.reference_mrp_plan_row` (PO, SC and the date the commercial plan was received, read from the MRP workbook,
 sheet `Status PO's`). It is additive: it changes no SC, PO or catalog entry; the screens only suggest the date when an
 SC or a PO is created. Spec in `docs/superpowers/specs/2026-12-18-mrp-plan-load-design.md`.
+
+`M085_ip_logistics_status_sync.sql` (2026-12-29) makes the informed status of an active IP (`logistics_status`) follow its dates:
+`imports.derive_logistics_status` (delivery → `DELIVERED`, BL and arrival → `CUSTOMS CLEARANCE`, BL only → `WAITING ARRIVAL`, otherwise the manual
+`WAITING PRODUCTION`/`WAITING SHIPMENT`) and the trigger `import_process_logistics_status_sync`, which applies it on every insert and update.
+The same migration corrects the existing active IPs once, with an audit row each (`migration:M085`) and without changing their version.
+Spec in `docs/superpowers/specs/2026-12-29-status-informado-sincronizado-design.md`.
