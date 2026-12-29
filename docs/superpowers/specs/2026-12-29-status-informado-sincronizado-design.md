@@ -6,14 +6,15 @@ O Status informado do IP (`imports.import_process.logistics_status`) passa a aco
 
 ## Regra (decisão do usuário)
 
-| Data preenchida (a mais avançada vale) | Status informado |
+| Datas do IP | Status informado |
 |---|---|
 | Entrega (`delivery_date`) | `DELIVERED` |
-| Chegada (`arrival_date`) | `CUSTOMS CLEARANCE` |
-| BL (`bl_date`) | `WAITING ARRIVAL` |
-| Nenhuma das três | manual: `WAITING PRODUCTION` ou `WAITING SHIPMENT` |
+| BL e chegada (`bl_date`, `arrival_date`) | `CUSTOMS CLEARANCE` |
+| BL, sem chegada | `WAITING ARRIVAL` |
+| Nenhuma das anteriores | manual: `WAITING PRODUCTION` ou `WAITING SHIPMENT` |
 
 - Apagar uma data volta o status para a regra da linha anterior.
+- A regra espelha `shipmentStatus` (o Status calculado): entrega vence tudo; chegada só conta com BL. Chegada sem BL cai em "Nenhuma" (manual), como o calculado, que mostra Aguardando embarque. Isso corrige a frase "a mais avançada vale" da primeira versão (decisão minha, 2026-12-29, para os dois status nunca divergirem).
 - Os valores manuais são três (decisão do usuário, 2026-12-29): `CANCELLED`, `WAITING PRODUCTION` e `WAITING SHIPMENT`. `CANCELLED` não é derivado das datas: IP cancelado mantém o valor e a regra não se aplica (M059 impede `CANCELLED` em IP ativo; M067 exige `NULL` na reativação).
 - O Status calculado (`shipmentStatus` e `shipmentStatusSql`) não muda: ele já deriva das mesmas datas.
 
