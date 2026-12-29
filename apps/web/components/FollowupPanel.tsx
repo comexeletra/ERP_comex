@@ -2,6 +2,7 @@
 
 import { FormEvent, Fragment, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { apiFetch, readApiJson } from "../lib/api";
 import { automaticAuditReason } from "../lib/audit";
 import { E2E_STAGE_CODES, type E2eResult } from "../lib/e2e-analysis";
@@ -10,7 +11,9 @@ import { booleanOptions, displayValue, fieldLabel, statusLabel } from "../lib/i1
 import type { Messages } from "../lib/i18n/pt-BR";
 import { IpCalculatedSummary as IpSummary, IpPostShipmentField, ipPostShipmentFields, newProcessDocumentKinds,
   productLineIpFields, withDateWarnings } from "../lib/ip-post-shipment-fields";
+import { logisticsStatusPayload } from "../lib/ip-logistics-status";
 import { getMessages, useI18n } from "./I18nProvider";
+import IpLogisticsStatusField from "./IpLogisticsStatusField";
 import IpCalculatedSummary from "./IpCalculatedSummary";
 import { loadOperationalOptions, OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import { purchaseOrderItemFields } from "./PurchaseOrderItemFields";
@@ -47,18 +50,24 @@ type Draft = Record<string, string>;
 function draft(row: DataRow, fields: Field[]): Draft {
   return Object.fromEntries(fields.map(field => [field.key, row[field.key] == null ? "" : String(row[field.key])])) as Draft;
 }
+const shipmentDatesOf = (values: Draft) => ({ blDate: values.blDate, arrivalDate: values.arrivalDate, deliveryDate: values.deliveryDate });
 function payload(fields: Field[], values: Draft) {
   return Object.fromEntries(fields.map(field => {
     const value = values[field.key]?.trim() ?? "";
+    // The informed status follows the dates (M085): send what the API will keep.
+    if (field.key === "logisticsStatus") return [field.key, logisticsStatusPayload(value, shipmentDatesOf(values))];
     return [field.key, value === "" ? null : field.type === "number" ? Number(value) :
       field.type === "boolean" ? value === "true" : field.key === "freightCurrency" ? value.toUpperCase() :
         field.type === "money" ? value.replace(",", ".") : value];
   }));
 }
-function FieldEditor({ fields, values, setValues, options }: { fields: Field[]; values: Draft; setValues: (value: Draft) => void; options: OperationalOption[] }) {
+function FieldEditor({ fields, values, setValues, options, onCancelIp }: { fields: Field[]; values: Draft; setValues: (value: Draft) => void; options: OperationalOption[]; onCancelIp: () => void }) {
   const { m } = useI18n();
   return <div className="operational-fields operational-fields-aligned">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
-    {field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={values[field.key] ?? ""}
+    {field.key === "logisticsStatus" ? <IpLogisticsStatusField label={fieldLabel(m, field)} value={values[field.key] ?? ""}
+      dates={shipmentDatesOf(values)} allowCancel onCancel={onCancelIp}
+      onChange={value => setValues({ ...values, [field.key]: value })} /> :
+    field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={values[field.key] ?? ""}
       onChange={value => setValues({ ...values, [field.key]: value })}
       options={booleanOptions(m)} /> :
       field.type === "select" ? <OperationalOptionSelect entity={field.entity ?? ""} value={values[field.key] ?? ""} values={options}
@@ -103,6 +112,7 @@ const documentKindOptions = newProcessDocumentKinds.map(kind => ({ value: kind, 
 
 export default function FollowupPanel({ id }: { id: string }) {
   const { m } = useI18n();
+  const router = useRouter();
   const t = m.followup;
   const value = (raw: unknown) => displayValue(m, raw);
   const [data, setData] = useState<Followup>(); const [roles, setRoles] = useState<string[]>([]);
@@ -282,7 +292,8 @@ export default function FollowupPanel({ id }: { id: string }) {
             {editable ? <form className="stack-form" onSubmit={event => saveProcess(event, p.id, p.version)}>
               <h4>{t.ipData}</h4>
               <FieldEditor fields={processFields} values={processDrafts[p.id] ?? {}}
-                setValues={values => setProcessDrafts(current => ({ ...current, [p.id]: values }))} options={options} />
+                setValues={values => setProcessDrafts(current => ({ ...current, [p.id]: values }))} options={options}
+                onCancelIp={() => router.push(`/processes/${p.id}?cancelar=1`)} />
               <button className="button" disabled={busy}>{t.saveIp}</button>
             </form> : <dl className="followup-grid">{processFields.map(field =>
               <div key={field.key}><dt>{fieldLabel(m, field)}</dt><dd>{field.type === "number" || field.type === "money" ? formatNumber(p[field.key]) : value(p[field.key])}</dd></div>)}</dl>}

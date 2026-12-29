@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { deriveLogisticsStatus, logisticsStatusField } from "../lib/ip-logistics-status.ts";
+import { deriveLogisticsStatus, logisticsStatusField, logisticsStatusPayload } from "../lib/ip-logistics-status.ts";
 
 const bl = "2026-03-30", arrival = "2026-05-20", delivery = "2026-05-27";
 
@@ -53,4 +53,11 @@ test("when the dates are not known, a derived stored status is read-only and a m
   assert.equal(logisticsStatusField("DELIVERED", null, { allowCancel: true }).value, "DELIVERED");
   assert.equal(logisticsStatusField("WAITING SHIPMENT", null, { allowCancel: true }).readOnly, false);
   assert.equal(logisticsStatusField("WAITING PRODUCTION", null, { allowCancel: true }).value, "WAITING PRODUCTION");
+});
+
+test("logisticsStatusPayload sends what the API will keep: the derived status, a manual one, or null", () => {
+  assert.equal(logisticsStatusPayload("WAITING SHIPMENT", { blDate: bl, arrivalDate: arrival }), "CUSTOMS CLEARANCE");
+  assert.equal(logisticsStatusPayload("WAITING PRODUCTION", {}), "WAITING PRODUCTION");
+  assert.equal(logisticsStatusPayload("", {}), null);
+  assert.equal(logisticsStatusPayload("WAITING ARRIVAL", {}), "WAITING SHIPMENT");
 });

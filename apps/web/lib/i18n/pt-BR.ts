@@ -326,6 +326,10 @@ export const ptBR = {
     CANCELLED: "Cancelada",
     DELETED: "Excluída da carteira ativa",
   },
+  ipLogisticsStatus: {
+    derivedHint: "Calculado pelas datas do IP: entrega, BL e chegada.",
+    cancelHint: "Cancelar um IP abre o cancelamento guiado.",
+  },
   ipSummary: {
     ariaLabel: "Situação calculada do IP",
     status: "Status",

@@ -323,6 +323,10 @@ export const zhCN: Messages = {
     CANCELLED: "已取消",
     DELETED: "已从有效列表中删除",
   },
+  ipLogisticsStatus: {
+    derivedHint: "根据 IP 的日期自动计算：交付、提单和到港。",
+    cancelHint: "取消 IP 会打开引导式取消流程。",
+  },
   ipSummary: {
     ariaLabel: "IP 计算状态",
     status: "状态",

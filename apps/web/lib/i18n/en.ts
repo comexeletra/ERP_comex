@@ -323,6 +323,10 @@ export const en: Messages = {
     CANCELLED: "Cancelled",
     DELETED: "Removed from the active portfolio",
   },
+  ipLogisticsStatus: {
+    derivedHint: "Calculated from the IP dates: delivery, BL and arrival.",
+    cancelHint: "Cancelling an IP opens the guided cancellation.",
+  },
   ipSummary: {
     ariaLabel: "Calculated IP situation",
     status: "Status",

@@ -9,7 +9,9 @@ import { booleanOptions, displayValue, fieldLabel, statusLabel } from "../lib/i1
 import type { Messages } from "../lib/i18n/pt-BR";
 import { IpCalculatedSummary as IpSummary, IpPostShipmentField, ipPostShipmentFields, newProcessDocumentKinds,
   withDateWarnings } from "../lib/ip-post-shipment-fields";
+import { logisticsStatusPayload } from "../lib/ip-logistics-status";
 import { getMessages, useI18n } from "./I18nProvider";
+import IpLogisticsStatusField from "./IpLogisticsStatusField";
 import IpCalculatedSummary from "./IpCalculatedSummary";
 import { loadOperationalOptions, OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import { SearchableSelect } from "./SearchableSelect";
@@ -109,15 +111,18 @@ function historyEntityLabel(event: Event, m: Messages) {
   return t.documentEntity(kind ? String(kind) : "", number ? String(number) : "");
 }
 function toDraft(row: Row) { return Object.fromEntries(fields.map(field => [field.key, row[field.key] == null ? "" : String(row[field.key])])) as Record<string, string>; }
+const shipmentDatesOf = (values: Record<string, string>) => ({ blDate: values.blDate, arrivalDate: values.arrivalDate, deliveryDate: values.deliveryDate });
 function makePayload(values: Record<string, string>) {
   return Object.fromEntries(fields.map(field => {
     const value = values[field.key]?.trim() ?? "";
+    // The informed status follows the dates (M085): send what the API will keep.
+    if (field.key === "logisticsStatus") return [field.key, logisticsStatusPayload(value, shipmentDatesOf(values))];
     return [field.key, value === "" ? null : field.type === "number" ? Number(value) :
       field.type === "boolean" ? value === "true" : field.type === "money" ? value.replace(",", ".") : value];
   }));
 }
 
-export default function ProcessPostShipmentPanel({ id }: { id: string }) {
+export default function ProcessPostShipmentPanel({ id, onCancelIp }: { id: string; onCancelIp?: () => void }) {
   const { m } = useI18n();
   const t = m.postShipment;
   const format = (value: Value | undefined) => displayValue(m, value);
@@ -230,7 +235,10 @@ export default function ProcessPostShipmentPanel({ id }: { id: string }) {
           send(`/api/v1/processes/${id}/followup`, "PATCH", { fields: makePayload(draft), reason: automaticAuditReason }, data.process.version),
         result => withDateWarnings(t.updated, result, m))}>
           <div className="operational-fields operational-fields-aligned">{fields.map(field => <label key={field.key}>{fieldLabel(m, field)}
-            {field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={String(draft[field.key] ?? "")}
+            {field.key === "logisticsStatus" ? <IpLogisticsStatusField label={fieldLabel(m, field)} value={draft[field.key] ?? ""}
+              dates={shipmentDatesOf(draft)} allowCancel={Boolean(onCancelIp)} onCancel={onCancelIp}
+              onChange={value => setDraft({ ...draft, [field.key]: value })} /> :
+            field.type === "boolean" ? <SearchableSelect ariaLabel={fieldLabel(m, field)} placeholder="" value={String(draft[field.key] ?? "")}
               onChange={value => setDraft({ ...draft, [field.key]: value })}
               options={booleanOptions(m)} /> :
               field.type === "select" ? <OperationalOptionSelect entity={field.entity ?? ""} value={draft[field.key] ?? ""} values={options}

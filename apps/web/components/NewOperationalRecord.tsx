@@ -33,6 +33,7 @@ import { classifyTotvsPurchaseRequest, poSupplierFor, scSupplierDiverges, scSupp
 import { getMessages, useI18n } from "./I18nProvider";
 import { fieldLabel } from "../lib/i18n/labels";
 import PageHeader from "./PageHeader";
+import IpLogisticsStatusField from "./IpLogisticsStatusField";
 import { invoiceAuditProductFills, invoiceAuditSavePayload, invoiceBeforeAfterRows, invoiceIpSearchText, invoicePoCodeSummary,
   invoiceProductFillCount, invoiceProductFillSelection, invoiceSaveIpNumber } from "../lib/china-invoice-mapping";
 import { invoiceProcessPort } from "../lib/invoice-ports";
@@ -1310,7 +1311,8 @@ export default function NewOperationalRecord({ kind, returnHref, reviewInvoiceId
           value={invoiceDraft?.ipNumber ?? number} onChange={event => setNumber(event.target.value)} /></label>
         {canSaveIp && <>
         {invoiceDraft ? <label>{t.logisticsStatus}<input readOnly value="WAITING SHIPMENT" /></label> :
-          <label>{t.logisticsStatus}<OperationalOptionSelect entity="logistics_status" value={status} values={options} onChange={setStatus} /></label>}
+          <label>{t.logisticsStatus}<IpLogisticsStatusField label={t.logisticsStatus} value={status} dates={{}} allowCancel={false}
+            onChange={setStatus} /></label>}
         {invoiceDraft && <>
           <label>{t.transportMode}<OperationalOptionSelect required entity="transport_mode" value={transportMode} values={options}
             onChange={setTransportMode} /></label>

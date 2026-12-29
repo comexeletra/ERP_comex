@@ -38,3 +38,8 @@ export function logisticsStatusField(value: string | null, dates: ShipmentDates 
   return { readOnly: false, value: manual,
     options: [...manualStatuses, ...(options.allowCancel ? ["CANCELLED"] : [])] };
 }
+
+/** The value a form sends for the status: what the API will keep for these dates, or null when it is empty. */
+export function logisticsStatusPayload(value: string | null, dates: ShipmentDates): string | null {
+  return logisticsStatusField(value, dates, { allowCancel: false }).value || null;
+}

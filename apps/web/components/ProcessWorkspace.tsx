@@ -10,6 +10,7 @@ import { matchesPurchaseOrderNumber } from "../lib/portfolio-query";
 import { formatNumber } from "../lib/format-number";
 import { SearchableSelect } from "./SearchableSelect";
 import ProcessPostShipmentPanel from "./ProcessPostShipmentPanel";
+import IpLogisticsStatusField from "./IpLogisticsStatusField";
 import { loadOperationalOptions, OperationalOption, OperationalOptionSelect } from "./OperationalOptionSelect";
 import { useI18n } from "./I18nProvider";
 import PageHeader from "./PageHeader";
@@ -84,6 +85,10 @@ export default function ProcessWorkspace({ id, returnPath }: { id: string; retur
   const [linkingPo, setLinkingPo] = useState(false);
   const [saving, setSaving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // The guided cancellation opens from the status field ("Cancelled") or from a link with ?cancelar=1.
+  const [cancelOpen, setCancelOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("cancelar") === "1");
+  const cancelSection = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (cancelOpen) cancelSection.current?.scrollIntoView({ block: "center" }); }, [cancelOpen, loading]);
   const [lifecycleReason, setLifecycleReason] = useState("");
   const [lifecycleBusy, setLifecycleBusy] = useState<ProcessLifecycleAction | null>(null);
   const [cancellationRoutes, setCancellationRoutes] = useState<Record<string, CancellationDestination>>({});
@@ -371,7 +376,8 @@ export default function ProcessWorkspace({ id, returnPath }: { id: string; retur
               onClick={() => void changeLifecycleAction(action)}>
               {lifecycleBusy === action ? lifecycleActionLabels[action] + "…" : lifecycleActionLabels[action]}
             </button>)}
-          {lifecycleActions.includes("cancel") && <details className="process-action">
+          {lifecycleActions.includes("cancel") && <details className="process-action" ref={cancelSection} open={cancelOpen}
+            onToggle={event => setCancelOpen(event.currentTarget.open)}>
           <summary className="process-action-trigger">{lifecycleActionLabels.cancel}</summary>
           <form className="stack-form" onSubmit={cancelProcess}>
             <p>{t.cancelHelp}</p>
@@ -425,8 +431,9 @@ export default function ProcessWorkspace({ id, returnPath }: { id: string; retur
             options={importers.map(option => ({ value: option.code, label: option.code }))} /></label>
           <label>{m.poPanel.ipNumber}<input required maxLength={80} disabled={process.sourceKind !== "MANUAL"}
             value={ipNumberDraft} onChange={event => setIpNumberDraft(event.target.value)} /></label>
-          <label>{m.poPanel.logisticsStatus}<OperationalOptionSelect entity="logistics_status" value={logisticsStatusDraft}
-            values={operationalOptions} onChange={setLogisticsStatusDraft} /></label>
+          <label>{m.poPanel.logisticsStatus}<IpLogisticsStatusField label={m.poPanel.logisticsStatus} value={logisticsStatusDraft}
+            dates={null} allowCancel={lifecycleActions.includes("cancel")} onChange={setLogisticsStatusDraft}
+            onCancel={() => setCancelOpen(true)} /></label>
           <label>{m.poPanel.priority}<OperationalOptionSelect entity="priority" value={priorityDraft}
             values={operationalOptions} onChange={setPriorityDraft} /></label>
           <label>{m.poPanel.notes}<textarea maxLength={4000} value={notesDraft} onChange={event => setNotesDraft(event.target.value)} /></label>
@@ -517,7 +524,7 @@ export default function ProcessWorkspace({ id, returnPath }: { id: string; retur
             </tr>)}
           </tbody></table></div>}
       </section>
-      <ProcessPostShipmentPanel id={id} />
+      <ProcessPostShipmentPanel id={id} onCancelIp={lifecycleActions.includes("cancel") ? () => setCancelOpen(true) : undefined} />
       <details className="card historical-disclosure"><summary>{t.sourceTitle(lines.totalCount)}</summary>
         {lines.items.length === 0 && <p>{t.noLines}</p>}
         {lines.items.length > 0 && <div className="table-scroll"><table><thead><tr><th>{t.source}</th><th>PO</th><th>{t.sourceProduct}</th><th>{t.sourceQuantity}</th><th>{t.sourceStatus}</th><th>{t.cells}</th></tr></thead><tbody>
