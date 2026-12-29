@@ -11,20 +11,22 @@ O Status informado do IP (`imports.import_process.logistics_status`) passa a aco
 | Entrega (`delivery_date`) | `DELIVERED` |
 | Chegada (`arrival_date`) | `CUSTOMS CLEARANCE` |
 | BL (`bl_date`) | `WAITING ARRIVAL` |
-| Nenhuma das três | escolha da pessoa (ver "Antes do BL") |
+| Nenhuma das três | manual: `WAITING PRODUCTION` ou `WAITING SHIPMENT` |
 
 - Apagar uma data volta o status para a regra da linha anterior.
-- `CANCELLED` não muda: IP cancelado mantém o valor e a regra não se aplica (M059 impede `CANCELLED` em IP ativo; M067 exige `NULL` na reativação).
+- Os valores manuais são três (decisão do usuário, 2026-12-29): `CANCELLED`, `WAITING PRODUCTION` e `WAITING SHIPMENT`. `CANCELLED` não é derivado das datas: IP cancelado mantém o valor e a regra não se aplica (M059 impede `CANCELLED` em IP ativo; M067 exige `NULL` na reativação).
 - O Status calculado (`shipmentStatus` e `shipmentStatusSql`) não muda: ele já deriva das mesmas datas.
 
-## Antes do BL (decisão minha, a confirmar)
+## Antes do BL e o cancelamento (decisões minhas, a confirmar)
 
 "Aguardando produção" e "Aguardando embarque" têm as mesmas datas (nenhuma); só o campo informado os separa. Por isso, sem BL, chegada nem entrega, a pessoa escolhe entre `WAITING PRODUCTION` e `WAITING SHIPMENT` (como hoje). Valor antigo que contradiz as datas (por exemplo `WAITING ARRIVAL` sem BL) vira `WAITING SHIPMENT`; campo vazio continua vazio.
+
+`CANCELLED` hoje não pode ser gravado pelo campo: a API responde 409 `GUIDED_CANCELLATION_REQUIRED`, porque cancelar um IP libera e encaminha as POs (cancelamento guiado, com motivo). Então o campo passa a listar as três opções manuais, e escolher `Cancelled` abre o cancelamento guiado em vez de só salvar o valor (o campo só vira `CANCELLED` quando o cancelamento é concluído). Como o IP com datas tem o campo somente leitura, ele continua sendo cancelado pelo botão "Cancelar IP" que já existe.
 
 ## Requisitos
 
 1. Em qualquer gravação de IP ativo (tela do IP, edição das datas pós-embarque, invoice, cargas), o `logistics_status` gravado segue a tabela acima.
-2. Na tela do IP, com BL, chegada ou entrega, o campo Status informado aparece somente leitura com o valor derivado; sem elas, mostra só `WAITING PRODUCTION` e `WAITING SHIPMENT` como opções.
+2. Na tela do IP, com BL, chegada ou entrega, o campo Status informado aparece somente leitura com o valor derivado; sem elas, mostra `WAITING PRODUCTION`, `WAITING SHIPMENT` e `CANCELLED` (este abre o cancelamento guiado).
 3. Um ajuste único no HML acerta os IPs existentes (por exemplo NH-003 e NH-004 da PO 022822).
 4. Textos novos nos três idiomas (`pt-BR.ts`, `en.ts`, `zh-CN.ts`).
 
@@ -45,7 +47,7 @@ O Status informado do IP (`imports.import_process.logistics_status`) passa a aco
 
 - Cada linha da tabela (e apagar a data) é coberta por teste do gatilho/da função, inclusive `CANCELLED` intacto e IP reativado com `NULL`.
 - Teste de paridade: o campo gravado coincide com o `status` de `shipmentStatus` para todo IP ativo, exceto "Aguardando produção"/"Aguardando embarque".
-- Teste web: campo somente leitura com datas; duas opções sem datas; chaves nos três dicionários.
+- Teste web: campo somente leitura com datas; três opções sem datas, com `CANCELLED` abrindo o cancelamento guiado; chaves nos três dicionários.
 - No HML, após a migration, NH-003 e NH-004 mostram `CUSTOMS CLEARANCE`; ao informar a entrega (T5) passam a `DELIVERED`.
 
 ## Fora do escopo
